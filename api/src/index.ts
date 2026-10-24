@@ -1,23 +1,91 @@
+import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
-import aiRoutes from './routes/ai';
-
-dotenv.config();
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
+import swaggerSpec from './swagger';
+import { ensureCsrfCookie } from './middleware/csrf';
+import appRoutes from './routes/app';
 
 const app = express();
-const port = process.env.PORT || 3000;
+app.set('trust proxy', 1);
+const port = Number(process.env.PORT) || 5010;
 
-app.use(cors());
-app.use(express.json());
+app.use(helmet());
 
-// Routes
-app.use('/api/ai', aiRoutes);
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:4051,http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', service: 'Skedula API Gateway' });
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // No Origin = same-origin, server-to-server (ai-service) or tools like curl.
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  }),
+);
+app.use(cookieParser());
+app.use(ensureCsrfCookie);
+app.use(express.json({ limit: '100kb' }));
+
+// API docs expose the whole surface, so they need both the flag AND basic-auth credentials.
+if (process.env.ENABLE_API_DOCS === 'true') {
+  const user = process.env.API_DOCS_USERNAME;
+  const pass = process.env.API_DOCS_PASSWORD;
+  if (!user || !pass) {
+    console.warn('ENABLE_API_DOCS is true but API_DOCS_USERNAME/API_DOCS_PASSWORD are not set — /api-docs will not be mounted.');
+  } else {
+    const safeEqual = (a: string, b: string) => {
+      const x = Buffer.from(a);
+      const y = Buffer.from(b);
+      return x.length === y.length && crypto.timingSafeEqual(x, y);
+    };
+    const docsAuth = (req: Request, res: Response, next: NextFunction) => {
+      const [scheme, encoded] = (req.headers.authorization || '').split(' ');
+      if (scheme === 'Basic' && encoded) {
+        const [u = '', p = ''] = Buffer.from(encoded, 'base64').toString('utf8').split(':');
+        if (safeEqual(u, user) && safeEqual(p, pass)) return next();
+      }
+      res.set('WWW-Authenticate', 'Basic realm="API Docs"');
+      return res.status(401).send('Authentication required');
+    };
+    app.use('/api-docs', helmet({ contentSecurityPolicy: false }), docsAuth, swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  }
+}
+
+app.use('/api/app', appRoutes);
+
+/**
+ * @openapi
+ * /health:
+ *   get:
+ *     description: Liveness check
+ *     responses:
+ *       200:
+ *         description: The API process is up
+ */
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'ok', service: 'skedula-api' });
 });
 
-app.listen(port, () => {
-  console.log(`Skedula API Gateway listening on port ${port}`);
-});
+// Only listen when run directly — tests import `app` and drive it with supertest.
+if (require.main === module) {
+  if (!process.env.INTERNAL_SERVICE_KEY || !process.env.JWT_SECRET) {
+    throw new Error('FATAL: INTERNAL_SERVICE_KEY and JWT_SECRET must be set');
+  }
+  process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled promise rejection (process kept running):', reason);
+  });
+  app.listen(port, () => {
+    console.log(`Skedula API listening on port ${port}`);
+  });
+}
+
+export default app;

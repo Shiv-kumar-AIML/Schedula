@@ -1,0 +1,31 @@
+name: API Tests
+
+# Lint, typecheck and the offline jest suite for api/ on every push/PR that touches it.
+# The suite mocks Prisma and fetch, so it needs no database.
+on:
+  workflow_call:
+  push:
+    branches: ["**"]
+    paths: ["api/**", ".github/workflows/api-tests.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["api/**"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test

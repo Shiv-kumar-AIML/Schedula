@@ -1,0 +1,147 @@
+"""Pimon's agent loop: model → tools → model … → answer.
+
+One turn:
+  1. Load who the user is (/auth/me through the API) and build the system prompt.
+  2. Offer only the tools this message needs (agent/tool_planner.py).
+  3. Let the model call tools for up to MAX_TOOL_ROUNDS rounds. Arguments are validated,
+     the action level is enforced (agent/policies.py), and every call goes through the API
+     as the acting user.
+  4. Stream the final answer.
+
+Yields event dicts that generation_service turns into SSE frames:
+  {"type": "content", "delta"} · {"type": "tool_start", "name", "label"} · {"type": "tool_end", "name"}
+  {"type": "reset"}  — discard streamed text (the model went on to call tools)
+  {"type": "done", "content", "model", "tokens_used", "trace"}  — trace = tool-call rows to persist
+"""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+from pydantic import ValidationError
+
+from app.agent.policies import APPROVAL_NOT_AVAILABLE, requires_approval, runs_in_parallel
+from app.agent.tool_planner import select_tools
+from app.core.config import get_settings
+from app.core.logging import get_logger
+from app.core.security import Actor
+from app.prompts.system import build_system_prompt
+from app.services.business_client import BusinessApiError, BusinessClient
+from app.services.llm_client import (
+    ContentDelta,
+    LLMClient,
+    LLMResult,
+    ToolCall,
+    assistant_tool_call_message,
+    tool_result_message,
+)
+from app.tools.base import ToolContext
+from app.tools.registry import get_tool
+
+logger = get_logger(__name__)
+
+
+async def execute_tool(ctx: ToolContext, call: ToolCall) -> Any:
+    """Run one model-requested tool call. Never raises: every failure becomes a result the
+    model can read and explain."""
+    tool = get_tool(call.name)
+    if tool is None:
+        return {"error": f"Unknown tool '{call.name}'."}
+    if requires_approval(tool.level):
+        return {"error": APPROVAL_NOT_AVAILABLE}
+    try:
+        raw = json.loads(call.arguments or "{}")
+        args = tool.args_model.model_validate(raw)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        return {"error": f"Invalid arguments for {tool.name}: {exc}"}
+    try:
+        return await tool.handler(ctx, args)
+    except BusinessApiError as exc:
+        return {"error": str(exc), "status": exc.status_code}
+    except Exception as exc:
+        logger.exception("Tool %s failed", tool.name)
+        return {"error": f"{tool.name} failed ({type(exc).__name__}). Tell the user it could not be checked."}
+
+
+class AgentService:
+    def __init__(
+        self,
+        llm: LLMClient | None = None,
+        client_factory: Callable[[Actor, str], BusinessClient] | None = None,
+    ) -> None:
+        self.llm = llm or LLMClient()
+        self.client_factory = client_factory or (
+            lambda actor, cid: BusinessClient(actor, conversation_id=cid)
+        )
+
+    async def run(
+        self, actor: Actor, conversation_id: str, history: list[dict[str, Any]], user_content: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        settings = get_settings()
+        client = self.client_factory(actor, conversation_id)
+        ctx = ToolContext(actor=actor, client=client)
+
+        me = await client.get_me()
+        tools = select_tools(user_content)
+        tool_schemas = [t.openai_schema() for t in tools]
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": build_system_prompt(me)},
+            *({"role": m["role"], "content": m["content"]} for m in history),
+            {"role": "user", "content": user_content},
+        ]
+        trace: list[dict[str, Any]] = []
+        tokens_total = 0
+
+        for round_number in range(settings.MAX_TOOL_ROUNDS + 1):
+            # Last round: no tools, so the model has to answer with what it has.
+            offered = tool_schemas if round_number < settings.MAX_TOOL_ROUNDS else []
+            result: LLMResult | None = None
+            streamed_text = False
+            async for event in self.llm.stream(messages, offered):
+                if isinstance(event, ContentDelta):
+                    streamed_text = True
+                    yield {"type": "content", "delta": event.delta}
+                else:
+                    result = event
+            assert result is not None
+            tokens_total += result.tokens_used or 0
+
+            if not result.tool_calls:
+                yield {
+                    "type": "done",
+                    "content": result.content,
+                    "model": result.model,
+                    "tokens_used": tokens_total or None,
+                    "trace": trace,
+                }
+                return
+
+            if streamed_text:
+                yield {"type": "reset"}
+
+            assistant_msg = assistant_tool_call_message(result.content, result.tool_calls)
+            messages.append(assistant_msg)
+            trace.append(assistant_msg)
+
+            for call in result.tool_calls:
+                tool = get_tool(call.name)
+                yield {
+                    "type": "tool_start",
+                    "name": call.name,
+                    "label": tool.progress_label if tool else None,
+                }
+
+            parallel = all(
+                (t := get_tool(c.name)) is not None and runs_in_parallel(t.level) for c in result.tool_calls
+            )
+            if parallel:
+                outputs = await asyncio.gather(*(execute_tool(ctx, c) for c in result.tool_calls))
+            else:
+                outputs = [await execute_tool(ctx, c) for c in result.tool_calls]
+
+            for call, output in zip(result.tool_calls, outputs, strict=True):
+                tool_msg = tool_result_message(call.id, output)
+                messages.append(tool_msg)
+                trace.append({**tool_msg, "name": call.name})
+                yield {"type": "tool_end", "name": call.name}
