@@ -26,18 +26,28 @@ enum TeamRole {
   MEMBER
 }
 
+enum AuthProvider {
+  GOOGLE
+  MICROSOFT
+}
+
 model Organization {
-  id        String   @id @default(uuid())
-  name      String
-  slug      String   @unique
+  id              String   @id @default(uuid())
+  name            String
+  slug            String   @unique
   // IANA zone; the default for members who haven't set their own.
-  timezone  String   @default("UTC")
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  timezone        String   @default("UTC")
+  isActive        Boolean  @default(true)
+  // Anyone signing in with an email on this domain joins as MEMBER without an invite.
+  // Off by default; free-mail domains are refused (services/InvitationService.ts).
+  autoJoinDomain  String?
+  autoJoinEnabled Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   memberships     OrganizationMembership[]
   teams           Team[]
+  invitations     Invitation[]
   sessions        UserSession[]
   auditEvents     AuditEvent[]
   aiConversations AiConversation[]
@@ -46,18 +56,21 @@ model Organization {
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
-  passwordHash String
+  // Only for the dev-only password login (ALLOW_PASSWORD_LOGIN). Google/Microsoft users have none.
+  passwordHash String?
   firstName    String
   lastName     String   @default("")
+  avatarUrl    String?
   timezone     String?
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  memberships     OrganizationMembership[]
-  teamMemberships TeamMembership[]
-  sessions        UserSession[]
-  aiConversations AiConversation[]
+  memberships       OrganizationMembership[]
+  teamMemberships   TeamMembership[]
+  sessions          UserSession[]
+  connectedAccounts ConnectedAccount[]
+  aiConversations   AiConversation[]
 }
 
 // A user's place in one organization. Every request — the web app's and Pimon's — is
@@ -109,18 +122,66 @@ model TeamMembership {
   @@index([userId])
 }
 
+// A Google or Microsoft account a user signs in with. Its tokens are also what Pimon uses
+// for that user's calendar. Tokens are AES-256-GCM encrypted (utils/secretEncryption.ts) and
+// never leave the API.
+model ConnectedAccount {
+  id                String       @id @default(uuid())
+  userId            String
+  provider          AuthProvider
+  // The provider's stable id for the account (Google "sub", Microsoft Graph user id).
+  providerAccountId String
+  email             String
+  scopes            String[]
+  accessTokenEnc    String
+  refreshTokenEnc   String?
+  expiresAt         DateTime?
+  // "active" | "revoked" — revoked when a refresh fails; the user is asked to reconnect.
+  status            String       @default("active")
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+// An invite into a workspace. Email invites are single-use for that address; link invites
+// (email = null) work for anyone until they expire or are revoked. Only the token's sha256
+// is stored.
+model Invitation {
+  id             String           @id @default(uuid())
+  organizationId String
+  email          String?
+  role           OrganizationRole @default(MEMBER)
+  tokenHash      String           @unique
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  acceptedById   String?
+  revokedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}
+
 // Refresh-token sessions. Only the sha256 of the token is stored (utils/sessionToken.ts).
+// organizationId is null while a freshly signed-in user has no workspace yet (onboarding).
 model UserSession {
   id             String   @id @default(uuid())
   userId         String
-  organizationId String
+  organizationId String?
   tokenHash      String   @unique
   expiresAt      DateTime
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

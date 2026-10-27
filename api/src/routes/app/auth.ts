@@ -2,10 +2,14 @@ import express from 'express';
 import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
-import { authenticateUser } from '../../middleware/auth';
+import type { NextFunction, Request, Response } from 'express';
+import { authenticateIdentity, authenticateUser } from '../../middleware/auth';
+import { isValidInternalServiceKey } from '../../utils/internalServiceKey';
+import { isProviderConfigured } from '../../services/oauth/providers';
+import { pendingInvitationsFor } from '../../services/InvitationService';
 import { authLimiter } from '../../middleware/rateLimiters';
 import { createOrganizationWithOwner, isValidTimeZone } from '../../services/OrganizationService';
-import { startSession } from '../../services/SessionService';
+import { startSession, switchSessionOrganization } from '../../services/SessionService';
 import {
   REFRESH_COOKIE,
   clearAuthCookies,
@@ -23,6 +27,12 @@ const BCRYPT_ROUNDS = 12;
 const DUMMY_HASH = bcrypt.hashSync('skedula-timing-equaliser', BCRYPT_ROUNDS);
 
 const timezoneSchema = z.string().max(64).refine(isValidTimeZone, 'Invalid timezone');
+
+// Email/password is a DEVELOPMENT fallback only (until Google/Microsoft credentials exist).
+// Product sign-in is Google or Microsoft — docs/12_DECISIONS.md D8.
+export const passwordLoginAllowed = () => process.env.ALLOW_PASSWORD_LOGIN === 'true';
+const requirePasswordLogin = (_req: Request, res: Response, next: NextFunction) =>
+  passwordLoginAllowed() ? next() : res.status(404).json({ message: 'Not found' });
 
 const registerSchema = z.object({
   firstName: z.string().trim().min(1, 'First name is required').max(80),
@@ -43,7 +53,7 @@ const loginSchema = z.object({
  * @swagger
  * /api/app/auth/register:
  *   post:
- *     summary: Sign up — creates the user, their organization (as OWNER) and a session
+ *     summary: DEV ONLY (ALLOW_PASSWORD_LOGIN=true) — sign up with a password, creating a workspace
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -64,7 +74,7 @@ const loginSchema = z.object({
  *       400: { description: Validation error }
  *       409: { description: Email already registered }
  */
-router.post('/register', authLimiter, async (req, res) => {
+router.post('/register', requirePasswordLogin, authLimiter, async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
   const { firstName, lastName, email, password, organizationName, timezone } = parsed.data;
@@ -92,14 +102,14 @@ router.post('/register', authLimiter, async (req, res) => {
  * @swagger
  * /api/app/auth/login:
  *   post:
- *     summary: Sign in. Without organizationId the user's oldest active membership is used.
+ *     summary: DEV ONLY (ALLOW_PASSWORD_LOGIN=true) — password sign-in. No workspace yet → onboarding session
  *     tags: [Auth]
  *     responses:
  *       200: { description: Signed in }
  *       401: { description: Wrong email or password }
  *       403: { description: No active organization membership }
  */
-router.post('/login', authLimiter, async (req, res) => {
+router.post('/login', requirePasswordLogin, authLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
   const { email, password, organizationId } = parsed.data;
@@ -107,17 +117,18 @@ router.post('/login', authLimiter, async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { email }, select: { id: true, passwordHash: true, isActive: true } });
     const passwordOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !passwordOk || !user.isActive) return res.status(401).json({ message: 'Incorrect email or password.' });
+    if (!user || !user.passwordHash || !passwordOk || !user.isActive) {
+      return res.status(401).json({ message: 'Incorrect email or password.' });
+    }
 
     const membership = await prisma.organizationMembership.findFirst({
       where: { userId: user.id, isActive: true, organization: { isActive: true }, ...(organizationId ? { organizationId } : {}) },
       orderBy: { createdAt: 'asc' },
       select: { organizationId: true },
     });
-    if (!membership) return res.status(403).json({ message: 'You are not an active member of any organization.' });
-
-    await startSession(res, user.id, membership.organizationId);
-    return res.json({ userId: user.id, organizationId: membership.organizationId });
+    // No workspace → an onboarding session (create or join one next).
+    await startSession(res, user.id, membership?.organizationId ?? null);
+    return res.json({ userId: user.id, organizationId: membership?.organizationId ?? null });
   } catch (error) {
     console.error('Error in POST /api/app/auth/login:', error);
     return res.status(500).json({ message: 'Failed to sign in' });
@@ -181,38 +192,105 @@ router.post('/logout', async (req, res) => {
 
 /**
  * @swagger
+ * /api/app/auth/config:
+ *   get:
+ *     summary: Which sign-in methods this deployment offers (drives the sign-in page)
+ *     tags: [Auth]
+ *     responses:
+ *       200: { description: "{ providers: { google, microsoft }, passwordLogin }" }
+ */
+router.get('/config', (_req, res) => {
+  res.json({
+    providers: { google: isProviderConfigured('google'), microsoft: isProviderConfigured('microsoft') },
+    passwordLogin: passwordLoginAllowed(),
+  });
+});
+
+// /me serves both the browser (which may be mid-onboarding, with no workspace) and Pimon
+// (internal key, always inside a workspace).
+const authenticateMe = (req: Request, res: Response, next: NextFunction) =>
+  isValidInternalServiceKey(req.headers['x-internal-service-key']) ? authenticateUser(req, res, next) : authenticateIdentity(req, res, next);
+
+/**
+ * @swagger
  * /api/app/auth/me:
  *   get:
- *     summary: The signed-in user, their active organization and role. Pimon reads this
- *       (via the internal key + X-User-Id/X-Organization-Id) to know who it is helping.
+ *     summary: The signed-in user, their active workspace and role (organization is null while
+ *       onboarding), the workspaces they belong to, connected accounts and pending invites.
+ *       Pimon reads this (internal key + X-User-Id/X-Organization-Id) to know who it is helping.
  *     tags: [Auth]
  *     responses:
  *       200: { description: Current user context }
  *       401: { description: Unauthorized }
  */
-router.get('/me', authenticateUser, async (req, res) => {
-  const { id, organizationId, role } = req.user!;
+router.get('/me', authenticateMe, async (req, res) => {
+  const userId = req.user?.id ?? req.identity!.userId;
+  const activeOrgId = req.user?.organizationId ?? req.identity!.organizationId;
   try {
-    const [user, organization, memberships] = await Promise.all([
-      prisma.user.findUnique({ where: { id }, select: { id: true, email: true, firstName: true, lastName: true, timezone: true } }),
-      prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true, name: true, slug: true, timezone: true } }),
+    const [user, memberships, accounts] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, firstName: true, lastName: true, timezone: true, avatarUrl: true },
+      }),
       prisma.organizationMembership.findMany({
-        where: { userId: id, isActive: true, organization: { isActive: true } },
-        select: { role: true, organization: { select: { id: true, name: true } } },
+        where: { userId, isActive: true, organization: { isActive: true } },
+        select: { role: true, organization: { select: { id: true, name: true, slug: true, timezone: true } } },
         orderBy: { createdAt: 'asc' },
       }),
+      prisma.connectedAccount.findMany({ where: { userId }, select: { provider: true, email: true, status: true, scopes: true } }),
     ]);
-    if (!user || !organization) return res.status(401).json({ message: 'Unauthorized' });
+    if (!user) return res.status(401).json({ message: 'Unauthorized' });
+
+    // The session's workspace only counts while the membership is still active.
+    const active = memberships.find((m) => m.organization.id === activeOrgId) ?? null;
+    const organization = active?.organization ?? null;
 
     return res.json({
-      user: { ...user, timezone: user.timezone ?? organization.timezone },
+      user: { ...user, timezone: user.timezone ?? organization?.timezone ?? 'UTC' },
       organization,
-      role,
+      role: active?.role ?? null,
       organizations: memberships.map((m) => ({ id: m.organization.id, name: m.organization.name, role: m.role })),
+      connectedAccounts: accounts.map((a) => ({
+        provider: a.provider,
+        email: a.email,
+        status: a.status,
+        calendarConnected: a.status === 'active' && a.scopes.some((s) => /calendar/i.test(s)),
+      })),
+      pendingInvitations: organization ? [] : await pendingInvitationsFor(user.email),
     });
   } catch (error) {
     console.error('Error in GET /api/app/auth/me:', error);
     return res.status(500).json({ message: 'Failed to load profile' });
+  }
+});
+
+const switchSchema = z.object({ organizationId: z.string().uuid('Invalid organization ID format') });
+
+/**
+ * @swagger
+ * /api/app/auth/switch-organization:
+ *   post:
+ *     summary: Make another of the user's workspaces the active one
+ *     tags: [Auth]
+ *     responses:
+ *       200: { description: Switched }
+ *       404: { description: Not an active member of that workspace }
+ */
+router.post('/switch-organization', authenticateIdentity, async (req, res) => {
+  const parsed = switchSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
+  const { userId } = req.identity!;
+  try {
+    const membership = await prisma.organizationMembership.findFirst({
+      where: { userId, organizationId: parsed.data.organizationId, isActive: true, organization: { isActive: true } },
+      select: { organizationId: true },
+    });
+    if (!membership) return res.status(404).json({ message: 'Workspace not found' });
+    await switchSessionOrganization(req, res, userId, membership.organizationId);
+    return res.json({ organizationId: membership.organizationId });
+  } catch (error) {
+    console.error('Error in POST /api/app/auth/switch-organization:', error);
+    return res.status(500).json({ message: 'Failed to switch workspace' });
   }
 });
 

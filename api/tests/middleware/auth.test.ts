@@ -9,6 +9,7 @@ import { signAccessToken } from '../../src/utils/sessionToken';
 beforeEach(() => {
   resetPrismaMock();
   prismaMock.team.findMany.mockResolvedValue([]);
+  prismaMock.teamMembership.findMany.mockResolvedValue([]);
 });
 
 describe('authenticateUser — Pimon (internal key) channel', () => {
@@ -67,10 +68,22 @@ describe('authenticateUser — web session channel', () => {
 });
 
 describe('requireRole', () => {
-  it('stops a MEMBER from creating a team', async () => {
+  it('stops a MEMBER from changing workspace roles', async () => {
     prismaMock.organizationMembership.findUnique.mockResolvedValue(activeMembership('MEMBER'));
-    const res = await request(app).post('/api/app/teams').set(pimonHeaders()).send({ name: 'AI Team' });
+    const res = await request(app)
+      .patch('/api/app/members/44444444-4444-4444-8444-444444444444')
+      .set(pimonHeaders())
+      .send({ role: 'ADMIN' });
     expect(res.status).toBe(403);
-    expect(prismaMock.team.create).not.toHaveBeenCalled();
+    expect(prismaMock.organizationMembership.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('sessions without a workspace', () => {
+  it('are sent to onboarding by workspace routes', async () => {
+    const token = signAccessToken({ sub: USER_ID, org: null });
+    const res = await request(app).get('/api/app/teams').set('Cookie', `skedula_access_token=${token}`);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('NO_WORKSPACE');
   });
 });

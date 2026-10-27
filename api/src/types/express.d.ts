@@ -11,6 +11,11 @@ declare global {
         // "manual" = the web app, "pimon" = ai-service acting on this user's behalf.
         source: 'manual' | 'pimon';
       };
+      // Set by authenticateIdentity on onboarding routes (the session may have no workspace).
+      identity?: {
+        userId: string;
+        organizationId: string | null;
+      };
     }
   }
 }

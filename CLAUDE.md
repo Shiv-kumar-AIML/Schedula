@@ -1,8 +1,9 @@
 # Skedula — project rules
 
-Product: **Skedula**. AI assistant: **Pimon**. The product blueprint is the source for scope
-and phases. These rules describe how the code is built. Keep this file current: when a new
-convention is agreed, add it here.
+Product: **Skedula**. AI assistant: **Pimon**. Scope, flows, the tool catalogue, the roadmap and
+decisions live in [`docs/`](docs/README.md). Read the relevant document before building a
+feature, and update it in the same change. These rules describe how the code is built. Keep this
+file current: when a new convention is agreed, add it here.
 
 # Architecture rules
 
@@ -55,6 +56,10 @@ convention is agreed, add it here.
 - **Deterministic code for critical logic.** Dates and timezones, permissions, scheduling
   constraints and validation live in code, not in prompts.
 - Keep the tool set per turn narrow (`agent/tool_planner.py`). Add keywords for new categories.
+  The same keywords drive `requires_lookup`, which forces a tool call on the first round for
+  people, team and scheduling questions. Don't rely on the prompt alone for factual lookups.
+- **E2E before moving on:** with the stack running, `cd e2e && npm run cleanup && npm run all`
+  (see `e2e/README.md`). Add checks to these suites for every new flow.
 
 # Backend API rules
 
@@ -62,7 +67,14 @@ convention is agreed, add it here.
   and jest tests in `api/tests/`.
 - Validate every body, query and param with zod, and return `{ message, errors? }` on 400.
 - Mount business routers in `routes/app/index.ts` behind `authenticateUser`. Use
-  `requireRole(...)` for role gates.
+  `requireRole(...)` for role gates. Only onboarding routes (create a workspace, accept an invite,
+  switch workspace, `/auth/me`) use `authenticateIdentity`, which allows a session with no
+  workspace and never accepts the internal key.
+- Team permissions go through `canManageTeam` (`services/TeamService.ts`): workspace managers, or
+  that team's leads. Don't re-derive them in a route.
+- Sign-in is Google/Microsoft OAuth (`routes/app/oauth.ts`: PKCE + signed state cookie). Provider
+  tokens are stored only through `encryptSecret`. Email/password exists only behind
+  `ALLOW_PASSWORD_LOGIN` (development) and must stay off in production.
 - Consequential actions call `recordAuditEvent(req, …)`. It records `source` = manual or pimon.
 - Per-user rate limiters (`middleware/rateLimiters.ts`) on anything that costs per call (LLM,
   email, uploads).

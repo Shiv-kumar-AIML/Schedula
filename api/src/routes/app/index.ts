@@ -3,9 +3,13 @@ import { verifyCsrfToken } from '../../middleware/csrf';
 import { idempotency } from '../../middleware/idempotency';
 import { authenticateUser } from '../../middleware/auth';
 import authRoutes from './auth';
+import oauthRoutes from './oauth';
+import organizationRoutes from './organizations';
+import invitationRoutes from './invitations';
 import teamRoutes from './teams';
 import memberRoutes from './members';
 import aiRoutes from './ai';
+import profileRoutes from './profile';
 
 // Everything the web app (and Pimon, via the internal key) calls lives under /api/app.
 const router = express.Router();
@@ -13,12 +17,20 @@ const router = express.Router();
 router.use(verifyCsrfToken);
 router.use(idempotency);
 
-// Public (register/login/refresh/logout); /auth/me authenticates itself.
+// Sign-in and session. OAuth start/callback are public; /auth/me and the switcher authenticate
+// themselves (they also serve users who have no workspace yet).
 router.use('/auth', authRoutes);
+router.use('/auth', oauthRoutes);
 
-// Business modules — always behind authenticateUser, which pins req.user to one organization.
+// Onboarding + workspace settings, and invitations — each route picks its own auth
+// (authenticateIdentity for "no workspace yet", authenticateUser inside one, public preview).
+router.use('/', organizationRoutes);
+router.use('/invitations', invitationRoutes);
+
+// Business modules — always behind authenticateUser, which pins req.user to one workspace.
 router.use('/teams', authenticateUser, teamRoutes);
 router.use('/members', authenticateUser, memberRoutes);
 router.use('/ai', authenticateUser, aiRoutes);
+router.use('/profile', authenticateUser, profileRoutes);
 
 export default router;

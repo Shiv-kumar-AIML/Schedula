@@ -45,3 +45,28 @@ async def test_api_errors_carry_the_apis_own_message(actor):
         await _client(actor, handler).get_team("33333333-3333-4333-8333-333333333333")
     assert str(err.value) == "You do not have permission to do this."
     assert err.value.status_code == 403
+
+
+async def test_search_members_labels_exact_and_partial_matches(actor):
+    from app.tools.base import ToolContext
+    from app.tools.team_tools import SearchMembersArgs, _search_members
+
+    def handler(_):
+        return httpx.Response(
+            200,
+            json={
+                "members": [
+                    {"name": "Suraj", "email": "suraj@x.test"},
+                    {"name": "Raj", "email": "raj@x.test"},
+                ]
+            },
+        )
+
+    ctx = ToolContext(actor=actor, client=_client(actor, handler))
+    out = await _search_members(ctx, SearchMembersArgs(query="Raj"))
+    # Someone is called exactly "Raj", so the partial hit (Suraj) is left out.
+    assert [(m["name"], m["match"]) for m in out["members"]] == [("Raj", "exact")]
+
+    only_partial = await _search_members(ctx, SearchMembersArgs(query="ura"))
+    names = [(m["name"], m["match"]) for m in only_partial["members"]]
+    assert names == [("Suraj", "partial"), ("Raj", "partial")]

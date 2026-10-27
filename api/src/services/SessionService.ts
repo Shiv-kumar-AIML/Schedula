@@ -1,13 +1,41 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { REFRESH_TTL_MS, generateSessionToken, setAuthCookies, signAccessToken } from '../utils/sessionToken';
+import {
+  REFRESH_COOKIE,
+  REFRESH_TTL_MS,
+  generateSessionToken,
+  hashSessionToken,
+  setAuthCookies,
+  signAccessToken,
+} from '../utils/sessionToken';
 
 // Starts a session for one user in one organization: a stored (hashed) refresh token plus
 // a short-lived access JWT naming that organization, both as httpOnly cookies.
-export const startSession = async (res: Response, userId: string, organizationId: string): Promise<void> => {
+// organizationId = null while the user has no workspace yet; the session then only reaches
+// onboarding routes (authenticateIdentity), and is re-issued once they create or join one.
+export const startSession = async (res: Response, userId: string, organizationId: string | null): Promise<void> => {
   const { raw, hash } = generateSessionToken();
   await prisma.userSession.create({
     data: { userId, organizationId, tokenHash: hash, expiresAt: new Date(Date.now() + REFRESH_TTL_MS) },
   });
   setAuthCookies(res, signAccessToken({ sub: userId, org: organizationId }), raw);
+};
+
+// Points the CURRENT session at another workspace (after creating or joining one, or the
+// workspace switcher) and re-issues the access token. The refresh token stays the same.
+export const switchSessionOrganization = async (
+  req: Request,
+  res: Response,
+  userId: string,
+  organizationId: string,
+): Promise<void> => {
+  const raw = req.cookies?.[REFRESH_COOKIE];
+  const session =
+    typeof raw === 'string' && raw ? await prisma.userSession.findUnique({ where: { tokenHash: hashSessionToken(raw) } }) : null;
+  if (!session || session.userId !== userId) {
+    await startSession(res, userId, organizationId);
+    return;
+  }
+  await prisma.userSession.update({ where: { id: session.id }, data: { organizationId } });
+  setAuthCookies(res, signAccessToken({ sub: userId, org: organizationId }), raw as string);
 };

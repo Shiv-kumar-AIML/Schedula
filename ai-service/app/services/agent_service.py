@@ -22,7 +22,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.agent.policies import APPROVAL_NOT_AVAILABLE, requires_approval, runs_in_parallel
-from app.agent.tool_planner import select_tools
+from app.agent.tool_planner import requires_lookup, select_tools
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.core.security import Actor
@@ -84,6 +84,8 @@ class AgentService:
 
         me = await client.get_me()
         tools = select_tools(user_content)
+        # Facts about people/teams must come from a tool in THIS turn (see requires_lookup).
+        must_look_up = requires_lookup(user_content)
         tool_schemas = [t.openai_schema() for t in tools]
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": build_system_prompt(me)},
@@ -98,7 +100,9 @@ class AgentService:
             offered = tool_schemas if round_number < settings.MAX_TOOL_ROUNDS else []
             result: LLMResult | None = None
             streamed_text = False
-            async for event in self.llm.stream(messages, offered):
+            async for event in self.llm.stream(
+                messages, offered, require_tool=must_look_up and round_number == 0 and bool(offered)
+            ):
                 if isinstance(event, ContentDelta):
                     streamed_text = True
                     yield {"type": "content", "delta": event.delta}

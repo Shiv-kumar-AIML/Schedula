@@ -40,8 +40,30 @@ async def _get_team(ctx: ToolContext, args: GetTeamArgs) -> Any:
     return await ctx.client.get_team(str(args.team_id))
 
 
+def _is_exact(person: dict[str, Any], query: str) -> bool:
+    q = query.strip().lower()
+    name = str(person.get("name", "")).lower()
+    email_local = str(person.get("email", "")).lower().split("@")[0]
+    return q in (name, email_local, str(person.get("email", "")).lower()) or q in name.split()
+
+
 async def _search_members(ctx: ToolContext, args: SearchMembersArgs) -> Any:
-    return await ctx.client.list_members(args.query)
+    result = await ctx.client.list_members(args.query)
+    if not args.query:
+        return result
+    # The API matches substrings ("Raj" also finds "Suraj"). When someone IS called what was
+    # searched, return only them — measured: the model otherwise sometimes merges a partial hit
+    # into "two people named Raj". Partial hits are returned only when nobody matches exactly.
+    members = [
+        {
+            **m,
+            "match": "exact" if _is_exact(m, args.query) else "partial",
+            "isYou": m.get("userId") == ctx.actor.user_id,
+        }
+        for m in result.get("members", [])
+    ]
+    exact = [m for m in members if m["match"] == "exact"]
+    return {"members": exact or members}
 
 
 TEAM_TOOLS: list[Tool] = [
@@ -68,7 +90,11 @@ TEAM_TOOLS: list[Tool] = [
     ),
     Tool(
         name="search_members",
-        description="Find people in the user's organization by name or email.",
+        description=(
+            "Find people in the user's organization by name or email. If anyone is called exactly what "
+            "was searched, only they are returned (match='exact'); otherwise near matches come back "
+            "with match='partial'. isYou marks the user themself. Several exact matches: ask which one."
+        ),
         args_model=SearchMembersArgs,
         handler=_search_members,
         level=ActionLevel.READ,

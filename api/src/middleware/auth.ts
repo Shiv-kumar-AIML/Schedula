@@ -36,6 +36,10 @@ export const authenticateUser = async (req: Request, res: Response, next: NextFu
       const token = req.cookies?.[ACCESS_COOKIE];
       const payload = typeof token === 'string' ? verifyAccessToken(token) : null;
       if (!payload) return res.status(401).json({ message: 'Unauthorized' });
+      if (!payload.org) {
+        // Signed in but no workspace yet — the web app sends them to onboarding.
+        return res.status(403).json({ message: 'Create or join a workspace first.', code: 'NO_WORKSPACE' });
+      }
       userId = payload.sub;
       organizationId = payload.org;
     }
@@ -61,6 +65,23 @@ export const authenticateUser = async (req: Request, res: Response, next: NextFu
     next();
   } catch (err) {
     console.error('Auth error:', err);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// For onboarding routes (create a workspace, accept an invite): a browser session that may not
+// have a workspace yet. Never accepts the internal key — Pimon always acts inside a workspace.
+export const authenticateIdentity = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const token = req.cookies?.[ACCESS_COOKIE];
+    const payload = typeof token === 'string' ? verifyAccessToken(token) : null;
+    if (!payload) return res.status(401).json({ message: 'Unauthorized' });
+    const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { isActive: true } });
+    if (!user?.isActive) return res.status(401).json({ message: 'Unauthorized' });
+    req.identity = { userId: payload.sub, organizationId: payload.org };
+    next();
+  } catch (err) {
+    console.error('Identity auth error:', err);
     return res.status(500).json({ message: 'Server error' });
   }
 };

@@ -19,8 +19,9 @@ class ScriptedLLM:
         self.rounds = list(rounds)
         self.calls: list[tuple[list, list]] = []
 
-    async def stream(self, messages, tools):
+    async def stream(self, messages, tools, require_tool=False):
         self.calls.append((list(messages), tools))
+        self.required = getattr(self, "required", []) + [require_tool]
         result = self.rounds.pop(0)
         if result.content:
             yield ContentDelta(result.content)
@@ -126,3 +127,22 @@ async def test_tools_that_change_data_are_refused_until_approvals_exist(actor, m
     result = await execute_tool(ctx, ToolCall(id="c1", name="create_meeting", arguments="{}"))
     assert result == {"error": APPROVAL_NOT_AVAILABLE}
     assert ran == []
+
+
+async def test_people_questions_force_a_tool_call_on_the_first_round_only(actor):
+    _, http = fake_api()
+    llm = ScriptedLLM(
+        LLMResult(content="", tool_calls=[ToolCall(id="c1", name="list_teams", arguments="{}")]),
+        LLMResult(content="<person> leads it."),
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+    await collect(agent.run(actor, "conv-1", [], "Who leads the AI team?"))
+    assert llm.required == [True, False]
+
+
+async def test_small_talk_does_not_force_tools(actor):
+    _, http = fake_api()
+    llm = ScriptedLLM(LLMResult(content="Hello!"))
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+    await collect(agent.run(actor, "conv-1", [], "hello there"))
+    assert llm.required == [False]

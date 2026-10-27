@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
+import { authErrorMessage } from '@/lib/authErrors'
 import { apiErrorMessage } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import AuthShell from '@/components/shared/AuthShell'
 import FormField from '@/components/shared/FormField'
+import ProviderButtons from '@/components/auth/ProviderButtons'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function SignIn() {
+// Development-only email/password form, shown when the API allows it (ALLOW_PASSWORD_LOGIN).
+function DevPasswordSignIn() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -29,7 +33,6 @@ export default function SignIn() {
     if (!form.password) next.password = 'Password is required'
     setErrors(next)
     if (Object.values(next).some(Boolean)) return
-
     setSubmitting(true)
     try {
       await login(form.email.trim(), form.password)
@@ -41,22 +44,46 @@ export default function SignIn() {
     }
   }
 
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        Developer sign-in with a password
+      </button>
+    )
+  }
+
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to your Skedula workspace.">
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <FormField id="email" label="Email" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => update('email', e.target.value)} />
-        <FormField id="password" label="Password" type="password" autoComplete="current-password" value={form.password} error={errors.password} onChange={(e) => update('password', e.target.value)} />
-        {formError && <p className="text-sm text-destructive">{formError}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+    <form onSubmit={onSubmit} className="space-y-4 rounded-lg border border-dashed p-4" noValidate>
+      <p className="text-xs text-muted-foreground">Development only. Turn off with ALLOW_PASSWORD_LOGIN=false.</p>
+      <FormField id="email" label="Email" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => update('email', e.target.value)} />
+      <FormField id="password" label="Password" type="password" autoComplete="current-password" value={form.password} error={errors.password} onChange={(e) => update('password', e.target.value)} />
+      {formError && <p className="text-sm text-destructive">{formError}</p>}
+      <div className="flex items-center justify-between gap-3">
+        <Button type="submit" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </Button>
-      </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        New to Skedula?{' '}
-        <Link to="/sign-up" className="font-medium text-primary hover:underline">
-          Create a workspace
+        <Link to="/sign-up" className="text-xs text-muted-foreground hover:text-foreground">
+          Create a dev account
         </Link>
-      </p>
+      </div>
+    </form>
+  )
+}
+
+export default function SignIn() {
+  const { config } = useAuth()
+  const [params] = useSearchParams()
+  const error = authErrorMessage(params.get('error'))
+
+  return (
+    <AuthShell title="Sign in to Skedula" subtitle="Use your work Google or Microsoft account.">
+      {error && <p className="mb-5 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+      <ProviderButtons />
+      {config?.passwordLogin && (
+        <div className="mt-8">
+          <DevPasswordSignIn />
+        </div>
+      )}
     </AuthShell>
   )
 }

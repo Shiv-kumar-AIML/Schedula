@@ -10,7 +10,7 @@ export const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface AccessTokenPayload {
   sub: string; // user id
-  org: string; // active organization id
+  org: string | null; // active organization id; null while onboarding (no workspace yet)
 }
 
 const jwtSecret = (): string => {
@@ -25,7 +25,8 @@ export const signAccessToken = (payload: AccessTokenPayload): string =>
 export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
   try {
     const decoded = jwt.verify(token, jwtSecret());
-    if (typeof decoded !== 'object' || typeof decoded.sub !== 'string' || typeof decoded.org !== 'string') return null;
+    if (typeof decoded !== 'object' || typeof decoded.sub !== 'string') return null;
+    if (decoded.org !== null && typeof decoded.org !== 'string') return null;
     return { sub: decoded.sub, org: decoded.org };
   } catch {
     return null;

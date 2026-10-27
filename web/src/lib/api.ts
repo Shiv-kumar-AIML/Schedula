@@ -33,7 +33,8 @@ export const refreshSession = (): Promise<boolean> => {
   return refreshInFlight
 }
 
-const PUBLIC_ROUTES = ['/sign-in', '/sign-up']
+const PUBLIC_ROUTES = ['/', '/sign-in', '/sign-up', '/onboarding']
+const isPublicPath = (path: string) => PUBLIC_ROUTES.includes(path) || path.startsWith('/invite/')
 
 api.interceptors.response.use(
   (response) => response,
@@ -46,9 +47,14 @@ api.interceptors.response.use(
       original._retry = true
       if (await refreshSession()) return api(original)
       // A /me probe on app start just means "not signed in" — no redirect.
-      if (!url.endsWith('/auth/me') && !PUBLIC_ROUTES.includes(window.location.pathname)) {
+      if (!url.endsWith('/auth/me') && !isPublicPath(window.location.pathname)) {
         window.location.assign('/sign-in')
       }
+    }
+    // Signed in but not in a workspace (or just removed from it): finish onboarding first.
+    const code = (error.response?.data as { code?: string } | undefined)?.code
+    if (error.response?.status === 403 && code === 'NO_WORKSPACE' && window.location.pathname !== '/onboarding') {
+      window.location.assign('/onboarding')
     }
     return Promise.reject(error)
   },

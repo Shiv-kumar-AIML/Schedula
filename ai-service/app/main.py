@@ -1,7 +1,19 @@
-"""Skedula AI service (Pimon) — FastAPI entry point."""
+"""Skedula AI service (Pimon) — FastAPI entry point.
 
+Run it with any of (from ai-service/ or ai-service/app/):
+    uv run main.py            uv run python -m app.main
+"""
+
+import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
+
+# Run as a plain script (`uv run main.py` inside app/), Python only sees app/ itself, so the
+# `app` package can't be imported. Put its parent (ai-service/) on the path first.
+SERVICE_ROOT = Path(__file__).resolve().parent.parent
+if __package__ in (None, "") and str(SERVICE_ROOT) not in sys.path:
+    sys.path.insert(0, str(SERVICE_ROOT))
 
 from fastapi import FastAPI
 
@@ -60,9 +72,21 @@ def create_app() -> FastAPI:
 app = create_app()
 
 
-if __name__ == "__main__":
+def run() -> None:
     import uvicorn
 
     s = get_settings()
     dev = s.ENVIRONMENT == "development"
-    uvicorn.run("app.main:app", host=s.HOST, port=s.PORT, reload=dev, reload_dirs=["app"] if dev else None)
+    uvicorn.run(
+        "app.main:app",
+        host=s.HOST,
+        port=s.PORT,
+        reload=dev,
+        # app_dir makes the reloader's worker find the `app` package whatever folder we started in.
+        app_dir=str(SERVICE_ROOT),
+        reload_dirs=[str(SERVICE_ROOT / "app")] if dev else None,
+    )
+
+
+if __name__ == "__main__":
+    run()

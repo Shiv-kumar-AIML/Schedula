@@ -46,3 +46,7 @@ target-version = "py313"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
 ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# The sys.path fix must run before the `app.*` imports (see the module docstring).
+"app/main.py" = ["E402"]

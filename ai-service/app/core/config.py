@@ -27,9 +27,16 @@ class Settings(BaseSettings):
     DATABASE_URL: SecretStr = Field(..., description="PostgreSQL URI (ai_* tables only)")
     INTERNAL_SERVICE_KEY: SecretStr = Field(..., description="Secret shared with the API gateway")
 
-    # LLM
+    # LLM — any OpenAI-compatible endpoint (OpenAI itself, NVIDIA NIM, …).
     OPENAI_API_KEY: SecretStr | None = None
+    OPENAI_BASE_URL: str | None = Field(
+        default=None, description="Unset = api.openai.com; e.g. https://integrate.api.nvidia.com/v1"
+    )
     OPENAI_MODEL: str = "gpt-4.1-mini"
+    # Reasoning ("thinking") for models that support it via chat_template_kwargs (NVIDIA
+    # Nemotron). Unset = send nothing (OpenAI rejects the unknown field). Off is ~5x faster.
+    LLM_ENABLE_THINKING: bool | None = None
+    LLM_REASONING_BUDGET: int = Field(default=1024, ge=128, le=16384)
     LLM_TIMEOUT_SECONDS: float = Field(default=30.0, ge=1.0, le=120.0)
     LLM_TEMPERATURE: float = Field(default=0.2, ge=0.0, le=2.0)
     LLM_MAX_OUTPUT_TOKENS: int = Field(default=1024, ge=128, le=16384)

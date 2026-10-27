@@ -1,7 +1,11 @@
 # Skedula
 
-AI-first workspace for company collaboration: teams, calendars, meetings, projects, tasks and
-company knowledge, with **Pimon**, the AI assistant that works across all of them.
+Team workspace where **Pimon**, the AI assistant, schedules meetings by checking everyone's
+calendar (Google or Microsoft). Meetings happen in Skedula's own video room, and Pimon is there to
+answer questions from the documents attached to the meeting.
+
+**Start with [docs/](docs/README.md)**: scope, user flows, architecture, Pimon's tools, roadmap
+and decisions.
 
 ## Repository layout
 
@@ -66,7 +70,7 @@ Open http://localhost:4051 and create a workspace. API docs are at http://localh
 ```bash
 # Postgres on 5434, then:
 cd api && npm install && npx prisma migrate deploy && npm run dev
-cd ai-service && uv sync && uv run python -m app.main
+cd ai-service && uv sync && uv run main.py
 cd web && npm install && npm run dev
 ```
 
@@ -79,6 +83,9 @@ cd web && npm install && npm run dev
 | web | `npm run lint && npm run build` |
 
 CI runs the same commands (`.github/workflows/`).
+
+End-to-end checks against the running stack (API flows, Pimon with the real model, every page on
+desktop and phone): [`e2e/`](e2e/README.md).
 
 ## Database changes
 

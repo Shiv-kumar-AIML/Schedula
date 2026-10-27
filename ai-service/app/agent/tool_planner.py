@@ -15,7 +15,45 @@ ALWAYS_ON: frozenset[str] = frozenset({"teams"})
 
 # category -> keywords (whole-word, case-insensitive). Add a row per new module.
 CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "teams": ("team", "teams", "member", "members", "people", "colleague", "colleagues", "lead", "manager"),
+    "teams": (
+        "team",
+        "teams",
+        "member",
+        "members",
+        "people",
+        "person",
+        "colleague",
+        "colleagues",
+        "teammate",
+        "teammates",
+        "lead",
+        "leads",
+        "led",
+        "leader",
+        "manager",
+        "group",
+        "groups",
+        "who",
+        "whom",
+        "someone",
+        # Scheduling always starts by resolving people.
+        "meeting",
+        "meetings",
+        "meet",
+        "schedule",
+        "book",
+        "invite",
+        "call",
+        "sync",
+        "interview",
+        # Hinglish.
+        "kaun",
+        "kon",
+        "saath",
+        "sath",
+        "milna",
+        "meeting",
+    ),
 }
 
 
@@ -31,3 +69,10 @@ def matched_categories(message: str) -> set[str]:
 def select_tools(message: str, tools: list[Tool] | None = None) -> list[Tool]:
     categories = matched_categories(message) | ALWAYS_ON
     return [tool for tool in (tools if tools is not None else ALL_TOOLS) if tool.category in categories]
+
+
+def requires_lookup(message: str) -> bool:
+    """True when the message is about organisation data (people, teams, …). The first model
+    round is then forced to call a tool: models otherwise answer follow-ups like "who leads
+    it?" from memory — measured: they invent names instead of looking them up."""
+    return bool(matched_categories(message))

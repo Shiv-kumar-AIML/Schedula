@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarDays, Mail, Users } from 'lucide-react'
+import { CalendarDays, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePimonStore } from '@/store/usePimonStore'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -37,7 +37,7 @@ export default function Dashboard() {
             {greeting()}, {me?.user.firstName}.
           </h1>
           <p className="mt-2 text-muted-foreground">Tell Pimon what you need done.</p>
-          <Composer value={draft} onChange={setDraft} onSubmit={() => ask(draft)} className="mt-6" placeholder="Set up a meeting, check who’s free, find an email…" />
+          <Composer value={draft} onChange={setDraft} onSubmit={() => ask(draft)} className="mt-6" placeholder="Set up a meeting, check who’s free, ask about your team…" />
           <div className="mt-3 flex flex-wrap gap-2">
             {PIMON_SUGGESTIONS.map((s) => (
               <Button key={s} variant="outline" size="sm" onClick={() => ask(s)}>
@@ -63,10 +63,13 @@ export default function Dashboard() {
         <div className="space-y-4">
           <div className="rounded-xl border bg-card/60 p-5">
             <div className="flex items-center gap-2">
-              <Mail className="size-4 text-cyan" />
-              <h2 className="text-base font-semibold">Inbox</h2>
+              <UserPlus className="size-4 text-cyan" />
+              <h2 className="text-base font-semibold">Your people</h2>
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">Gmail and Outlook summaries arrive with the mail connection.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Pimon can only schedule with people in this workspace. Invite your colleagues first.</p>
+            <Link to="/app/people" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-4')}>
+              Open People
+            </Link>
           </div>
           <div className="rounded-xl border bg-card/60 p-5">
             <div className="flex items-center gap-2">

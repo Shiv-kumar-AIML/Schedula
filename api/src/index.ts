@@ -77,8 +77,8 @@ app.get('/health', (_req, res) => {
 
 // Only listen when run directly — tests import `app` and drive it with supertest.
 if (require.main === module) {
-  if (!process.env.INTERNAL_SERVICE_KEY || !process.env.JWT_SECRET) {
-    throw new Error('FATAL: INTERNAL_SERVICE_KEY and JWT_SECRET must be set');
+  for (const name of ['INTERNAL_SERVICE_KEY', 'JWT_SECRET', 'TOKEN_ENCRYPTION_KEY']) {
+    if (!process.env[name]) throw new Error(`FATAL: ${name} must be set`);
   }
   process.on('unhandledRejection', (reason) => {
     console.error('Unhandled promise rejection (process kept running):', reason);

@@ -11,7 +11,9 @@ const sessionCookie = () => `skedula_access_token=${signAccessToken({ sub: USER_
 beforeEach(() => {
   resetPrismaMock();
   prismaMock.organizationMembership.findUnique.mockResolvedValue(activeMembership());
-  prismaMock.team.create.mockResolvedValue({ id: 't1', name: 'AI Team', description: null });
+  prismaMock.team.create.mockResolvedValue({ id: 't1' });
+  prismaMock.team.findFirst.mockResolvedValue({ id: 't1', name: 'AI Team', description: null, createdAt: new Date(), members: [] });
+  prismaMock.organizationMembership.findMany.mockResolvedValue([]);
 });
 
 describe('CSRF', () => {

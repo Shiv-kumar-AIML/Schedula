@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import api from '@/lib/api'
-import type { Me } from '@/types/auth'
+import api, { API_URL } from '@/lib/api'
+import type { AuthConfig, Me } from '@/types/auth'
 
 interface RegisterInput {
   firstName: string
@@ -13,9 +13,16 @@ interface RegisterInput {
 
 interface AuthContextValue {
   me: Me | null
+  config: AuthConfig | null
   loading: boolean
+  /** Full-page redirect to Google/Microsoft; an invite token is accepted after sign-in. */
+  continueWith: (provider: 'google' | 'microsoft', inviteToken?: string) => void
+  /** Development-only password sign-in (config.passwordLogin). */
   login: (email: string, password: string) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
+  createWorkspace: (name: string, timezone: string) => Promise<void>
+  acceptInvitation: (by: { token: string } | { invitationId: string }) => Promise<void>
+  switchWorkspace: (organizationId: string) => Promise<void>
   logout: () => Promise<void>
   refreshMe: () => Promise<void>
 }
@@ -24,6 +31,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
+  const [config, setConfig] = useState<AuthConfig | null>(null)
   const [loading, setLoading] = useState(true)
 
   const refreshMe = useCallback(async () => {
@@ -36,8 +44,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    refreshMe().finally(() => setLoading(false))
+    Promise.all([
+      refreshMe(),
+      api.get<AuthConfig>('/auth/config').then(
+        ({ data }) => setConfig(data),
+        () => setConfig({ providers: { google: false, microsoft: false }, passwordLogin: false }),
+      ),
+    ]).finally(() => setLoading(false))
   }, [refreshMe])
+
+  const continueWith = useCallback((provider: 'google' | 'microsoft', inviteToken?: string) => {
+    const query = inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ''
+    window.location.assign(`${API_URL}/app/auth/${provider}${query}`)
+  }, [])
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -55,12 +74,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refreshMe],
   )
 
+  const createWorkspace = useCallback(
+    async (name: string, timezone: string) => {
+      await api.post('/organizations', { name, timezone })
+      await refreshMe()
+    },
+    [refreshMe],
+  )
+
+  const acceptInvitation = useCallback(
+    async (by: { token: string } | { invitationId: string }) => {
+      await api.post('/invitations/accept', by)
+      await refreshMe()
+    },
+    [refreshMe],
+  )
+
+  const switchWorkspace = useCallback(
+    async (organizationId: string) => {
+      await api.post('/auth/switch-organization', { organizationId })
+      await refreshMe()
+    },
+    [refreshMe],
+  )
+
   const logout = useCallback(async () => {
     await api.post('/auth/logout').catch(() => {})
     setMe(null)
   }, [])
 
-  return <AuthContext.Provider value={{ me, loading, login, register, logout, refreshMe }}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider
+      value={{ me, config, loading, continueWith, login, register, createWorkspace, acceptInvitation, switchWorkspace, logout, refreshMe }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth() {

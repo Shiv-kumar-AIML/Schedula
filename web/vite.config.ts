@@ -12,5 +12,8 @@ export default defineConfig({
   },
   server: {
     port: Number(process.env.VITE_PORT) || 4051,
+    // Fail loudly instead of hopping to 4052: the API only allows 4051 (CORS), so a silent
+    // port change makes sign-in look broken.
+    strictPort: true,
   },
 })

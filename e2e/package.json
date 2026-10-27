@@ -1,0 +1,16 @@
+{
+  "name": "skedula-e2e",
+  "private": true,
+  "description": "End-to-end checks against a running Skedula stack (api 4050, web 4051, ai-service 4053)",
+  "scripts": {
+    "seed": "cd ../api && npx tsx scripts/e2e-seed.ts",
+    "api": "node api.mjs",
+    "pimon": "node pimon.mjs 3",
+    "ui": "node ui.cjs",
+    "all": "npm run seed && npm run api && npm run pimon && npm run ui",
+    "cleanup": "cd ../api && npx tsx scripts/e2e-cleanup.ts"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}

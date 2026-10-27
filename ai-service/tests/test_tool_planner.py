@@ -17,3 +17,12 @@ def test_every_tool_has_a_valid_schema():
         schema = tool.openai_schema()
         assert schema["function"]["name"] == tool.name
         assert schema["function"]["parameters"]["type"] == "object"
+
+
+def test_follow_ups_and_scheduling_need_a_lookup():
+    from app.agent.tool_planner import requires_lookup
+
+    assert requires_lookup("Who leads it?")
+    assert requires_lookup("Book a meeting with <person> tomorrow")
+    assert requires_lookup("kal <person> ke saath meeting")
+    assert not requires_lookup("thanks!")

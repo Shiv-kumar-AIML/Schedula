@@ -7,6 +7,6 @@ import App from './App.tsx'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
-    <Toaster position="top-right" richColors closeButton />
+    <Toaster position="top-right" theme="dark" richColors closeButton />
   </StrictMode>,
 )
