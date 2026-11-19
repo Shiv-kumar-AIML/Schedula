@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import crypto from 'crypto';
+import http from 'http';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
@@ -9,6 +10,8 @@ import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './swagger';
 import { ensureCsrfCookie } from './middleware/csrf';
 import appRoutes from './routes/app';
+import { initRealtime } from './realtime/socket';
+import { typingRecipients } from './services/ChatService';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -83,8 +86,11 @@ if (require.main === module) {
   process.on('unhandledRejection', (reason) => {
     console.error('Unhandled promise rejection (process kept running):', reason);
   });
-  app.listen(port, () => {
-    console.log(`Skedula API listening on port ${port}`);
+  // One HTTP server for REST and Socket.IO (chat push), so they share the port and cookies.
+  const server = http.createServer(app);
+  initRealtime(server, allowedOrigins, typingRecipients);
+  server.listen(port, () => {
+    console.log(`Skedula API listening on port ${port} (REST + realtime)`);
   });
 }
 

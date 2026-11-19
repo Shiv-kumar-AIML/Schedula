@@ -23,6 +23,7 @@ is **Built** (in the code today) or **Planned**.
 | 11 | [Roadmap](11_ROADMAP.md) | build order, acceptance criteria, current status, blockers |
 | 12 | [Decisions](12_DECISIONS.md) | what was decided, when and why; open questions |
 | 13 | [Local development](13_LOCAL_DEVELOPMENT.md) | running everything, env variables, tests |
+| 14 | [Team chat](14_TEAM_CHAT.md) | team channels, direct messages, groups, files, realtime |
 
 Related:
 - [`../CLAUDE.md`](../CLAUDE.md) has the coding rules every change follows.

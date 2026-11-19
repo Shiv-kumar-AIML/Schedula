@@ -10,7 +10,7 @@ additions. The rules are in [CLAUDE.md](../CLAUDE.md#database-rules):
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `Organization` | A workspace (e.g. Mind Roots) | `slug`, `timezone`, `isActive`, `autoJoinDomain`/`autoJoinEnabled` |
+| `Organization` | A workspace (e.g. Mind Roots) | `slug`, `timezone`, `isActive`, `emailDomain` (only this company domain can join; null = legacy), `autoJoinDomain`/`autoJoinEnabled` |
 | `User` | A person | `passwordHash` is nullable: only dev password users have one. `avatarUrl` comes from Google |
 | `OrganizationMembership` | User ↔ workspace, with `role` (OWNER, ADMIN, MANAGER, MEMBER) | Re-checked on **every** request |
 | `Team`, `TeamMembership` | Groups inside a workspace, with role LEAD or MEMBER | Used to resolve "my team" |
@@ -20,6 +20,11 @@ additions. The rules are in [CLAUDE.md](../CLAUDE.md#database-rules):
 | `IdempotencyKey` | Replays a write retried by Pimon | 10-minute TTL |
 | `AuditEvent` | Who did what, `source` = manual or pimon | |
 | `ai_conversations`, `ai_messages` | Pimon chat history | The only tables ai-service touches |
+| `Conversation` | Team chat: a team channel (`teamId`), a direct message (`directKey` = the two user ids, sorted) or a group (`title`) | Denormalized `lastMessage*` for the list. See [14](14_TEAM_CHAT.md) |
+| `ConversationMember` | DIRECT/GROUP: who's in it (`leftAt` when they leave). TEAM: only read state | `lastReadAt` drives unread counts and "Seen" |
+| `Message` | A chat message | `replyToId`, `editedAt`, soft delete (`deletedAt`) |
+| `MessageAttachment` | A file shared in chat | Pending until sent (`messageId` null). `mimeType` detected from the bytes. File on disk/S3 via `storageKey` |
+| `MessageReaction` | One emoji from one person on one message | Unique per (message, user, emoji) |
 
 ## Planned additions
 

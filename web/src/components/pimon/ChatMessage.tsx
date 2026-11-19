@@ -11,8 +11,8 @@ export function PimonMark({ className }: { className?: string }) {
       aria-hidden
       className={cn('size-7 shrink-0 rounded-full', className)}
       style={{
-        background: 'radial-gradient(circle at 35% 30%, var(--cyan), var(--electric) 40%, var(--violet) 75%)',
-        boxShadow: '0 0 18px -2px color-mix(in oklch, var(--violet) 70%, transparent)',
+        background: 'radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--sky) 60%, white), var(--sky) 35%, var(--brand) 75%)',
+        boxShadow: '0 0 0 2px var(--edge)',
       }}
     />
   )
@@ -32,7 +32,7 @@ export default function ChatMessage({
   if (role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-xl rounded-br-sm bg-secondary px-4 py-2.5 text-[15px] whitespace-pre-wrap">{content}</div>
+        <div className="max-w-[85%] rounded-2xl rounded-br-md border-2 border-edge bg-brand px-4 py-2.5 text-[15px] whitespace-pre-wrap text-primary-foreground">{content}</div>
       </div>
     )
   }
@@ -45,13 +45,13 @@ export default function ChatMessage({
           className={cn(
             'text-[15px] leading-relaxed text-foreground/95',
             '[&_p]:my-2 [&_p:first-child]:mt-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5',
-            '[&_strong]:font-semibold [&_strong]:text-foreground [&_a]:text-cyan [&_a]:underline [&_code]:rounded [&_code]:bg-muted [&_code]:px-1',
-            '[&_li::marker]:text-violet',
+            '[&_strong]:font-bold [&_strong]:text-foreground [&_a]:text-brand-text [&_a]:underline [&_code]:rounded [&_code]:bg-muted [&_code]:px-1',
+            '[&_li::marker]:text-brand',
           )}
         >
           {/* Model markdown renders without raw HTML (react-markdown's default). */}
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
-          {streaming && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-cyan" />}
+          {streaming && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-mint" />}
         </div>
       </div>
     </div>

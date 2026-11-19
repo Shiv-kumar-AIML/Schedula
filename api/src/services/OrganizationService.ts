@@ -16,13 +16,14 @@ export const uniqueSlug = (name: string): string => `${slugify(name)}-${crypto.r
 // born (sign-up today; "create another organization" later).
 export const createOrganizationWithOwner = (
   tx: Prisma.TransactionClient,
-  input: { name: string; timezone: string; ownerUserId: string },
+  input: { name: string; timezone: string; ownerUserId: string; emailDomain: string | null },
 ) =>
   tx.organization.create({
     data: {
       name: input.name,
       slug: uniqueSlug(input.name),
       timezone: input.timezone,
+      emailDomain: input.emailDomain,
       memberships: { create: { userId: input.ownerUserId, role: 'OWNER' } },
     },
   });

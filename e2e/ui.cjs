@@ -48,7 +48,7 @@ const check = (name, ok, detail = '') => {
   await d.getByRole('button', { name: 'Sign in', exact: true }).click()
   await d.waitForURL('**/app', { timeout: 15000 })
   check('dev sign-in lands on /app', true)
-  for (const path of ['/app', '/app/teams', '/app/people', '/app/calendar', '/app/pimon']) {
+  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/calendar', '/app/pimon']) {
     await d.goto(WEB + path, { waitUntil: 'networkidle' })
     await d.waitForTimeout(900)
     const text = await d.locator('main').innerText()
@@ -65,6 +65,18 @@ const check = (name, ok, detail = '') => {
   await d.getByRole('button', { name: 'Create invite' }).click()
   check('invite form validates the email before submitting', /valid email/i.test(await d.locator('[role=dialog]').innerText()))
   await d.keyboard.press('Escape')
+
+  // Team chat: the team's channel is there, and a message shows up once sent.
+  await d.goto(`${WEB}/app/chat`, { waitUntil: 'networkidle' })
+  await d.getByRole('link', { name: /AI Team/ }).first().click()
+  await d.waitForURL('**/app/chat/*')
+  await d.waitForTimeout(800)
+  await d.fill('textarea[aria-label="Message"]', 'Hello team, from the UI suite 👋')
+  await d.keyboard.press('Enter')
+  await d.waitForTimeout(1200)
+  check('chat: a message sent in the team channel appears', /Hello team, from the UI suite/.test(await d.locator('main').innerText()))
+  check('chat: the composer stays on screen', await d.locator('textarea[aria-label="Message"]').isVisible())
+  await d.screenshot({ path: `${S}/ui-chat.png` })
 
   // Pimon chat in the UI with the real model.
   await d.goto(`${WEB}/app/pimon`, { waitUntil: 'networkidle' })
@@ -86,20 +98,24 @@ const check = (name, ok, detail = '') => {
   // Phone: app layout and menu.
   const m = await newPage({ width: 390, height: 844 }, true)
   await m.context().addCookies((await d.context().cookies()).map((c) => ({ ...c })))
-  for (const path of ['/app', '/app/teams', '/app/people', '/app/pimon']) {
+  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/pimon']) {
     await m.goto(WEB + path, { waitUntil: 'networkidle' })
     await m.waitForTimeout(900)
     check(`phone ${path} fits the screen`, (await overflow(m)) <= 0, `overflow ${await overflow(m)}px`)
   }
   await m.goto(`${WEB}/app`, { waitUntil: 'networkidle' })
-  await m.getByRole('button', { name: 'Open menu' }).click()
+  await m.getByRole('button', { name: /Open menu/ }).click()
   await m.waitForTimeout(400)
-  check('phone menu opens with navigation and sign out', await m.getByRole('button', { name: 'Sign out' }).first().isVisible())
+  check('phone menu opens with navigation and the account menu', (await m.getByRole('link', { name: 'Teams' }).last().isVisible()) && (await m.getByText('owner@skedula.test').last().isVisible()))
   await m.screenshot({ path: `${S}/ui-app-phone-menu.png` })
 
-  // Sign out from the sidebar.
+  // Light/dark toggle, then sign out from the account menu in the sidebar.
   await d.goto(`${WEB}/app`, { waitUntil: 'networkidle' })
-  await d.getByRole('button', { name: 'Sign out' }).first().click()
+  const wasDark = await d.evaluate(() => document.documentElement.classList.contains('dark'))
+  await d.locator('aside').first().getByRole('button', { name: /Switch to (light|dark) mode/ }).click()
+  check('the theme toggle switches light/dark', (await d.evaluate(() => document.documentElement.classList.contains('dark'))) !== wasDark)
+  await d.locator('aside').first().getByText('owner@skedula.test').click()
+  await d.getByRole('menuitem', { name: 'Sign out' }).click()
   await d.waitForURL('**/sign-in')
   await d.goto(`${WEB}/app/teams`, { waitUntil: 'networkidle' })
   check('after sign out, app pages send you to sign-in', d.url().endsWith('/sign-in'))

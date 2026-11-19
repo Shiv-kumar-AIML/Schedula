@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { MessageSquarePlus } from 'lucide-react'
 import { usePimonStore } from '@/store/usePimonStore'
 import { cn } from '@/lib/utils'
@@ -8,6 +9,7 @@ import Composer from '@/components/pimon/Composer'
 import ToolActivity from '@/components/pimon/ToolActivity'
 import LazyOrb from '@/components/pimon/orb/LazyOrb'
 import { PIMON_SUGGESTIONS } from '@/lib/pimon'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import type { PimonMood } from '@/components/pimon/orb/moods'
 
 
@@ -25,8 +27,17 @@ export default function Pimon() {
     openConversation,
     send,
   } = usePimonStore()
-  const [draft, setDraft] = useState('')
+  // ?ask=… pre-fills the box (e.g. "Find a time" from a chat) — the person still presses send.
+  const [params, setParams] = useSearchParams()
+  usePageTitle('Pimon')
+  const [draft, setDraft] = useState(() => (params.get('ask') ?? '').slice(0, 4000))
   const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!params.has('ask')) return
+    openConversation(null)
+    setParams({}, { replace: true })
+  }, [params, setParams, openConversation])
 
   useEffect(() => {
     loadConversations().catch(() => {})
@@ -65,8 +76,8 @@ export default function Pimon() {
               key={c.id}
               onClick={() => openConversation(c.id)}
               className={cn(
-                'w-full truncate rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground',
-                c.id === activeConversationId && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                'w-full truncate rounded-[10px] border-2 border-transparent px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
+                c.id === activeConversationId && 'border-edge bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[2px_2px_0_var(--pop)]',
               )}
             >
               {c.title || 'Untitled'}
@@ -75,11 +86,11 @@ export default function Pimon() {
         </div>
       </aside>
 
-      <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card/60">
+      <section className="bento relative flex min-w-0 flex-1 flex-col overflow-hidden bg-card">
         {empty ? (
           <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
             <LazyOrb mood={draft ? 'listening' : 'idle'} className="aspect-square w-48 sm:w-56" />
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em]">What should Pimon do?</h1>
+            <h1 className="mt-2 text-3xl">What should Pimon do?</h1>
             <p className="mt-2 max-w-sm text-sm text-muted-foreground">Pimon only sees what you can see, and asks before it changes anything.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {PIMON_SUGGESTIONS.map((s) => (
@@ -91,7 +102,7 @@ export default function Pimon() {
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-3 border-b border-border/60 px-4 py-2.5">
+            <div className="flex items-center gap-3 border-b-2 border-border px-4 py-2.5">
               <LazyOrb mood={mood} className="size-9" />
               <div className="min-w-0">
                 <p className="text-sm font-medium">Pimon</p>

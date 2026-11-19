@@ -11,7 +11,7 @@ and decisions.
 
 | Folder | What it is | Stack |
 |---|---|---|
-| [`api/`](api/) | API gateway. Owns auth, tenancy, every business module and the database schema. The only backend the web app talks to. | Node.js, Express 5, TypeScript, Prisma, PostgreSQL |
+| [`api/`](api/) | API gateway. Owns auth, tenancy, every business module (teams, team chat…), the database schema and realtime push (Socket.IO). The only backend the web app talks to. | Node.js, Express 5, TypeScript, Prisma, PostgreSQL, Socket.IO |
 | [`ai-service/`](ai-service/) | Pimon's brain: conversations, the agent loop, prompts and tools. Internal only. | Python 3.13, FastAPI, asyncpg, OpenAI |
 | [`web/`](web/) | The app people use. | React 19, Vite, Tailwind 4, shadcn/ui (Base UI) |
 | [`nginx/`](nginx/) | Reverse proxy for staging/production. | nginx |

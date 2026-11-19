@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, Contact, LayoutDashboard, Users, Video, type LucideIcon } from 'lucide-react'
+import { Bot, CalendarDays, Contact, LayoutDashboard, MessagesSquare, Users, Video, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   label: string
@@ -15,6 +15,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Home', path: '/app', icon: LayoutDashboard },
   { label: 'Pimon', path: '/app/pimon', icon: Bot },
+  { label: 'Chat', path: '/app/chat', icon: MessagesSquare },
   { label: 'Teams', path: '/app/teams', icon: Users },
   { label: 'People', path: '/app/people', icon: Contact },
   {

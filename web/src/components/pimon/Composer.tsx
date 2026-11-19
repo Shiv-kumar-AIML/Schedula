@@ -44,8 +44,8 @@ export default function Composer({ value, onChange, onSubmit, disabled, placehol
       <form
         onSubmit={submit}
         className={cn(
-          'flex items-end gap-2 rounded-xl border bg-card p-2 transition-colors focus-within:border-violet/60',
-          speech.listening && 'border-cyan/60',
+          'flex items-end gap-2 rounded-xl border-2 border-edge bg-card p-2 shadow-[3px_3px_0_var(--pop)] transition-[box-shadow,border-color] focus-within:border-brand focus-within:shadow-[3px_3px_0_var(--brand)]',
+          speech.listening && 'border-mint',
         )}
       >
         <textarea
@@ -68,7 +68,7 @@ export default function Composer({ value, onChange, onSubmit, disabled, placehol
             onClick={speech.listening ? speech.stop : speech.start}
             aria-label={speech.listening ? 'Stop dictation' : 'Dictate'}
             aria-pressed={speech.listening}
-            className={cn(speech.listening && 'text-cyan')}
+            className={cn(speech.listening && 'text-mint')}
           >
             {speech.listening ? <Square className="fill-current" /> : <Mic />}
           </Button>

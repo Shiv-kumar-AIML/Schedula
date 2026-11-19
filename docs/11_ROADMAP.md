@@ -10,6 +10,7 @@ pass end to end in the browser, not when the code compiles.
 | 0 | Foundation: three services, auth, workspaces, teams, Pimon chat | ✅ Done |
 | 0.5 | Design: dark theme, 3D orb, landing page, app shell, chat UI | ✅ Done |
 | 1 | Google/Microsoft sign-in, workspace creation, invites, teams as groups | ✅ Built. **Real Google/Microsoft sign-in still to verify once credentials exist** |
+| 1.5 | Company email-domain lock + team chat (channels, DMs, groups, files, realtime) | ✅ Done ([14](14_TEAM_CHAT.md)) |
 | 2 | Calendar connection, availability, slot finding | ⏳ Next |
 | 3 | Approvals + booking meetings with Pimon | ⏳ |
 | 4 | Meetings page + documents | ⏳ |

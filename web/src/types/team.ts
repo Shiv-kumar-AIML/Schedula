@@ -18,6 +18,8 @@ export interface TeamSummary {
   description: string | null
   memberCount: number
   leads: Person[]
+  // A few members' faces for the card (leads first).
+  preview?: Person[]
   myRole: TeamRole | null
 }
 

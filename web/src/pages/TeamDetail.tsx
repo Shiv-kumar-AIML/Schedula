@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, MoreHorizontal, Pencil, UserPlus } from 'lucide-react'
+import { ArrowLeft, MessagesSquare, MoreHorizontal, Pencil, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { apiErrorMessage } from '@/lib/utils'
@@ -13,6 +13,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import FormField from '@/components/shared/FormField'
 import PeoplePicker from '@/components/people/PeoplePicker'
 import PersonRow from '@/components/people/PersonRow'
+import { teamChannelId } from '@/lib/openChat'
+import { TeamGlyph } from '@/components/chat/ChatAvatar'
 
 function AddMembersDialog({ team, open, onOpenChange, onAdded }: { team: Team; open: boolean; onOpenChange: (o: boolean) => void; onAdded: (t: Team) => void }) {
   const [selected, setSelected] = useState<string[]>([])
@@ -140,7 +142,7 @@ export default function TeamDetail() {
     return (
       <div className="mx-auto max-w-3xl py-16 text-center">
         <p className="font-medium">Team not found</p>
-        <Link to="/app/teams" className="mt-2 inline-block text-sm text-violet hover:underline">Back to teams</Link>
+        <Link to="/app/teams" className="mt-2 inline-block text-sm text-brand hover:underline">Back to teams</Link>
       </div>
     )
   }
@@ -162,13 +164,28 @@ export default function TeamDetail() {
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{team.name}</h1>
+          <h1 className="flex items-center gap-3 text-2xl md:text-3xl">
+            <TeamGlyph seed={team.id} name={team.name} size="lg" />
+            {team.name}
+          </h1>
           {team.description && <p className="mt-1 text-muted-foreground">{team.description}</p>}
           <p className="mt-2 text-sm text-muted-foreground">
             {team.members.length} {team.members.length === 1 ? 'person' : 'people'}
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {iAmIn && (
+            <Button
+              variant="outline"
+              onClick={async () => {
+                const id = await teamChannelId(team.id).catch(() => null)
+                if (id) navigate(`/app/chat/${id}`)
+                else toast.error('Couldn’t open the team’s channel.')
+              }}
+            >
+              <MessagesSquare /> Open channel
+            </Button>
+          )}
           {canManage && (
             <Button onClick={() => setAdding(true)}>
               <UserPlus /> Add people
@@ -200,13 +217,13 @@ export default function TeamDetail() {
         </div>
       </div>
 
-      <ul className="divide-y divide-border/70 rounded-xl border bg-card/60 px-4">
+      <ul className="bento divide-y-2 divide-border bg-card px-4">
         {team.members.map((person) => (
           <PersonRow
             key={person.userId}
             person={person}
             you={person.userId === myId}
-            badge={person.role === 'LEAD' ? <span className="text-xs text-violet">Lead</span> : null}
+            badge={person.role === 'LEAD' ? <span className="rounded-full border-2 border-edge bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand-text">Lead</span> : null}
             actions={
               canManage && person.userId !== myId ? (
                 <DropdownMenu>

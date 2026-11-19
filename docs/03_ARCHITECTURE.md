@@ -101,7 +101,7 @@ which provider it is talking to.
 
 | Area | Choice |
 |---|---|
-| Web | React 19, Vite, TypeScript, Tailwind 4, shadcn/ui (Base UI), Framer Motion (`motion`), three.js + React Three Fiber |
+| Web | React 19, Vite, TypeScript, Tailwind 4, shadcn/ui (Base UI), Framer Motion (`motion`), three.js + React Three Fiber, Socket.IO client. Bento Blue design, light + dark (D25) |
 | API | Node 20, Express 5, TypeScript, Prisma 5, zod, Socket.IO (planned) |
 | AI | Python 3.13, FastAPI, asyncpg, httpx, OpenAI SDK against NVIDIA NIM (Nemotron); embedding model chosen in Phase 4 |
 | Video | LiveKit (Cloud to start, self-host later if cost requires) |

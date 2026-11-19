@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
 import { CalendarCheck, CalendarX } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { cn, initials } from '@/lib/utils'
+import { avatarColor, cn, initials } from '@/lib/utils'
 import type { Person } from '@/types/team'
 
 export function PersonAvatar({ person, className }: { person: Pick<Person, 'name' | 'avatarUrl'>; className?: string }) {
   return (
     <Avatar className={cn('size-9', className)}>
       {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-      <AvatarFallback className="text-xs">{initials(person.name)}</AvatarFallback>
+      <AvatarFallback className="text-xs font-bold text-white" style={{ background: avatarColor(person.name) }}>
+        {initials(person.name)}
+      </AvatarFallback>
     </Avatar>
   )
 }
@@ -16,7 +18,7 @@ export function PersonAvatar({ person, className }: { person: Pick<Person, 'name
 // Whether Pimon can see this person's availability — the thing that matters for scheduling.
 export function CalendarStatus({ connected }: { connected: boolean }) {
   return connected ? (
-    <span className="inline-flex items-center gap-1 text-xs text-cyan" title="Pimon can check this calendar">
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-mint" title="Pimon can check this calendar">
       <CalendarCheck className="size-3.5" /> Calendar connected
     </span>
   ) : (
@@ -31,7 +33,7 @@ export default function PersonRow({ person, badge, actions, you }: { person: Per
     <li className="flex items-center gap-3 py-3">
       <PersonAvatar person={person} />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
+        <p className="truncate font-semibold">
           {person.name}
           {you && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span>}
         </p>

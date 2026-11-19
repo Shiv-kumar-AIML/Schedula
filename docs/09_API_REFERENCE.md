@@ -32,10 +32,10 @@ on each route is the detailed contract. This page is the map.
 
 | Method | Path | Who | Status |
 |---|---|---|---|
-| POST | `/organizations` | signed in (onboarding) | ✅: create workspace. The caller becomes OWNER and the session switches to it |
+| POST | `/organizations` | signed in (onboarding) | ✅: create workspace. The caller becomes OWNER and the session switches to it. Locked to the caller's company email domain; a personal address → 400 `PERSONAL_EMAIL` |
 | GET | `/organization` | any | ✅: active workspace settings |
 | PATCH | `/organization` | OWNER, ADMIN | ✅: name, timezone, auto-join (domain = the admin's own company domain, never free mail) |
-| POST | `/invitations` | OWNER, ADMIN | ✅: `{email?, role}`. No email = a link anyone can use for 7 days. Only the owner can invite admins. The URL is returned once |
+| POST | `/invitations` | OWNER, ADMIN | ✅: `{email?, role}`. No email = a link anyone **on the company domain** can use for 7 days. An email outside the domain → 400 `DOMAIN_MISMATCH`. Only the owner can invite admins. The URL is returned once |
 | GET | `/invitations` | OWNER, ADMIN | ✅: pending |
 | DELETE | `/invitations/{id}` | OWNER, ADMIN | ✅: revoke |
 | GET | `/invitations/preview/{token}` | public | ✅: workspace name, inviter, role |
@@ -59,6 +59,32 @@ on each route is the detailed contract. This page is the map.
 | POST | `/teams/{id}/members` | team LEAD or workspace manager | ✅: `{userIds[], role?}`. Workspace members only |
 | PATCH | `/teams/{id}/members/{userId}` | team LEAD or workspace manager | ✅: make lead or member. At least one lead remains |
 | DELETE | `/teams/{id}/members/{userId}` | team LEAD or workspace manager, **or yourself (leave)** | ✅ |
+
+## Team chat
+
+Details, rules and realtime events: [14_TEAM_CHAT.md](14_TEAM_CHAT.md). Every route: a member of
+that conversation (team channel = team member), else 404.
+
+| Method | Path | Who | Status |
+|---|---|---|---|
+| GET | `/chat/conversations` | any | ✅: your channels, DMs and groups, with unread counts, and who's online |
+| POST | `/chat/conversations/direct` | any | ✅: `{userId}` → the one conversation with that colleague (201 created / 200 existing) |
+| POST | `/chat/conversations/group` | any | ✅: `{title?, userIds}` (up to 49 others) |
+| GET | `/chat/conversations/{id}` | member | ✅: summary + members with read marks |
+| PATCH | `/chat/conversations/{id}` | group member | ✅: rename a group |
+| POST | `/chat/conversations/{id}/members` | group member | ✅: add people to a group |
+| POST | `/chat/conversations/{id}/leave` | group member | ✅ |
+| GET | `/chat/conversations/{id}/messages?before&limit` | member | ✅: oldest first, pages of ≤100 |
+| POST | `/chat/conversations/{id}/messages` | member | ✅: `{body?, attachmentIds?, replyToId?, clientId?}` |
+| POST | `/chat/conversations/{id}/read` | member | ✅: mark read up to now |
+| GET | `/chat/conversations/{id}/files` | member | ✅: shared files, newest first |
+| POST | `/chat/conversations/{id}/attachments` | member | ✅: multipart `file`, ≤25 MB, type detected from content (415 otherwise) |
+| GET | `/chat/attachments/{id}` | member (unsent: uploader) | ✅: the file (`?download=1`) |
+| PATCH | `/chat/messages/{id}` | author | ✅: edit |
+| DELETE | `/chat/messages/{id}` | author, workspace OWNER/ADMIN | ✅: soft delete (text, files, reactions removed) |
+| POST | `/chat/messages/{id}/reactions` | member | ✅: `{emoji}` toggles yours |
+
+Realtime: Socket.IO on the API's own port (`/socket.io/`), cookie-authenticated, push-only.
 
 ## Calendar and scheduling
 

@@ -63,7 +63,7 @@ export default function PeoplePicker({
                   <span className="block truncate text-sm font-medium">{person.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{person.email}</span>
                 </span>
-                <span className={cn('flex size-5 items-center justify-center rounded border', on ? 'border-violet bg-violet text-primary-foreground' : 'border-input')}>
+                <span className={cn('flex size-5 items-center justify-center rounded border', on ? 'border-brand bg-brand text-primary-foreground' : 'border-input')}>
                   {on && <Check className="size-3.5" />}
                 </span>
               </button>

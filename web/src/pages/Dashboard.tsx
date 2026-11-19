@@ -1,12 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarDays, UserPlus, Users } from 'lucide-react'
+import { ArrowRight, CalendarDays, MessagesSquare, Plus, Users } from 'lucide-react'
+import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { usePimonStore } from '@/store/usePimonStore'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { useChatStore } from '@/store/useChatStore'
+import { conversationTitle, firstName, listTime } from '@/lib/chatFormat'
+import type { TeamSummary } from '@/types/team'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import Composer from '@/components/pimon/Composer'
 import LazyOrb from '@/components/pimon/orb/LazyOrb'
+import { ConversationAvatar, TeamGlyph } from '@/components/chat/ChatAvatar'
 import { PIMON_SUGGESTIONS } from '@/lib/pimon'
 
 const greeting = () => {
@@ -14,13 +20,117 @@ const greeting = () => {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
+const today = () => new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
+
+function BlockTitle({ icon: Icon, title, extra }: { icon: typeof Users; title: string; extra?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <Icon className="size-4" />
+      <h2 className="flex-1 text-xs font-bold tracking-wider uppercase">{title}</h2>
+      {extra}
+    </div>
+  )
+}
+
+function UnreadBlock() {
+  const conversations = useChatStore((s) => s.conversations)
+  const loaded = useChatStore((s) => s.listLoaded)
+  const myId = useChatStore((s) => s.myId)
+  const unread = conversations.filter((c) => c.unreadCount > 0)
+  const shown = (unread.length ? unread : conversations).slice(0, 4)
+  const total = unread.reduce((n, c) => n + c.unreadCount, 0)
+
+  return (
+    <section className="tile-2 bento flex flex-col p-4" aria-label="Unread chats">
+      <BlockTitle
+        icon={MessagesSquare}
+        title={unread.length ? 'Unread' : 'Recent chats'}
+        extra={total > 0 && <span className="rounded-full bg-rose px-2 text-[11px] leading-5 font-bold text-white tabular-nums">{total}</span>}
+      />
+      {!loaded ? (
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 bg-background/60" />)}</div>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No chats yet. Every team you join has its own channel.</p>
+      ) : (
+        <ul className="-mx-1.5 space-y-0.5">
+          {shown.map((c) => {
+            const who = c.lastMessageAuthor ? (c.lastMessageAuthor.userId === myId ? 'You: ' : c.kind === 'DIRECT' ? '' : `${firstName(c.lastMessageAuthor.name)}: `) : ''
+            return (
+              <li key={c.id}>
+                <Link to={`/app/chat/${c.id}`} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-background/60">
+                  <ConversationAvatar conversation={c} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{conversationTitle(c)}</span>
+                      {c.lastMessageAt && <span className="shrink-0 text-[11px] text-muted-foreground">{listTime(c.lastMessageAt)}</span>}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">{c.lastMessagePreview ? `${who}${c.lastMessagePreview}` : 'No messages yet'}</span>
+                  </span>
+                  {c.unreadCount > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose px-1.5 text-[11px] font-bold text-white tabular-nums">{c.unreadCount}</span>
+                  )}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Button variant="outline" size="sm" className="mt-auto self-start" nativeButton={false} render={<Link to="/app/chat" />}>
+        Open chat <ArrowRight />
+      </Button>
+    </section>
+  )
+}
+
+function TeamsBlock() {
+  const [teams, setTeams] = useState<TeamSummary[] | null>(null)
+  useEffect(() => {
+    api
+      .get<{ teams: TeamSummary[] }>('/teams?mine=true')
+      .then(({ data }) => setTeams(data.teams))
+      .catch(() => setTeams([]))
+  }, [])
+
+  return (
+    <section className="tile-3 bento flex flex-col p-4" aria-label="Your teams">
+      <BlockTitle icon={Users} title="Your teams" extra={teams && <span className="text-xs font-semibold text-muted-foreground">{teams.length}</span>} />
+      {teams === null ? (
+        <div className="space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-10 bg-background/60" />)}</div>
+      ) : teams.length === 0 ? (
+        <p className="text-sm text-muted-foreground">You’re not in a team yet. Start one for the people you work with most.</p>
+      ) : (
+        <ul className="-mx-1.5 space-y-0.5">
+          {teams.slice(0, 4).map((t) => (
+            <li key={t.id}>
+              <Link to={`/app/teams/${t.id}`} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-background/60">
+                <TeamGlyph seed={t.id} name={t.name} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold">{t.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {t.memberCount} {t.memberCount === 1 ? 'person' : 'people'}
+                    {t.myRole === 'LEAD' && ' · you lead'}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button variant="outline" size="sm" className="mt-auto self-start" nativeButton={false} render={<Link to="/app/teams" />}>
+        {teams?.length ? 'All teams' : 'Create a team'} {teams?.length ? <ArrowRight /> : <Plus />}
+      </Button>
+    </section>
+  )
+}
+
 export default function Dashboard() {
   const { me } = useAuth()
   const navigate = useNavigate()
   const { openConversation, send } = usePimonStore()
   const [draft, setDraft] = useState('')
+  usePageTitle('Home')
 
-  // Home is Pimon-first: asking here starts a fresh conversation on the Pimon page.
+  // Asking here starts a fresh conversation on the Pimon page.
   const ask = async (text: string) => {
     const message = text.trim()
     if (!message) return
@@ -30,14 +140,21 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <section className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
-        <div className="max-w-xl">
-          <h1 className="text-3xl font-semibold tracking-[-0.025em] md:text-4xl">
-            {greeting()}, {me?.user.firstName}.
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">{today()}</p>
+          <h1 className="mt-1 text-3xl md:text-4xl">
+            {greeting()}, {me?.user.firstName} 👋
           </h1>
-          <p className="mt-2 text-muted-foreground">Tell Pimon what you need done.</p>
-          <Composer value={draft} onChange={setDraft} onSubmit={() => ask(draft)} className="mt-6" placeholder="Set up a meeting, check who’s free, ask about your team…" />
+        </div>
+      </header>
+
+      {/* Ask Pimon: the main thing to do from Home. */}
+      <section className="tile-4 bento grid items-center gap-4 p-4 md:grid-cols-[1fr_auto] md:p-5" aria-label="Ask Pimon">
+        <div className="min-w-0">
+          <p className="mb-3 text-sm font-semibold">Tell Pimon what you need done</p>
+          <Composer value={draft} onChange={setDraft} onSubmit={() => ask(draft)} placeholder="Set up a meeting, check who’s free, ask about your team…" />
           <div className="mt-3 flex flex-wrap gap-2">
             {PIMON_SUGGESTIONS.map((s) => (
               <Button key={s} variant="outline" size="sm" onClick={() => ask(s)}>
@@ -46,43 +163,25 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
-        <LazyOrb mood={draft ? 'listening' : 'idle'} className="mx-auto hidden aspect-square w-64 md:block" />
+        <LazyOrb mood={draft ? 'listening' : 'idle'} className="mx-auto hidden aspect-square w-44 md:block" />
       </section>
 
-      <section className="mt-12 grid gap-4 md:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr]">
         {/* No calendar data until an account is connected — say so rather than show a fake day. */}
-        <div className="rounded-xl border bg-card/60 p-5">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="size-4 text-cyan" />
-            <h2 className="text-base font-semibold">Today</h2>
-          </div>
-          <p className="mt-6 max-w-sm text-sm text-muted-foreground">
-            Connect Google or Microsoft and your meetings for the day show up here. Calendar connections are the next thing being built.
+        <section className="tile-1 bento flex flex-col p-4 md:col-span-2 lg:col-span-1" aria-label="Today">
+          <BlockTitle icon={CalendarDays} title="Today" />
+          <p className="font-heading text-xl font-extrabold tracking-tight">Your meetings will show up here</p>
+          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+            Once calendars are connected, Pimon lists today’s meetings with their documents, and you can join in one click. Calendar connection is the next
+            thing being built.
           </p>
-        </div>
-        <div className="space-y-4">
-          <div className="rounded-xl border bg-card/60 p-5">
-            <div className="flex items-center gap-2">
-              <UserPlus className="size-4 text-cyan" />
-              <h2 className="text-base font-semibold">Your people</h2>
-            </div>
-            <p className="mt-3 text-sm text-muted-foreground">Pimon can only schedule with people in this workspace. Invite your colleagues first.</p>
-            <Link to="/app/people" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-4')}>
-              Open People
-            </Link>
-          </div>
-          <div className="rounded-xl border bg-card/60 p-5">
-            <div className="flex items-center gap-2">
-              <Users className="size-4 text-cyan" />
-              <h2 className="text-base font-semibold">Your teams</h2>
-            </div>
-            <p className="mt-3 text-sm text-muted-foreground">Pimon uses your teams to know who “my team” means.</p>
-            <Link to="/app/teams" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-4')}>
-              Manage teams
-            </Link>
-          </div>
-        </div>
-      </section>
+          <Button className="mt-4 self-start" nativeButton={false} render={<Link to="/app/pimon" />}>
+            Ask Pimon to find a time
+          </Button>
+        </section>
+        <UnreadBlock />
+        <TeamsBlock />
+      </div>
     </div>
   )
 }

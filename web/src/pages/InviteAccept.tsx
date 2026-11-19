@@ -14,6 +14,8 @@ interface Preview {
   invitedBy: string | null
   role: OrganizationRole
   email: string | null
+  // Only accounts on this company domain can join (null = any).
+  emailDomain: string | null
 }
 
 // /invite/:token — what the invite is, then sign in (the invite is accepted on the way back)
@@ -36,6 +38,7 @@ export default function InviteAccept() {
   }, [token])
 
   const alreadyMember = !!preview && !!me?.organizations.some((o) => o.name === preview.organizationName)
+  const wrongDomain = !!preview?.emailDomain && !!me && me.user.email.split('@')[1]?.toLowerCase() !== preview.emailDomain && !alreadyMember
 
   const join = async () => {
     setJoining(true)
@@ -52,7 +55,7 @@ export default function InviteAccept() {
   if (loadError) {
     return (
       <AuthShell title="Invite not available" subtitle={loadError}>
-        <Link to="/sign-in" className="text-sm text-violet hover:underline">
+        <Link to="/sign-in" className="text-sm text-brand hover:underline">
           Go to sign in
         </Link>
       </AuthShell>
@@ -70,12 +73,25 @@ export default function InviteAccept() {
   const who = preview.invitedBy ? `${preview.invitedBy} invited you` : 'You’ve been invited'
   return (
     <AuthShell title={`Join ${preview.organizationName}`} subtitle={`${who} to join as ${ROLE_LABELS[preview.role]}.`}>
-      {preview.email && <p className="mb-5 text-sm text-muted-foreground">This invite is for {preview.email}.</p>}
-      {joinError && <p className="mb-5 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{joinError}</p>}
+      {preview.email ? (
+        <p className="mb-5 text-sm text-muted-foreground">This invite is for {preview.email}.</p>
+      ) : (
+        preview.emailDomain && (
+          <p className="mb-5 text-sm text-muted-foreground">
+            Use your <span className="font-medium text-foreground">@{preview.emailDomain}</span> work account to join.
+          </p>
+        )
+      )}
+      {joinError && <p className="mb-5 rounded-lg border-2 border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{joinError}</p>}
       {me ? (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Signed in as {me.user.email}.</p>
-          <Button size="lg" className="w-full" onClick={join} disabled={joining}>
+          {wrongDomain && (
+            <p className="rounded-lg border-2 border-rose/50 bg-rose/10 px-3 py-2 text-sm font-medium">
+              {preview.organizationName} only admits @{preview.emailDomain} accounts. Sign out, then continue with your work account.
+            </p>
+          )}
+          <Button size="lg" className="w-full" onClick={join} disabled={joining || wrongDomain}>
             {alreadyMember ? 'Open workspace' : joining ? 'Joining…' : `Join ${preview.organizationName}`}
           </Button>
         </div>

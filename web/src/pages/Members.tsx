@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Check, ChevronDown, Copy, Link2, UserPlus, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, Link2, MessageSquare, UserPlus, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { apiErrorMessage } from '@/lib/utils'
@@ -13,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import PageHeader from '@/components/shared/PageHeader'
 import FormField from '@/components/shared/FormField'
 import PersonRow from '@/components/people/PersonRow'
+import { openDirectChat } from '@/lib/openChat'
 
 interface PendingInvite {
   id: string
@@ -24,7 +26,20 @@ interface PendingInvite {
 const ROLE_OPTIONS: OrganizationRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function InviteDialog({ open, onOpenChange, onCreated, isOwner }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated: () => void; isOwner: boolean }) {
+function InviteDialog({
+  open,
+  onOpenChange,
+  onCreated,
+  isOwner,
+  domain,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  onCreated: () => void
+  isOwner: boolean
+  // The company domain everyone must be on (null = legacy workspace, any email).
+  domain: string | null
+}) {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<OrganizationRole>('MEMBER')
   const [error, setError] = useState('')
@@ -43,6 +58,7 @@ function InviteDialog({ open, onOpenChange, onCreated, isOwner }: { open: boolea
   const create = async (event?: FormEvent, asLink = false) => {
     event?.preventDefault()
     if (!asLink && !EMAIL_PATTERN.test(email.trim())) return setError('Enter a valid email, or create a link anyone can use')
+    if (!asLink && domain && email.trim().split('@')[1]?.toLowerCase() !== domain) return setError(`Only @${domain} emails can join this workspace`)
     setSaving(true)
     try {
       const { data } = await api.post<{ url: string }>('/invitations', { email: asLink ? null : email.trim(), role })
@@ -75,14 +91,20 @@ function InviteDialog({ open, onOpenChange, onCreated, isOwner }: { open: boolea
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Invite people</DialogTitle>
+          {domain && <p className="text-sm text-muted-foreground">Only people with an @{domain} email can join.</p>}
         </DialogHeader>
         {link ? (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              {link.email ? `Send this link to ${link.email}. It only works for that address.` : 'Anyone with this link can join for 7 days.'} It’s shown
+              {link.email
+                ? `Send this link to ${link.email}. It only works for that address.`
+                : domain
+                  ? `Anyone with an @${domain} email can use this link for 7 days.`
+                  : 'Anyone with this link can join for 7 days.'}{' '}
+              It’s shown
               only once.
             </p>
-            <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-2">
+            <div className="flex items-center gap-2 rounded-lg border-2 border-edge bg-muted p-2">
               <code className="min-w-0 flex-1 truncate text-xs">{link.url}</code>
               <Button size="sm" variant={copied ? 'secondary' : 'default'} onClick={copy}>
                 {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy'}
@@ -98,7 +120,7 @@ function InviteDialog({ open, onOpenChange, onCreated, isOwner }: { open: boolea
               id="invite-email"
               label="Work email"
               type="email"
-              placeholder="suraj@mindroots.com"
+              placeholder={domain ? `name@${domain}` : 'suraj@mindroots.com'}
               value={email}
               error={error}
               onChange={(e) => {
@@ -128,6 +150,22 @@ function InviteDialog({ open, onOpenChange, onCreated, isOwner }: { open: boolea
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function MessageButton({ person }: { person: Person }) {
+  const navigate = useNavigate()
+  const open = async () => {
+    try {
+      navigate(`/app/chat/${await openDirectChat(person.userId)}`)
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Couldn’t open the chat.'))
+    }
+  }
+  return (
+    <Button variant="ghost" size="icon" onClick={open} aria-label={`Message ${person.name}`} title={`Message ${person.name}`}>
+      <MessageSquare />
+    </Button>
   )
 }
 
@@ -197,7 +235,7 @@ export default function Members() {
           ))}
         </div>
       ) : (
-        <ul className="divide-y divide-border/70 rounded-xl border bg-card/60 px-4">
+        <ul className="bento divide-y-2 divide-border bg-card px-4">
           {members.map((person) => {
             const role = person.role as OrganizationRole
             const you = person.userId === me?.user.id
@@ -207,6 +245,7 @@ export default function Members() {
                 key={person.userId}
                 person={person}
                 you={you}
+                badge={you ? null : <MessageButton person={person} />}
                 actions={
                   editable ? (
                     <DropdownMenu>
@@ -226,7 +265,7 @@ export default function Members() {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : (
-                    <span className="w-20 text-right text-sm text-muted-foreground">{ROLE_LABELS[role]}</span>
+                    <span className="w-20 text-right text-xs font-bold text-muted-foreground">{ROLE_LABELS[role]}</span>
                   )
                 }
               />
@@ -238,7 +277,7 @@ export default function Members() {
       {isAdmin && invites.length > 0 && (
         <section className="mt-10">
           <h2 className="text-lg font-semibold">Pending invites</h2>
-          <ul className="mt-3 divide-y divide-border/70 rounded-xl border bg-card/60 px-4">
+          <ul className="bento mt-3 divide-y-2 divide-border bg-card px-4">
             {invites.map((invite) => (
               <li key={invite.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
@@ -256,7 +295,7 @@ export default function Members() {
         </section>
       )}
 
-      <InviteDialog open={inviting} onOpenChange={setInviting} onCreated={load} isOwner={isOwner} />
+      <InviteDialog open={inviting} onOpenChange={setInviting} onCreated={load} isOwner={isOwner} domain={me?.organization?.emailDomain ?? null} />
     </div>
   )
 }

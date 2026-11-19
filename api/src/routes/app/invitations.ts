@@ -9,6 +9,8 @@ import {
   acceptInvitation,
   acceptOwnEmailInvitation,
   createInvitation,
+  domainMismatchMessage,
+  emailAllowedIn,
   findUsableInvitation,
 } from '../../services/InvitationService';
 import { switchSessionOrganization } from '../../services/SessionService';
@@ -26,15 +28,17 @@ const createSchema = z.object({
 const acceptSchema = z.union([z.object({ token: tokenSchema }), z.object({ invitationId: z.string().uuid() })]);
 const idParams = z.object({ id: z.string().uuid('Invalid invitation ID format') });
 
-const invitationErrorStatus = (error: InvitationError) => (error.code === 'INVITE_EMAIL_MISMATCH' ? 403 : error.code === 'INVITE_EXPIRED' ? 410 : 404);
+const invitationErrorStatus = (error: InvitationError) =>
+  error.code === 'INVITE_EMAIL_MISMATCH' || error.code === 'INVITE_DOMAIN_MISMATCH' ? 403 : error.code === 'INVITE_EXPIRED' ? 410 : 404;
 
 /**
  * @swagger
  * /api/app/invitations:
  *   post:
  *     summary: Invite someone to the workspace (owner, admin). With an email it's a personal,
- *       single-use invite; without one it's a link anyone can use for 7 days. The URL is only
- *       returned here — it can't be shown again.
+ *       single-use invite; without one it's a link anyone on the company domain can use for
+ *       7 days. In a workspace locked to a company domain, an email invite must be on that domain.
+ *       The URL is only returned here — it can't be shown again.
  *     tags: [Invitations]
  *     requestBody:
  *       content:
@@ -46,6 +50,7 @@ const invitationErrorStatus = (error: InvitationError) => (error.code === 'INVIT
  *               role: { type: string, enum: [ADMIN, MANAGER, MEMBER] }
  *     responses:
  *       201: { description: "{ invitation, url }" }
+ *       400: { description: Validation error, or an email outside the company domain (code DOMAIN_MISMATCH) }
  *       403: { description: Role not allowed (only an owner can invite admins) }
  *       409: { description: Already an active member }
  */
@@ -59,6 +64,10 @@ router.post('/', authenticateUser, requireRole('OWNER', 'ADMIN'), async (req, re
   }
   try {
     if (email) {
+      const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { emailDomain: true } });
+      if (org?.emailDomain && !emailAllowedIn(org.emailDomain, email)) {
+        return res.status(400).json({ message: domainMismatchMessage(org.emailDomain).replace('Sign in with your company email.', 'Invite their company email.'), code: 'DOMAIN_MISMATCH' });
+      }
       const member = await prisma.organizationMembership.findFirst({
         where: { organizationId, isActive: true, user: { email } },
         select: { id: true },
@@ -147,6 +156,8 @@ router.get('/preview/:token', authLimiter, async (req, res) => {
       invitedBy: inviter ? [inviter.firstName, inviter.lastName].filter(Boolean).join(' ') : null,
       role: invitation.role,
       email: invitation.email,
+      // Only accounts on this domain can accept (null = any email).
+      emailDomain: invitation.organization.emailDomain,
       expiresAt: invitation.expiresAt,
     });
   } catch (error) {
@@ -173,7 +184,7 @@ router.get('/preview/:token', authLimiter, async (req, res) => {
  *               - { type: object, required: [invitationId], properties: { invitationId: { type: string, format: uuid } } }
  *     responses:
  *       200: { description: Joined }
- *       403: { description: The invite is for a different email }
+ *       403: { description: The invite is for a different email, or the account is outside the company domain }
  *       404: { description: Not valid }
  *       410: { description: Expired }
  */

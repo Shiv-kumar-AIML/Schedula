@@ -88,22 +88,22 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
   }
 
   return (
-    <div className="rounded-xl border bg-card/80 p-4 backdrop-blur-xl sm:min-h-[35rem] sm:p-5" aria-label="Example: Pimon scheduling a meeting">
+    <div className="bento bg-card p-4 sm:min-h-[35rem] sm:p-5" aria-label="Example: Pimon scheduling a meeting">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">Example request</p>
+        <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Example request</p>
         {(phase === 'confirm' || phase === 'sent') && !reduced && (
-          <button onClick={play} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <button onClick={play} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
             <RotateCcw className="size-3" /> Replay
           </button>
         )}
       </div>
 
-      <p className="mt-2 min-h-[3lh] text-[15px] leading-snug sm:min-h-[2lh]">
+      <p className="mt-2 min-h-[3lh] text-base leading-snug font-semibold sm:min-h-[2lh]">
         {REQUEST.slice(0, typed)}
-        {phase === 'typing' && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-cyan" />}
+        {phase === 'typing' && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-brand" />}
       </p>
 
-      <ol className="mt-4 space-y-3 border-l border-border pl-4">
+      <ol className="mt-4 space-y-3 border-l-2 border-border pl-4">
         <AnimatePresence initial={false}>
           {STEPS.slice(0, shown).map((step) => (
             <motion.li
@@ -113,8 +113,8 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               className="relative text-sm text-muted-foreground"
             >
-              <span className="absolute top-1 -left-[21px] flex size-2.5 items-center justify-center rounded-full bg-cyan">
-                <Check className="size-2 text-ink" strokeWidth={4} />
+              <span className="absolute top-0.5 -left-[25px] flex size-3.5 items-center justify-center rounded-full bg-mint ring-2 ring-card">
+                <Check className="size-2.5 text-white" strokeWidth={4} />
               </span>
               {step.text}
               {step.slots && (
@@ -124,8 +124,8 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
                       key={slot.time}
                       className={
                         slot.best
-                          ? 'rounded-md border border-cyan/60 bg-cyan/10 px-2.5 py-1 text-xs font-medium text-cyan'
-                          : 'rounded-md border px-2.5 py-1 text-xs text-foreground/80'
+                          ? 'rounded-lg border-2 border-edge bg-brand px-2.5 py-1 text-xs font-bold text-primary-foreground shadow-[2px_2px_0_var(--pop)]'
+                          : 'rounded-lg border-2 border-border bg-card px-2.5 py-1 text-xs font-semibold'
                       }
                     >
                       {slot.time}
@@ -134,7 +134,7 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
                 </div>
               )}
               {step.agenda && (
-                <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-foreground/85 marker:text-ember">
+                <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-foreground/85 marker:font-bold marker:text-brand-text">
                   {step.agenda.map((item) => (
                     <li key={item}>{item}</li>
                   ))}

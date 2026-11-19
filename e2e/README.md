@@ -14,7 +14,8 @@ npm run cleanup
 |---|---|
 | `api.mjs` | Sign-in, CSRF, refresh rotation, logout, onboarding, invites (link, email, revoke, reuse), roles and owner protection, teams as groups (leads, leave, cross-workspace 404), removal and return, workspace switching, Pimon over the API (tenant isolation), service-key checks, our side of Google OAuth |
 | `pimon.mjs [runs]` | Pimon's truthfulness with the real model, repeated: real teams via tools, follow-ups looked up (no invented names), exact name matching, never claims a booking, Hinglish, unknown people |
-| `ui.cjs` | Every page on desktop and phone (no sideways scroll, no JS errors), dev sign-in, teams, people, invite validation, Pimon chat with tool chips, phone menu, sign out |
+| `ui.cjs` | Every page on desktop and phone (no sideways scroll, no JS errors), dev sign-in, teams, people, invite validation, team chat, Pimon chat with tool chips, phone menu, sign out |
+| `chat.mjs` | Company-domain lock (personal email, outside invites, forwarded links), team channels, live push over Socket.IO, unread/read, typing, replies, reactions, edit/delete rights, history paging, files (type by content, cross-company 404), direct messages, groups, losing access when removed from a team, socket refuses strangers and other websites |
 
 Run them after each phase before moving on. `api.mjs` expects a clean slate (run cleanup first).
 
