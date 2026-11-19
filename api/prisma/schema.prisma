@@ -1,3 +1,8 @@
+// Skedula's single source of truth for the database. The API owns every migration
+// (`npx prisma migrate dev --name <name>`, deployed with `prisma migrate deploy`) —
+// ai-service reads/writes only the ai_* tables, over its own asyncpg pool, and never
+// changes the schema itself.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,16 +12,253 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
+// ─── Organization & identity ────────────────────────────────────────────────
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MANAGER
+  MEMBER
 }
 
-model Conversation {
+enum TeamRole {
+  LEAD
+  MEMBER
+}
+
+enum AuthProvider {
+  GOOGLE
+  MICROSOFT
+}
+
+model Organization {
+  id              String   @id @default(uuid())
+  name            String
+  slug            String   @unique
+  // IANA zone; the default for members who haven't set their own.
+  timezone        String   @default("UTC")
+  isActive        Boolean  @default(true)
+  // Anyone signing in with an email on this domain joins as MEMBER without an invite.
+  // Off by default; free-mail domains are refused (services/InvitationService.ts).
+  autoJoinDomain  String?
+  autoJoinEnabled Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  memberships     OrganizationMembership[]
+  teams           Team[]
+  invitations     Invitation[]
+  sessions        UserSession[]
+  auditEvents     AuditEvent[]
+  aiConversations AiConversation[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  // Only for the dev-only password login (ALLOW_PASSWORD_LOGIN). Google/Microsoft users have none.
+  passwordHash String?
+  firstName    String
+  lastName     String   @default("")
+  avatarUrl    String?
+  timezone     String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships       OrganizationMembership[]
+  teamMemberships   TeamMembership[]
+  sessions          UserSession[]
+  connectedAccounts ConnectedAccount[]
+  aiConversations   AiConversation[]
+}
+
+// A user's place in one organization. Every request — the web app's and Pimon's — is
+// re-checked against an ACTIVE row here (middleware/auth.ts), so removing someone takes
+// effect on their very next request.
+model OrganizationMembership {
+  id             String           @id @default(uuid())
+  organizationId String
+  userId         String
+  role           OrganizationRole @default(MEMBER)
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model Team {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      TeamMembership[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model TeamMembership {
   id        String   @id @default(uuid())
+  teamId    String
   userId    String
-  title     String?
+  role      TeamRole @default(MEMBER)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+// A Google or Microsoft account a user signs in with. Its tokens are also what Pimon uses
+// for that user's calendar. Tokens are AES-256-GCM encrypted (utils/secretEncryption.ts) and
+// never leave the API.
+model ConnectedAccount {
+  id                String       @id @default(uuid())
+  userId            String
+  provider          AuthProvider
+  // The provider's stable id for the account (Google "sub", Microsoft Graph user id).
+  providerAccountId String
+  email             String
+  scopes            String[]
+  accessTokenEnc    String
+  refreshTokenEnc   String?
+  expiresAt         DateTime?
+  // "active" | "revoked" — revoked when a refresh fails; the user is asked to reconnect.
+  status            String       @default("active")
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+// An invite into a workspace. Email invites are single-use for that address; link invites
+// (email = null) work for anyone until they expire or are revoked. Only the token's sha256
+// is stored.
+model Invitation {
+  id             String           @id @default(uuid())
+  organizationId String
+  email          String?
+  role           OrganizationRole @default(MEMBER)
+  tokenHash      String           @unique
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  acceptedById   String?
+  revokedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}
+
+// Refresh-token sessions. Only the sha256 of the token is stored (utils/sessionToken.ts).
+// organizationId is null while a freshly signed-in user has no workspace yet (onboarding).
+model UserSession {
+  id             String   @id @default(uuid())
+  userId         String
+  organizationId String?
+  tokenHash      String   @unique
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ─── Governance ─────────────────────────────────────────────────────────────
+
+// Replay store for Pimon's writes (middleware/idempotency.ts).
+model IdempotencyKey {
+  id             String   @id
+  organizationId String
+  userId         String
+  requestHash    String
+  responseStatus Int
+  responseBody   Json
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
+model AuditEvent {
+  id             String   @id @default(uuid())
+  organizationId String
+  actorUserId    String?
+  // "manual" (the web app) or "pimon" (the AI acting for actorUserId).
+  source         String
+  action         String
+  entityType     String
+  entityId       String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}
+
+// ─── Pimon (read/written by ai-service) ─────────────────────────────────────
+
+model AiConversation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id")
+  userId         String   @map("user_id")
+  title          String?
+  status         String   @default("active")
+  // Pimon's working memory for the active workflow. Never business data — that is
+  // always re-read from the API through tools.
+  state          Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages     AiMessage[]
+
+  @@index([organizationId, userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  // "user" | "assistant" | "tool"
+  role           String
+  content        String?
+  toolCalls      Json?    @map("tool_calls")
+  toolCallId     String?  @map("tool_call_id")
+  name           String?
+  model          String?
+  tokensUsed     Int?     @map("tokens_used")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
 }

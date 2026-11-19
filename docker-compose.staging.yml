@@ -1,0 +1,102 @@
+# Staging: production images behind the nginx proxy (nginx/default.conf).
+#   docker compose -f docker-compose.staging.yml up -d --build
+# ai-service and postgres are never published — only nginx is reachable from outside.
+name: skedula-staging
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: skedula_postgres
+    restart: unless-stopped
+    env_file:
+      - ./api/.env
+    environment:
+      POSTGRES_DB: skedula
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - skedula-network
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: production
+    container_name: skedula_api
+    restart: unless-stopped
+    expose:
+      - "5010"
+    env_file:
+      - ./api/.env
+    environment:
+      - NODE_ENV=production
+      - PORT=5010
+      - AI_SERVICE_URL=http://ai-service:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - skedula-network
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: skedula_ai_service
+    restart: unless-stopped
+    expose:
+      - "8000"
+    env_file:
+      - ./ai-service/.env
+    environment:
+      - ENVIRONMENT=staging
+      - HOST=0.0.0.0
+      - PORT=8000
+      - API_GATEWAY_URL=http://api:5010
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - skedula-network
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: production
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL, e.g. https://example.com:4050/api}
+    container_name: skedula_web
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - skedula-network
+
+  nginx_proxy:
+    image: nginx:alpine
+    container_name: skedula_nginx
+    restart: unless-stopped
+    ports:
+      - "4050:4050"
+      - "4051:4051"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - api
+      - web
+    networks:
+      - skedula-network
+
+volumes:
+  postgres_data:
+
+networks:
+  skedula-network:
+    driver: bridge

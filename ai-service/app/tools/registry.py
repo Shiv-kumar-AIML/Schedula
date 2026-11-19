@@ -1,0 +1,15 @@
+"""Every tool Pimon has, by name. New module → new <module>_tools.py, added here."""
+
+from app.tools.base import Tool
+from app.tools.team_tools import TEAM_TOOLS
+
+ALL_TOOLS: list[Tool] = [*TEAM_TOOLS]
+
+_BY_NAME: dict[str, Tool] = {tool.name: tool for tool in ALL_TOOLS}
+
+if len(_BY_NAME) != len(ALL_TOOLS):
+    raise RuntimeError("Duplicate tool name in the registry")
+
+
+def get_tool(name: str) -> Tool | None:
+    return _BY_NAME.get(name)

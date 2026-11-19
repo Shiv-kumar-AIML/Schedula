@@ -1,0 +1,154 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/hanken-grotesk';
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Skedula is dark-only: <html class="dark"> turns on shadcn's dark: variants. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+
+  /* Pimon palette — the only accent colours in the product. */
+  --color-violet: var(--violet);
+  --color-electric: var(--electric);
+  --color-cyan: var(--cyan);
+  --color-ember: var(--ember);
+  --color-ember-ink: var(--ember-ink);
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+}
+
+:root {
+  /* Base: a deep coloured ink, not black — the orb's light should feel like it lives in it. */
+  --ink: #0e0f2e;
+  --ink-raised: #15173d;
+  --violet: #9d7bff;
+  --electric: #3d7bff;
+  --cyan: #36e2f0;
+  /* Warm rim light. Used sparingly: the orb, the "drafting" state, the confirm moment. */
+  --ember: #ffb27a;
+  --ember-ink: #2a1405; /* text on ember */
+
+  --background: var(--ink);
+  --foreground: #e7e8ff;
+  --card: #13153a;
+  --card-foreground: var(--foreground);
+  --popover: #181a45;
+  --popover-foreground: var(--foreground);
+  --primary: var(--violet);
+  --primary-foreground: #120b33;
+  --secondary: #1c1f4d;
+  --secondary-foreground: var(--foreground);
+  --muted: #1a1c47;
+  --muted-foreground: #9497c7;
+  --accent: #241f5c;
+  --accent-foreground: #d9ccff;
+  --destructive: #ff6b7a;
+  --destructive-foreground: #1a0b10;
+  --border: #262a5e;
+  --input: #2b2f68;
+  --ring: var(--violet);
+  --sidebar: #0b0c27;
+  --sidebar-foreground: #b8bbe6;
+  --sidebar-accent: #1d1a52;
+  --sidebar-accent-foreground: #e6ddff;
+  --sidebar-border: #1d2050;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border, currentColor);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--violet) 45%, transparent);
+  }
+}
+
+@layer utilities {
+  /* The one gradient in the system: violet → electric → cyan, for Pimon-owned moments only. */
+  .text-pimon-gradient {
+    background: linear-gradient(100deg, var(--violet), var(--electric) 45%, var(--cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .bg-pimon-gradient {
+    background: linear-gradient(120deg, var(--violet), var(--electric) 55%, var(--cyan));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,106 @@
+# Local development: the whole stack with live reload for api and web.
+#   docker compose -f docker-compose.local.yml up -d --build
+# Ports differ from ai-tradesman's (305x) so both projects can run side by side.
+name: skedula-local
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: skedula_postgres_local
+    restart: unless-stopped
+    env_file:
+      - ./api/.env
+    environment:
+      POSTGRES_DB: skedula
+    ports:
+      # Host 5434 (not 5432/5433) to avoid clashing with a native Postgres or ai-tradesman's.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5434}:5432"
+    volumes:
+      - postgres_data_local:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - skedula-local-network
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+      target: dev
+    container_name: skedula_api_local
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-4050}:5010"
+    env_file:
+      - ./api/.env
+    environment:
+      - NODE_ENV=development
+      - PORT=5010
+      # Inside the Docker network services are reached by name, not localhost.
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/skedula
+      - AI_SERVICE_URL=http://ai-service:8000
+    # Bind-mounted source replaces the image's script, which isn't +x — run it via sh.
+    entrypoint: ["sh", "./docker-entrypoint.sh"]
+    command: ["npm", "run", "dev"]
+    volumes:
+      - ./api:/app
+      # Keep the image's node_modules (with the generated Prisma client).
+      - /app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - skedula-local-network
+
+  # Not bind-mounted: an ai-service change needs `up -d --build ai-service`.
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: skedula_ai_service_local
+    restart: unless-stopped
+    ports:
+      - "${AI_SERVICE_PORT:-4053}:8000"
+    env_file:
+      - ./ai-service/.env
+    environment:
+      - ENVIRONMENT=development
+      - HOST=0.0.0.0
+      - PORT=8000
+      - API_GATEWAY_URL=http://api:5010
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/skedula
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - skedula-local-network
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    container_name: skedula_web_local
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-4051}:4051"
+    environment:
+      # Read by the browser, so it is the HOST-side API address.
+      - VITE_API_URL=http://localhost:${API_PORT:-4050}/api
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    depends_on:
+      - api
+    networks:
+      - skedula-local-network
+
+volumes:
+  postgres_data_local:
+
+networks:
+  skedula-local-network:
+    driver: bridge

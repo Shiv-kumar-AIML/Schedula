@@ -1,0 +1,27 @@
+name: AI Service Tests
+
+# Ruff + the offline pytest suite for ai-service/ (no database, API or LLM calls).
+on:
+  workflow_call:
+  push:
+    branches: ["**"]
+    paths: ["ai-service/**", ".github/workflows/ai-service-tests.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["ai-service/**"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.22"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest

@@ -1,25 +1,50 @@
 {
   "name": "skedula-api",
-  "version": "1.0.0",
-  "description": "Skedula API Gateway",
-  "main": "src/index.ts",
+  "version": "0.1.0",
+  "description": "Skedula API gateway — auth, tenancy and every business module; the only service the web apps talk to",
+  "main": "dist/index.js",
+  "private": true,
   "scripts": {
-    "dev": "nodemon src/index.ts",
+    "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "test": "jest",
+    "lint": "oxlint",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy"
   },
   "dependencies": {
-    "express": "^4.21.0",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "@prisma/client": "^5.20.0"
+    "@prisma/client": "5.22.0",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.6.2",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.5.4"
   },
   "devDependencies": {
-    "typescript": "^5.6.2",
-    "@types/express": "^4.17.21",
-    "@types/cors": "^2.8.17",
-    "ts-node": "^10.9.2",
-    "nodemon": "^3.1.7",
-    "prisma": "^5.20.0"
+    "@swc/core": "^1.16.2",
+    "@swc/jest": "^0.2.39",
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.0.0",
+    "@types/supertest": "^6.0.3",
+    "@types/swagger-jsdoc": "^6.0.4",
+    "@types/swagger-ui-express": "^4.1.8",
+    "jest": "^30.5.2",
+    "oxlint": "^1.75.0",
+    "prisma": "5.22.0",
+    "supertest": "^7.2.2",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3"
   }
 }
