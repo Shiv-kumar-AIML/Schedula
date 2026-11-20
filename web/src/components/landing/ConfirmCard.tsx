@@ -47,7 +47,7 @@ export default function ConfirmCard({
         </div>
       </dl>
       {confirmed ? (
-        <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border-2 border-edge bg-card px-3 py-1 text-sm font-bold text-mint">✓ {confirmedText}</p>
+        <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-edge bg-card px-3 py-1 text-sm font-bold text-mint">✓ {confirmedText}</p>
       ) : (
         <div className="mt-4 flex gap-2">
           <Button size="lg" onClick={onConfirm} className="px-4">

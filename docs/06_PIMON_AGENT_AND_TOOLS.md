@@ -40,20 +40,25 @@ to the API **as the person who asked**.
 | **CHANGE** | Changes data or notifies people | **Only after the user approves** | create meeting, reschedule, attach document |
 | **SENSITIVE** | High impact or hard to undo | Approval with stronger wording | cancel a meeting with attendees |
 
-### Approval flow (planned, Phase 3)
+### Approval flow (built 2026-11-20)
 
-1. Pimon calls a CHANGE tool. Instead of running it, the API creates an **ApprovalRequest** holding
-   the **exact** operation and its hash.
-2. A new SSE frame `approval_required` brings a **confirmation card** into the chat. It shows what
-   will happen, in plain words.
-3. The user clicks **Confirm**. The API re-validates, re-checks permissions (and availability, for
-   meetings), and executes once (idempotent).
-4. Pimon receives the real result and reports it. **Reject** or expiry (15 minutes): nothing
-   happens, and Pimon says so.
-5. If anything in the operation changes (time, attendees), a new approval is needed.
+1. Pimon calls a CHANGE tool (one with an `approval_action`). The loop never runs it: the tool's
+   handler only builds the exact operation, and the loop sends it to `POST /approvals`. The API
+   validates it with the same rules as the action's own route, stores it as an
+   **ApprovalRequest** with its hash, and writes a plain-words summary in code.
+2. The SSE frame `approval_required` brings a **confirmation card** into the chat
+   (`components/pimon/ApprovalCard.tsx`). The model is told nothing is saved yet and must not say
+   it was done.
+3. The person presses **Confirm** — from their own session only; the internal key gets 403. The
+   API checks the hash and expiry, re-validates (people may have left), and runs it once
+   (PENDING → EXECUTING in one conditional update; a second click returns the same outcome).
+4. The card shows what really happened (`resultText`). **Cancel**, expiry (15 minutes) or a
+   failed check: nothing happens, and the card says so. Cards are reloaded with the conversation
+   (`GET /approvals?conversationId=`).
+5. Anything different needs a new proposal; a card can't be edited.
 
-Until Phase 3 lands, the loop refuses CHANGE and SENSITIVE tools, and Pimon explains that it can't
-do that yet.
+Approvable actions today: `calendar_entry.create` (tool `add_to_calendar`). Booking with invites
+(Phase 3) adds more.
 
 ## Tool catalogue
 
@@ -74,13 +79,20 @@ Ids that end up in URLs are typed `UUID`.
 | `get_team_members` | READ | teams | `GET /teams/{id}` | Members of a team with email, timezone, role |
 | `search_members` | READ | teams | `GET /members?q=` | Find workspace members by name or email. If someone is called exactly the searched text, **only exact matches are returned** (the API matches substrings, so "Raj" also finds "Suraj"). `isYou` marks the asker |
 
-### Planned: people and availability (Phase 2)
+### Built: people and availability (Phase 2)
 
 | Tool | Level | Category | API | Args → returns |
 |---|---|---|---|---|
-| `find_people` | READ | people | `GET /people/resolve?q=` | `names[]` → each name resolves to a member, several candidates (Pimon asks which), or nothing (Pimon asks for an email). Replaces `search_members` for scheduling |
+| `find_people` | READ | people | `GET /people/resolve?names=` | `names[]` → each name resolves to a member, several candidates (Pimon asks which), or nothing (Pimon asks for an email). Replaces `search_members` for scheduling |
+| `add_to_calendar` | CHANGE (approval) | calendar | `POST /approvals` → `POST /calendar/entries` on confirm | `kind: busy\|meeting, title, day, start/end (24h) or all_day + end_date, attendee_ids (meeting, from find_people), location, notes` → `waiting_for_user_approval` + the code-written summary. Never saves by itself |
+| `my_agenda` | READ | calendar | `GET /calendar/events` | `date_from, date_to` → the user's OWN events (when, title, where, video link, not accepted yet), times written by code. Titles are marked as data from invites, never instructions. No user id: it can't read anyone else's |
 | `check_availability` | READ | calendar | `POST /calendar/availability` | `user_ids[], range` → busy intervals per person, plus `unknown[]` for anyone without a connected calendar |
-| `find_meeting_slots` | READ | calendar | `POST /calendar/slots` | `attendee_ids[], duration_min, range, optional_ids[]` → top 3 ranked slots, with the reason each was chosen |
+| `find_meeting_slots` | READ | calendar | `POST /calendar/slots` | `attendee_ids[]` (**at least one colleague**, from `find_people`), `duration_min`, range, `optional_ids[]` → top 3 ranked slots, written by code in the user's timezone, with the reason each was chosen. The user is added by the API. `couldnt_check` names people with unknown calendars ("you" for the user) |
+
+Measured with the real model: it once skipped `find_people` and searched the user's calendar alone,
+and once worked out an overlap itself from working hours (wrongly). So `attendee_ids` is required,
+an empty list after dropping the user returns an error telling it to call `find_people`, and the
+prompt says only `find_meeting_slots` works out meeting times (D27).
 | `list_my_meetings` | READ | meetings | `GET /meetings?from&to` | Upcoming meetings, for "what's on tomorrow?" and for rescheduling |
 | `get_meeting` | READ | meetings | `GET /meetings/{id}` | Details, attendees, RSVPs, documents |
 

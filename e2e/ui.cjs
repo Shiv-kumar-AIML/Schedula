@@ -80,6 +80,8 @@ const check = (name, ok, detail = '') => {
 
   // Pimon chat in the UI with the real model.
   await d.goto(`${WEB}/app/pimon`, { waitUntil: 'networkidle' })
+  // History is hidden behind a button; start a fresh conversation from it.
+  await d.getByRole('button', { name: 'Conversation history' }).click()
   await d.getByRole('button', { name: 'New conversation' }).click()
   await d.fill('textarea[aria-label="Message Pimon"]', 'Who is on the AI Team?')
   await d.keyboard.press('Enter')
@@ -93,7 +95,55 @@ const check = (name, ok, detail = '') => {
   await d.screenshot({ path: `${S}/ui-pimon-done.png` })
   await d.reload({ waitUntil: 'networkidle' })
   await d.waitForTimeout(800)
-  check('conversation appears in the history list after reload', /Who is on the AI Team/.test(await d.locator('aside').last().innerText().catch(() => '')) || /Who is on the AI Team/.test(await d.locator('main').innerText()))
+  check('the history is hidden until asked for', (await d.locator('nav[aria-label="Pimon conversations"]').count()) === 0)
+  await d.getByRole('button', { name: 'Conversation history' }).click()
+  await d.waitForTimeout(500)
+  check('conversation appears in the history after reload', /Who is on the AI Team/.test(await d.locator('nav[aria-label="Pimon conversations"]').innerText().catch(() => '')))
+  await d.keyboard.press('Escape')
+
+  // Calendar view. No real calendar is connected in E2E, so the provider's answer is stubbed in
+  // this browser only: one meeting today (UTC) and one all-day event.
+  {
+    const today = new Date().toISOString().slice(0, 10)
+    const event = { id: 'e1', title: 'UI suite review', allDay: false, start: `${today}T10:00:00.000Z`, end: `${today}T11:00:00.000Z`, location: 'Room 2', joinUrl: 'https://meet.example/x', webUrl: 'https://calendar.example/e1', tentative: false }
+    const offsite = { id: 'e2', title: 'UI suite offsite', allDay: true, start: today, end: today, location: null, joinUrl: null, webUrl: null, tentative: false }
+    await d.route('**/api/app/calendar/me', (r) => r.fulfill({ json: { calendar: { status: 'connected', provider: 'GOOGLE', email: 'x@skedula.test' }, workingHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, timeZone: 'UTC' } }))
+    await d.route('**/api/app/calendar/events?**', (r) => r.fulfill({ json: { status: 'connected', provider: 'GOOGLE', timeZone: 'UTC', range: {}, events: [event, offsite] } }))
+    await d.evaluate(() => { try { localStorage.setItem('skedula.calendarView', 'week') } catch {} })
+    await d.goto(`${WEB}/app/calendar`, { waitUntil: 'networkidle' })
+    check('calendar: your meetings show in the week', (await d.getByRole('button', { name: /^UI suite review/ }).count()) > 0 && /UI suite offsite/.test(await d.locator('main').innerText()))
+    await d.getByRole('button', { name: /^UI suite review/ }).first().click()
+    await d.getByRole('dialog').waitFor().catch(() => {})
+    check('calendar: a meeting opens with its time, place and links', /Room 2/.test(await d.getByRole('dialog').innerText()) && (await d.getByRole('dialog').locator('a[href="https://meet.example/x"]', { hasText: 'Join call' }).count()) === 1)
+    await d.keyboard.press('Escape')
+    check('calendar: Today and the filters list the meeting', /Today[\s\S]*UI suite review/.test(await d.locator('aside[aria-label="Calendar side panel"]').innerText()))
+    await d.getByRole('radio', { name: /All-day/ }).click()
+    check('calendar: filtering to all-day hides the meeting', (await d.getByRole('button', { name: /^UI suite review/ }).count()) === 0)
+    await d.getByRole('radio', { name: /All events/ }).click()
+    await d.getByRole('button', { name: 'Month', exact: true }).click()
+    check('calendar: month view lists the meeting', (await d.getByRole('button', { name: /^UI suite review/ }).count()) > 0)
+    await d.getByRole('tab', { name: 'Find a time' }).click()
+    await d.getByRole('button', { name: /Find times/ }).waitFor({ timeout: 5000 }).catch(() => {})
+    check('calendar: Find a time is one tab away', /Find times/.test(await d.locator('main').innerText()) && d.url().includes('tab=find'))
+    await d.unrouteAll({ behavior: 'ignoreErrors' })
+
+    // Add busy time through the real dialog and API, then remove it.
+    await d.goto(`${WEB}/app/calendar`, { waitUntil: 'networkidle' })
+    await d.getByRole('button', { name: 'New event' }).click()
+    await d.getByRole('radio', { name: /Busy time/ }).click()
+    await d.getByRole('button', { name: 'Add', exact: true }).click()
+    check('calendar: the new-event form asks for a title before saving', /Give it a title/.test(await d.getByRole('dialog').innerText()))
+    await d.fill('#entry-title', 'UI suite focus')
+    await d.getByRole('button', { name: 'Add', exact: true }).click()
+    await d.getByRole('button', { name: /^UI suite focus/ }).first().waitFor({ timeout: 8000 }).catch(() => {})
+    check('calendar: busy time added from the dialog shows on the calendar', (await d.getByRole('button', { name: /^UI suite focus/ }).count()) > 0)
+    await d.getByRole('button', { name: /^UI suite focus/ }).first().click()
+    await d.getByRole('button', { name: 'Edit' }).click()
+    await d.getByRole('button', { name: 'Remove' }).click()
+    await d.getByRole('button', { name: 'Yes, remove' }).click()
+    await d.waitForTimeout(800)
+    check('calendar: you can remove what you added', (await d.getByRole('button', { name: /^UI suite focus/ }).count()) === 0)
+  }
 
   // Phone: app layout and menu.
   const m = await newPage({ width: 390, height: 844 }, true)

@@ -110,6 +110,65 @@ router.get('/conversations/:id/messages', async (req, res) => {
   }
 });
 
+const renameSchema = z.object({ title: z.string().trim().min(1, 'Name is required').max(100, 'Keep the name under 100 characters') });
+
+/**
+ * @swagger
+ * /api/app/ai/conversations/{id}:
+ *   patch:
+ *     summary: Rename one of the user's Pimon conversations
+ *     tags: [Pimon]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { type: object, required: [title], properties: { title: { type: string, maxLength: 100 } } }
+ *     responses:
+ *       200: { description: The renamed conversation }
+ *       400: { description: Validation error }
+ *       404: { description: Not the user's conversation }
+ */
+router.patch('/conversations/:id', async (req, res) => {
+  const params = conversationParamsSchema.safeParse(req.params);
+  if (!params.success) return res.status(400).json({ message: 'Validation Error', errors: params.error.issues });
+  const body = renameSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ message: body.error.issues[0]?.message ?? 'Validation Error', errors: body.error.issues });
+  try {
+    return res.json(
+      await aiServiceJson(req.user!, `/internal/conversations/${encodeURIComponent(params.data.id)}`, { method: 'PATCH', body: { title: body.data.title } }),
+    );
+  } catch (error) {
+    return sendProxyError(res, error, 'PATCH /api/app/ai/conversations/:id');
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/ai/conversations/{id}:
+ *   delete:
+ *     summary: Delete one of the user's Pimon conversations and all its messages
+ *     tags: [Pimon]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *     responses:
+ *       204: { description: Deleted }
+ *       400: { description: id is not a UUID }
+ *       404: { description: Not the user's conversation }
+ */
+router.delete('/conversations/:id', async (req, res) => {
+  const params = conversationParamsSchema.safeParse(req.params);
+  if (!params.success) return res.status(400).json({ message: 'Validation Error', errors: params.error.issues });
+  try {
+    const upstream = await aiServiceFetch(req.user!, `/internal/conversations/${encodeURIComponent(params.data.id)}`, { method: 'DELETE' });
+    if (!upstream.ok) throw new AiServiceError(upstream.status, await readAiServiceError(upstream));
+    return res.status(204).end();
+  } catch (error) {
+    return sendProxyError(res, error, 'DELETE /api/app/ai/conversations/:id');
+  }
+});
+
 /**
  * @swagger
  * /api/app/ai/chat:
@@ -162,7 +221,7 @@ router.post('/chat', pimonChatLimiter, async (req, res) => {
  *     summary: Send a message to Pimon and stream the reply as Server-Sent Events
  *     description: >
  *       Frames are `data: {json}`. First `{type:"conversation_id"}`, then ai-service's own
- *       frames — user_message, content (delta), tool_start/tool_end, done, error.
+ *       frames — user_message, content (delta), tool_start/tool_end, approval_required (a change Pimon proposed; see /approvals), done, error.
  *     tags: [Pimon]
  *     responses:
  *       200: { description: text/event-stream }

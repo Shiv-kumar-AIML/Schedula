@@ -11,6 +11,7 @@ One turn:
 Yields event dicts that generation_service turns into SSE frames:
   {"type": "content", "delta"} · {"type": "tool_start", "name", "label"} · {"type": "tool_end", "name"}
   {"type": "reset"}  — discard streamed text (the model went on to call tools)
+  {"type": "approval_required", "approval"}  — a CHANGE was proposed; the app shows a confirm card
   {"type": "done", "content", "model", "tokens_used", "trace"}  — trace = tool-call rows to persist
 """
 
@@ -21,7 +22,12 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.agent.policies import APPROVAL_NOT_AVAILABLE, requires_approval, runs_in_parallel
+from app.agent.policies import (
+    APPROVAL_NOT_AVAILABLE,
+    WAITING_FOR_APPROVAL,
+    requires_approval,
+    runs_in_parallel,
+)
 from app.agent.tool_planner import requires_lookup, select_tools
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -41,6 +47,9 @@ from app.tools.registry import get_tool
 
 logger = get_logger(__name__)
 
+# Carries a created approval from execute_tool to the loop (stripped before the model sees it).
+APPROVAL_KEY = "_approval"
+
 
 async def execute_tool(ctx: ToolContext, call: ToolCall) -> Any:
     """Run one model-requested tool call. Never raises: every failure becomes a result the
@@ -48,7 +57,7 @@ async def execute_tool(ctx: ToolContext, call: ToolCall) -> Any:
     tool = get_tool(call.name)
     if tool is None:
         return {"error": f"Unknown tool '{call.name}'."}
-    if requires_approval(tool.level):
+    if requires_approval(tool.level) and not tool.approval_action:
         return {"error": APPROVAL_NOT_AVAILABLE}
     try:
         raw = json.loads(call.arguments or "{}")
@@ -56,6 +65,21 @@ async def execute_tool(ctx: ToolContext, call: ToolCall) -> Any:
     except (json.JSONDecodeError, ValidationError) as exc:
         return {"error": f"Invalid arguments for {tool.name}: {exc}"}
     try:
+        if requires_approval(tool.level):
+            # Never executed here: the handler only builds the operation; the API stores it and
+            # the person confirms it in the app (docs/06 "Approval flow").
+            operation = await tool.handler(ctx, args)
+            if "error" in operation:
+                return operation
+            created = await ctx.client.create_approval(tool.approval_action, operation)
+            approval = created["approval"]
+            return {
+                "status": "waiting_for_user_approval",
+                "what_will_happen": approval.get("summary"),
+                "details": approval.get("details"),
+                "note": WAITING_FOR_APPROVAL,
+                APPROVAL_KEY: approval,
+            }
         return await tool.handler(ctx, args)
     except BusinessApiError as exc:
         return {"error": str(exc), "status": exc.status_code}
@@ -145,6 +169,8 @@ class AgentService:
                 outputs = [await execute_tool(ctx, c) for c in result.tool_calls]
 
             for call, output in zip(result.tool_calls, outputs, strict=True):
+                if isinstance(output, dict) and APPROVAL_KEY in output:
+                    yield {"type": "approval_required", "approval": output.pop(APPROVAL_KEY)}
                 tool_msg = tool_result_message(call.id, output)
                 messages.append(tool_msg)
                 trace.append({**tool_msg, "name": call.name})

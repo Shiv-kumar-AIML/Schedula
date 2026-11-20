@@ -55,7 +55,10 @@ file current: when a new convention is agreed, add it here.
   untrusted), an `ActionLevel`, a planner category and a progress label. Never add a generic
   "run query" or "call any endpoint" tool.
 - **Action levels** (`ai-service/app/agent/policies.py`): READ and DRAFT run freely. CHANGE and
-  SENSITIVE need approval. Until the approval flow exists, the loop refuses them. Don't lower a
+  SENSITIVE need approval: such a tool declares an `approval_action`, its handler only BUILDS the
+  operation, and the loop proposes it via `POST /approvals` (the person confirms in the app; the
+  internal key can never approve). A CHANGE tool without an `approval_action` is refused. New
+  approvable actions are registered in `api/src/services/ApprovalService.ts`. Don't lower a
   tool's level to get around this.
 - **Truthfulness.** Pimon never says something happened unless a tool confirmed it. It states
   what exists from tool results in the current turn, not from chat history.
@@ -104,22 +107,25 @@ file current: when a new convention is agreed, add it here.
 
 - UI components come from shadcn/ui (Base UI flavour, `web/src/components/ui/`). Add new ones with
   the shadcn CLI. No other component libraries.
-- **Design direction (decided 2026-11-19, D25): "Bento Blue".** Light mode and dark mode, with a
-  toggle (`lib/theme.ts`, `components/shared/ThemeToggle.tsx`; follows the system until the person
-  picks; `index.html` applies it before first paint). Light: white cards on a cool grey, ink
-  outlines. Dark ("Soft tint"): slate cards with outlines at 14% white. One brand blue for actions
-  and your own messages; mint = success/online; rose = unread counts and warm highlights; sky =
-  the second half of the Pimon gradient. Typeface: Archivo (headings extra-bold).
-- **Bento language.** Objects are outlined (`border-2 border-edge`) and cast an offset "pop"
-  shadow (`.bento`, `.bento-sm`, or `shadow-[3px_3px_0_var(--pop)]`). Pressable things lift on
-  hover and press flat (`.bento-press`, built into `<Button>`). Home and team cards use coloured
-  tiles `.tile-1`…`.tile-4` — never name a class `block-*` (Tailwind v4's block-size utility).
+- **Design direction (decided 2026-11-19, D26): "Desk"** — the owner's portfolio palette. Light
+  and dark, with a toggle (`lib/theme.ts`, `components/shared/ThemeToggle.tsx`; follows the system
+  until the person picks; `index.html` applies it before first paint). Light: cream paper, wood
+  orange, teal. Dark: a warm room at night (dark wood, lamplight, no navy). Teal (`brand`) for
+  actions and your own messages; wood (`rose`, text on it `rose-ink`) for unread counts and warm
+  highlights; `mint` = success/online. Typeface: Archivo — never the portfolio's pixel font.
+- **Block ("voxel") language, two strengths ("Desk Pro").** Hero objects — primary buttons,
+  Home and team cards, landing cards, dialogs — are bold: ink outline on a solid side (`.bento`,
+  `border-ink-edge`, `var(--ink-pop)`). Everything dense — lists, chat, inputs, menus, outline
+  buttons — is calm: thin soft outline (`.panel`, `border-[1.5px] border-edge`, `var(--pop)`).
+  Pressable things rise on hover and sink on click (`.bento-press`, built into `<Button>`). Home
+  and team cards use tiles `.tile-1`…`.tile-4` — never name a class `block-*` (Tailwind v4).
+  Unread counts are teal (`bg-brand`); wood is for small warm highlights only.
 - Colours come only from the tokens in `web/src/index.css` (`brand`, `brand-soft`, `brand-text`,
-  `mint`, `rose`, `sky`, `edge`, `scrim` + the shadcn set), defined for both modes. No hex values in
+  `mint`, `rose`, `rose-ink`, `sky`, `edge`, `ink-edge`, `scrim` + the shadcn set), defined for both modes. No hex values in
   components; check every new screen in light **and** dark.
 - **The Pimon orb** (`components/pimon/orb/`) is the brand's one big visual. Always render it
   through `LazyOrb`, so three.js stays out of the main bundle and there is a still fallback for
-  no-WebGL. Its colour and motion come from `moods.ts` (blue family). Map Pimon's state to a mood,
+  no-WebGL. Its colour and motion come from `moods.ts` (teal family, wood rim when drafting). Map Pimon's state to a mood,
   and don't add ad-hoc colours. `ring` adds the orbit ring (landing, sign-in) in a 4:3 box.
 - **Motion:** only one orchestrated moment per page (the landing hero demo). Elsewhere, animate only
   in response to the user or Pimon's state. No fade-up on every section and no hover bounce on

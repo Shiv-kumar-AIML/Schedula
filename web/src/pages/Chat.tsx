@@ -106,7 +106,7 @@ function Header({ conversation, onToggleDetails, detailsOpen }: { conversation: 
   })()
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b-2 border-border bg-card px-3 md:px-5">
+    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card px-3 md:px-5">
       <Button nativeButton={false} variant="ghost" size="icon" className="md:hidden" render={<Link to="/app/chat" aria-label="Back to chats" />}>
         <ArrowLeft />
       </Button>
@@ -299,7 +299,7 @@ export default function Chat() {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className={cn('w-full shrink-0 border-r-2 border-sidebar-border bg-sidebar md:w-80 lg:w-[22rem]', conversationId ? 'hidden md:block' : 'block')}>
+      <aside className={cn('w-full shrink-0 border-r border-sidebar-border bg-sidebar md:w-80 lg:w-[22rem]', conversationId ? 'hidden md:block' : 'block')}>
         <ConversationList activeId={conversationId ?? null} onNewChat={() => setNewChatOpen(true)} />
       </aside>
 
@@ -365,7 +365,7 @@ export default function Chat() {
       </section>
 
       {active && wide && detailsOpen && (
-        <aside className="w-80 shrink-0 border-l-2 border-sidebar-border bg-sidebar">
+        <aside className="w-80 shrink-0 border-l border-sidebar-border bg-sidebar">
           <DetailsPanel conversation={active} />
         </aside>
       )}

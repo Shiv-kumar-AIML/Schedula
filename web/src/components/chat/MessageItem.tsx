@@ -200,7 +200,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
           hasBubble && (
             <div
               className={cn(
-                'min-w-[4.5rem] rounded-2xl border-2 border-edge px-3.5 pt-2 pb-1.5 shadow-[2px_2px_0_var(--pop)]',
+                'min-w-[4.5rem] rounded-2xl border-[1.5px] border-edge px-3.5 pt-2 pb-1.5 shadow-[0_2px_0_var(--pop)]',
                 mine ? 'rounded-tr-md bg-brand text-primary-foreground' : 'rounded-tl-md bg-card',
                 message.deleted && 'border-dashed bg-transparent',
                 pending && 'opacity-70',
@@ -271,7 +271,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
         {showToolbar && (
           <div
             className={cn(
-              'absolute z-10 flex items-center gap-0.5 rounded-xl border-2 border-edge bg-popover p-0.5 shadow-[3px_3px_0_var(--pop)]',
+              'absolute z-10 flex items-center gap-0.5 rounded-xl border-[1.5px] border-edge bg-popover p-0.5 shadow-[0_3px_0_var(--pop)]',
               // Phones: above the bubble. Wider screens: beside it, so it never covers any text.
               '-top-9 sm:top-auto sm:bottom-1',
               mine ? 'right-0 sm:right-full sm:mr-2' : 'left-0 sm:left-full sm:ml-2',
@@ -284,7 +284,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
                 <SmilePlus />
               </PopoverTrigger>
               <PopoverContent align={mine ? 'end' : 'start'} className="w-auto p-2">
-                <div className="mb-2 flex gap-1 border-b-2 border-border pb-2">
+                <div className="mb-2 flex gap-1 border-b border-border pb-2">
                   {QUICK_REACTIONS.map((emoji) => (
                     <button
                       key={emoji}

@@ -1,5 +1,6 @@
 // Team chat + company-domain lock, end to end against the RUNNING api (4050) and database.
 // Only creates users on skedula.test / other.skedula.test; `npm run cleanup` removes them.
+import { readFileSync } from 'node:fs'
 import { io } from 'socket.io-client'
 
 const ORIGIN = 'http://localhost:4050'
@@ -86,7 +87,10 @@ const run = async () => {
   check('the workspace is locked to the owner’s domain', me.data.organization?.emailDomain === 'skedula.test', me.data.organization?.emailDomain)
 
   r = await register(new Client('gmail'), 'Personal', 'e2e-personal-never-created@gmail.com', 'Gmail Co')
-  check('a personal Gmail address cannot create a workspace', r.status === 400 && r.data.code === 'PERSONAL_EMAIL', String(r.status))
+  // Development can allow personal addresses (api/.env ALLOW_PERSONAL_EMAIL_WORKSPACES=true); production never does.
+  const personalAllowed = /^ALLOW_PERSONAL_EMAIL_WORKSPACES=true$/m.test(readFileSync(new URL('../api/.env', import.meta.url), 'utf8'))
+  if (personalAllowed) check('a personal Gmail address gets a workspace with no domain lock (dev flag on)', r.status === 201, String(r.status))
+  else check('a personal Gmail address cannot create a workspace', r.status === 400 && r.data.code === 'PERSONAL_EMAIL', String(r.status))
 
   r = await owner.post('/invitations', { email: 'someone@gmail.com' })
   check('inviting an email outside the company domain is refused', r.status === 400 && r.data.code === 'DOMAIN_MISMATCH', String(r.status))

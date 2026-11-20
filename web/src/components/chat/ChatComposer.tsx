@@ -223,12 +223,12 @@ export default function ChatComposer({ conversation, placeholder, replyTo, onCan
     <div className="mx-auto w-full max-w-4xl px-4 pb-4 md:px-6">
       <div
         className={cn(
-          'rounded-2xl border-2 border-edge bg-card shadow-[3px_3px_0_var(--pop)] transition-[border-color,box-shadow]',
-          'focus-within:border-brand focus-within:shadow-[3px_3px_0_var(--brand)]',
+          'rounded-2xl border-[1.5px] border-edge bg-card shadow-[0_3px_0_var(--pop)] transition-[border-color,box-shadow]',
+          'focus-within:border-brand focus-within:shadow-[0_3px_0_var(--brand)]',
         )}
       >
         {replyTo && (
-          <div className="flex items-center gap-2 border-b-2 border-border px-3 py-2 text-xs">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs">
             <CornerUpLeft className="size-3.5 shrink-0 text-mint" />
             <span className="shrink-0 text-muted-foreground">Replying to</span>
             <span className="shrink-0 font-medium">{replyTo.author.name}</span>

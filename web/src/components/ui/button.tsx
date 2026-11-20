@@ -5,14 +5,14 @@ import { cn } from "@/lib/utils"
 
 // Bento buttons: outlined, with an offset "pop" shadow that lifts on hover and presses flat on click.
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-[10px] border-2 border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap outline-none select-none focus-visible:ring-3 focus-visible:ring-brand/35 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-[9px] border-2 border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap outline-none select-none focus-visible:ring-3 focus-visible:ring-brand/35 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "border-edge bg-primary text-primary-foreground shadow-[3px_3px_0_var(--pop)] hover:shadow-[4px_4px_0_var(--pop)] active:shadow-[1px_1px_0_var(--pop)] transition-[transform,box-shadow,background-color,color] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] motion-reduce:transform-none",
+          "border-ink-edge bg-primary text-primary-foreground shadow-[0_3px_0_var(--ink-pop)] hover:shadow-[0_5px_0_var(--ink-pop)] active:shadow-[0_0px_0_var(--ink-pop)] transition-[transform,box-shadow,background-color,color] hover:-translate-y-0.5 active:translate-y-[3px] motion-reduce:transform-none",
         outline:
-          "border-edge bg-card text-foreground shadow-[3px_3px_0_var(--pop)] hover:bg-muted hover:shadow-[4px_4px_0_var(--pop)] active:shadow-[1px_1px_0_var(--pop)] aria-expanded:bg-muted transition-[transform,box-shadow,background-color,color] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] motion-reduce:transform-none",
+          "border-[1.5px] border-edge bg-card text-foreground shadow-[0_2px_0_var(--pop)] hover:border-foreground/30 hover:bg-muted hover:shadow-[0_4px_0_var(--pop)] active:shadow-[0_0px_0_var(--pop)] aria-expanded:bg-muted transition-[transform,box-shadow,background-color,color] hover:-translate-y-0.5 active:translate-y-[3px] motion-reduce:transform-none",
         secondary:
           "border-edge bg-secondary text-secondary-foreground hover:bg-muted aria-expanded:bg-muted",
         ghost:

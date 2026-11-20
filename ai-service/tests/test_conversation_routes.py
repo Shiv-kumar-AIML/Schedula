@@ -31,6 +31,19 @@ class FakeConversationService:
     async def list_messages(self, actor, conversation_id):
         raise NotFoundError("Conversation not found")
 
+    async def rename(self, actor, conversation_id, payload):
+        self.actors.append(actor)
+        if conversation_id != CONVERSATION_ID:
+            raise NotFoundError("Conversation not found")
+        return ConversationResponse(
+            id=CONVERSATION_ID, title=payload.title.strip(), status="active", created_at=NOW, updated_at=NOW
+        )
+
+    async def delete(self, actor, conversation_id):
+        self.actors.append(actor)
+        if conversation_id != CONVERSATION_ID:
+            raise NotFoundError("Conversation not found")
+
 
 def _message(role: str, content: str) -> MessageResponse:
     return MessageResponse(
@@ -100,3 +113,47 @@ def test_generate_rejects_an_empty_message(gateway_headers):
         f"/internal/conversations/{CONVERSATION_ID}/generate", json={"content": ""}, headers=gateway_headers
     )
     assert res.status_code == 422
+
+
+def test_rename_is_scoped_to_the_header_identity(gateway_headers):
+    res = client.patch(
+        f"/internal/conversations/{CONVERSATION_ID}", json={"title": " Q4 plan "}, headers=gateway_headers
+    )
+    assert res.status_code == 200
+    assert res.json()["title"] == "Q4 plan"
+    acting = fake_conversations.actors[-1]
+    assert (acting.user_id, acting.organization_id) == (USER_ID, ORG_ID)
+
+
+def test_rename_rejects_an_empty_title_and_extra_fields(gateway_headers):
+    assert (
+        client.patch(
+            f"/internal/conversations/{CONVERSATION_ID}", json={"title": ""}, headers=gateway_headers
+        ).status_code
+        == 422
+    )
+    res = client.patch(
+        f"/internal/conversations/{CONVERSATION_ID}",
+        json={"title": "x", "user_id": str(uuid4())},
+        headers=gateway_headers,
+    )
+    assert res.status_code == 422
+
+
+def test_delete(gateway_headers):
+    res = client.delete(f"/internal/conversations/{CONVERSATION_ID}", headers=gateway_headers)
+    assert res.status_code == 204
+
+
+def test_deleting_someone_elses_conversation_reads_as_not_found(gateway_headers):
+    assert client.delete(f"/internal/conversations/{uuid4()}", headers=gateway_headers).status_code == 404
+    assert (
+        client.patch(
+            f"/internal/conversations/{uuid4()}", json={"title": "x"}, headers=gateway_headers
+        ).status_code
+        == 404
+    )
+
+
+def test_delete_needs_the_internal_key():
+    assert client.delete(f"/internal/conversations/{CONVERSATION_ID}").status_code == 401

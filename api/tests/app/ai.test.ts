@@ -85,3 +85,42 @@ describe('GET /api/app/ai/conversations', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('http://ai-service.test/internal/conversations');
   });
 });
+
+describe('renaming and deleting Pimon conversations', () => {
+  it('renames through ai-service as the session user', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: CONVERSATION_ID, title: 'Q4 plan' }));
+    const res = await asUser(request(app).patch(`/api/app/ai/conversations/${CONVERSATION_ID}`)).send({ title: '  Q4 plan ' });
+    expect(res.status).toBe(200);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`http://ai-service.test/internal/conversations/${CONVERSATION_ID}`);
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body)).toEqual({ title: 'Q4 plan' });
+    expect(init.headers['X-User-Id']).toBe(USER_ID);
+    expect(init.headers['X-Organization-Id']).toBe(ORG_ID);
+  });
+
+  it('refuses an empty name without calling ai-service', async () => {
+    const res = await asUser(request(app).patch(`/api/app/ai/conversations/${CONVERSATION_ID}`)).send({ title: '   ' });
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('deletes and answers 204', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const res = await asUser(request(app).delete(`/api/app/ai/conversations/${CONVERSATION_ID}`));
+    expect(res.status).toBe(204);
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it("someone else's conversation stays a 404", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(404, { detail: 'Conversation not found' }));
+    const res = await asUser(request(app).delete(`/api/app/ai/conversations/${CONVERSATION_ID}`));
+    expect(res.status).toBe(404);
+  });
+
+  it('a non-UUID id never reaches ai-service', async () => {
+    const res = await asUser(request(app).delete('/api/app/ai/conversations/..%2F..%2Finternal%2Fping'));
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

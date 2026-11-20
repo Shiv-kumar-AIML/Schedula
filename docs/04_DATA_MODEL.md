@@ -25,6 +25,10 @@ additions. The rules are in [CLAUDE.md](../CLAUDE.md#database-rules):
 | `Message` | A chat message | `replyToId`, `editedAt`, soft delete (`deletedAt`) |
 | `MessageAttachment` | A file shared in chat | Pending until sent (`messageId` null). `mimeType` detected from the bytes. File on disk/S3 via `storageKey` |
 | `MessageReaction` | One emoji from one person on one message | Unique per (message, user, emoji) |
+| `CalendarEntry` | Something added on Skedula's own calendar: `kind` MEETING (with colleagues) or BUSY (time you block for yourself). `startAt`/`endAt` instants; all-day also keeps floating `startDate`/`endDate` (end exclusive) | Counts as busy for the scheduler. A BUSY title is private to its creator. Only the creator edits/removes (D28) |
+| `CalendarEntryAttendee` | Who is invited to a Skedula meeting | Unique per (entry, user). Workspace members only |
+| `ApprovalRequest` | A change Pimon proposed: `action`, exact `payload` + `payloadHash`, code-written `summary`/`details`, `status` (PENDING, EXECUTING, APPROVED, REJECTED, EXPIRED, FAILED), `expiresAt` (15 min), `resultEntityId`/`resultText` | Only the requester confirms, from the app. Indexed by (organization, requester, conversation) |
+| `UserPreference` | A person's working hours in one workspace: `workDays` (0 = Sunday), `workStart`/`workEnd` "HH:MM" | Unique per (organization, user). No row = 09:00–18:00 Mon–Fri. Timezone stays on `User.timezone` (fallback: the workspace's) |
 
 ## Planned additions
 
@@ -57,10 +61,7 @@ model OrganizationSettings {    // 1:1 with Organization
   defaultDocVisibility DocVisibility @default(TEAM_ONLY), defaultWorkingHours Json
 }
 
-model UserPreference {          // per user, per workspace
-  userId, organizationId, workingHours Json  // e.g. {"mon":["09:00","18:00"], ...}
-  timezone String?, defaultMeetingMinutes Int @default(30)
-}
+// UserPreference is built (see above). Still planned on it: defaultMeetingMinutes Int @default(30)
 ```
 
 ### Meetings

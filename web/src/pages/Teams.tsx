@@ -101,11 +101,11 @@ function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
           </p>
         </div>
         {team.myRole && (
-          <span className="shrink-0 rounded-full border-2 border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{team.myRole === 'LEAD' ? 'Lead' : 'Member'}</span>
+          <span className="shrink-0 rounded-full border-[1.5px] border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{team.myRole === 'LEAD' ? 'Lead' : 'Member'}</span>
         )}
       </div>
       <p className="mt-3 line-clamp-2 min-h-10 text-sm text-muted-foreground">{team.description || 'No description yet.'}</p>
-      <div className="mt-4 flex items-center justify-between gap-2 border-t-2 border-edge/40 pt-3">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-edge/40 pt-3">
         <div className="flex -space-x-2">
           {(team.preview ?? team.leads).slice(0, 4).map((person) => (
             <PersonAvatar key={person.userId} person={person} className="size-7 ring-2 ring-card" />

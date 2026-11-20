@@ -104,7 +104,7 @@ function InviteDialog({
               It’s shown
               only once.
             </p>
-            <div className="flex items-center gap-2 rounded-lg border-2 border-edge bg-muted p-2">
+            <div className="flex items-center gap-2 rounded-lg border-[1.5px] border-edge bg-muted p-2">
               <code className="min-w-0 flex-1 truncate text-xs">{link.url}</code>
               <Button size="sm" variant={copied ? 'secondary' : 'default'} onClick={copy}>
                 {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy'}
@@ -235,7 +235,7 @@ export default function Members() {
           ))}
         </div>
       ) : (
-        <ul className="bento divide-y-2 divide-border bg-card px-4">
+        <ul className="panel divide-y divide-border px-4">
           {members.map((person) => {
             const role = person.role as OrganizationRole
             const you = person.userId === me?.user.id
@@ -277,7 +277,7 @@ export default function Members() {
       {isAdmin && invites.length > 0 && (
         <section className="mt-10">
           <h2 className="text-lg font-semibold">Pending invites</h2>
-          <ul className="bento mt-3 divide-y-2 divide-border bg-card px-4">
+          <ul className="panel mt-3 divide-y divide-border px-4">
             {invites.map((invite) => (
               <li key={invite.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">

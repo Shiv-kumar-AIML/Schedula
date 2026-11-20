@@ -55,7 +55,7 @@ export default function Landing() {
 
   return (
     <div className="relative overflow-x-clip">
-      <header className="sticky top-0 z-30 border-b-2 border-edge bg-background/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-edge bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Wordmark />
           <nav className="flex items-center gap-2" aria-label="Account">
@@ -74,15 +74,20 @@ export default function Landing() {
 
       <main>
         {/* Hero: the orb and a live request are the page's one big moment. */}
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-8 lg:pt-16 lg:pb-24">
+        <section className="relative">
+          {/* Soft pastel clouds behind the hero, like the portfolio's background. */}
+          <div aria-hidden className="landing-blobs pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <i /><i /><i /><i />
+          </div>
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-8 lg:pt-16 lg:pb-24">
           <div className="max-w-xl">
-            <p className="inline-flex items-center gap-2 rounded-full border-2 border-edge bg-brand-soft px-3 py-1 text-xs font-bold text-brand-text shadow-[2px_2px_0_var(--pop)]">
+            <p className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-edge bg-brand-soft px-3 py-1 text-xs font-bold text-brand-text shadow-[0_2px_0_var(--pop)]">
               <Sparkles className="size-3.5" />
               Meet Pimon, your AI scheduling assistant
             </p>
             <h1 className="mt-6 text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-[4.2rem]">
               Say what you need.{' '}
-              <span className="inline-block -rotate-1 rounded-xl border-2 border-edge bg-brand px-3 text-primary-foreground shadow-[4px_4px_0_var(--pop)]">Pimon</span> gets it on
+              <span className="text-extrude">Pimon</span> gets it on
               the calendar.
             </h1>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
@@ -113,9 +118,10 @@ export default function Landing() {
               <HeroDemo onMoodChange={setMood} />
             </div>
           </div>
+          </div>
         </section>
 
-        <section className="border-t-2 border-edge bg-card">
+        <section className="border-t border-edge bg-card">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
             <p className="text-xs font-bold tracking-wider text-brand-text uppercase">Everything your team needs</p>
             <h2 className="mt-2 max-w-xl text-3xl font-extrabold tracking-tight sm:text-4xl">One place to talk, plan and meet</h2>
@@ -123,10 +129,10 @@ export default function Landing() {
               {FEATURES.map((f) => (
                 <article key={f.title} className={`${f.tile} bento flex flex-col p-5`}>
                   <div className="flex items-center justify-between">
-                    <span className="flex size-11 items-center justify-center rounded-xl border-2 border-edge bg-card">
+                    <span className="flex size-11 items-center justify-center rounded-xl border-[1.5px] border-edge bg-card">
                       <f.icon className="size-5 text-brand-text" />
                     </span>
-                    {f.status && <span className="rounded-full border-2 border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{f.status}</span>}
+                    {f.status && <span className="rounded-full border-[1.5px] border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{f.status}</span>}
                   </div>
                   <h3 className="mt-5 text-lg font-bold">{f.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
@@ -136,14 +142,14 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="border-t-2 border-edge">
+        <section className="border-t border-edge">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
             <h2 className="max-w-xl text-3xl font-extrabold tracking-tight sm:text-4xl">From one sentence to a booked meeting</h2>
             <ol className="mt-10 grid gap-5 md:grid-cols-3">
               {STEPS.map((step, i) => (
                 <li key={step.title} className="bento flex flex-col bg-card p-6">
                   <div className="flex items-center justify-between">
-                    <span className="flex size-11 items-center justify-center rounded-xl border-2 border-edge bg-brand text-primary-foreground shadow-[2px_2px_0_var(--pop)]">
+                    <span className="flex size-11 items-center justify-center rounded-xl border-[1.5px] border-edge bg-brand text-primary-foreground shadow-[0_2px_0_var(--pop)]">
                       <step.icon className="size-5" />
                     </span>
                     <span className="font-heading text-3xl font-extrabold text-muted-foreground/40 tabular-nums">0{i + 1}</span>
@@ -156,7 +162,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="border-t-2 border-edge bg-card">
+        <section className="border-t border-edge bg-card">
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-24">
             <div className="max-w-md">
               <p className="text-xs font-bold tracking-wider text-brand-text uppercase">You stay in control</p>
@@ -179,7 +185,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="border-t-2 border-edge px-4 py-20 sm:px-6 lg:py-24">
+        <section className="border-t border-edge px-4 py-20 sm:px-6 lg:py-24">
           <div className="bento relative mx-auto max-w-6xl overflow-hidden bg-brand px-6 py-12 text-primary-foreground sm:px-12">
             <Users aria-hidden className="pointer-events-none absolute -right-6 -bottom-8 size-48 opacity-10" />
             <div className="relative flex flex-col items-start gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -195,7 +201,7 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t-2 border-edge bg-card">
+      <footer className="border-t border-edge bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-sm text-muted-foreground sm:px-6">
           <Wordmark small />
           <span>© {YEAR} Skedula</span>

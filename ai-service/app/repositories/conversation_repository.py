@@ -51,6 +51,36 @@ class ConversationRepository:
         )
         return [dict(r) for r in rows]
 
+    async def rename(self, actor: Actor, conversation_id: UUID, title: str) -> dict[str, Any] | None:
+        pool = await get_pool()
+        row = await pool.fetchrow(
+            f"""
+            UPDATE ai_conversations SET title = $4, updated_at = now()
+            WHERE id = $1 AND organization_id = $2 AND user_id = $3
+            RETURNING {_COLUMNS};
+            """,
+            conversation_id,
+            actor.organization_id,
+            actor.user_id,
+            title,
+        )
+        return dict(row) if row else None
+
+    async def delete(self, actor: Actor, conversation_id: UUID) -> bool:
+        """Deletes the conversation and (by the FK's ON DELETE CASCADE) all its messages."""
+        pool = await get_pool()
+        deleted = await pool.fetchval(
+            """
+            DELETE FROM ai_conversations
+            WHERE id = $1 AND organization_id = $2 AND user_id = $3
+            RETURNING id;
+            """,
+            conversation_id,
+            actor.organization_id,
+            actor.user_id,
+        )
+        return deleted is not None
+
     async def touch(self, conversation_id: UUID) -> None:
         pool = await get_pool()
         await pool.execute("UPDATE ai_conversations SET updated_at = now() WHERE id = $1;", conversation_id)

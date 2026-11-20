@@ -18,13 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Chat', path: '/app/chat', icon: MessagesSquare },
   { label: 'Teams', path: '/app/teams', icon: Users },
   { label: 'People', path: '/app/people', icon: Contact },
-  {
-    label: 'Calendar',
-    path: '/app/calendar',
-    icon: CalendarDays,
-    comingSoon: true,
-    promise: 'See everyone’s availability side by side, and let Pimon find a time that works for the whole team.',
-  },
+  { label: 'Calendar', path: '/app/calendar', icon: CalendarDays },
   {
     label: 'Meetings',
     path: '/app/meetings',

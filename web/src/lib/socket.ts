@@ -14,6 +14,7 @@ export type RealtimeEvent =
   | 'typing'
   | 'presence:snapshot'
   | 'presence:update'
+  | 'calendar:changed'
 
 export const REALTIME_EVENTS: RealtimeEvent[] = [
   'message:new',
@@ -24,6 +25,7 @@ export const REALTIME_EVENTS: RealtimeEvent[] = [
   'typing',
   'presence:snapshot',
   'presence:update',
+  'calendar:changed',
 ]
 
 const SOCKET_URL = new URL(API_URL, window.location.href).origin

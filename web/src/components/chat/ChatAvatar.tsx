@@ -6,11 +6,11 @@ import { useChatStore } from '@/store/useChatStore'
 import type { ChatPerson, ConversationSummary } from '@/types/chat'
 
 // Each team gets a steady colour from the brand palette, as a solid outlined tile (bento style).
-const ACCENTS = ['--brand', '--sky', '--mint', '--rose'] as const
+const ACCENTS = ['--brand', '--rose', '--mint', '--wood-dark'] as const
 const accentFor = (seed: string) => ACCENTS[[...seed].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % ACCENTS.length]!
 
 export function teamTint(seed: string) {
-  return { background: `var(${accentFor(seed)})`, color: '#ffffff', borderColor: 'var(--edge)' }
+  return { background: `var(${accentFor(seed)})`, color: 'var(--primary-foreground)', borderColor: 'var(--edge)' }
 }
 
 export function PresenceDot({ online, className }: { online: boolean; className?: string }) {
@@ -33,7 +33,7 @@ export function PersonAvatar({ person, size = 'md', presence, className }: { per
     <span className={cn('relative inline-flex shrink-0', className)}>
       <Avatar className={sizes[size].split(' ')[0]}>
         {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-        <AvatarFallback className={cn(sizes[size].split(' ')[1], 'font-bold text-white')} style={{ background: avatarColor(person.name) }}>
+        <AvatarFallback className={cn(sizes[size].split(' ')[1], 'font-bold text-primary-foreground')} style={{ background: avatarColor(person.name) }}>
           {initials(person.name)}
         </AvatarFallback>
       </Avatar>
@@ -52,7 +52,7 @@ export function TeamGlyph({ seed, name, size = 'md', className }: { seed: string
     >
       {initials(name)}
       {size !== 'sm' && (
-        <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full border-2 border-edge bg-card">
+        <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full border-[1.5px] border-edge bg-card">
           <Hash className="size-2.5 text-muted-foreground" />
         </span>
       )}

@@ -132,3 +132,38 @@ class BusinessClient:
 
     async def list_members(self, query: str | None = None) -> dict[str, Any]:
         return await self.request("GET", "/members", params={"q": query} if query else None)
+
+    # ── People & calendar (reads only; times come back in UTC ISO) ──────────
+
+    async def resolve_people(self, names: list[str]) -> dict[str, Any]:
+        return await self.request("GET", "/people/resolve", params={"names": ",".join(names)})
+
+    async def create_approval(self, action: str, payload: dict[str, Any]) -> dict[str, Any]:
+        # A proposal only: the API validates and stores it; the person confirms it in the app.
+        body = {"action": action, "conversationId": self.conversation_id, "payload": payload}
+        return await self.request("POST", "/approvals", json_body=body)
+
+    async def my_events(self, date_from: str, date_to: str) -> dict[str, Any]:
+        # Always the acting user's own calendar: the API has no way to ask for someone else's.
+        return await self.request("GET", "/calendar/events", params={"from": date_from, "to": date_to})
+
+    async def availability(self, user_ids: list[str], date_from: str, date_to: str) -> dict[str, Any]:
+        body = {"userIds": user_ids, "from": date_from, "to": date_to}
+        return await self.request("POST", "/calendar/availability", json_body=body)
+
+    async def meeting_slots(
+        self,
+        attendee_ids: list[str],
+        optional_ids: list[str],
+        duration_min: int,
+        date_from: str,
+        date_to: str,
+    ) -> dict[str, Any]:
+        body = {
+            "attendeeIds": attendee_ids,
+            "optionalIds": optional_ids,
+            "durationMin": duration_min,
+            "from": date_from,
+            "to": date_to,
+        }
+        return await self.request("POST", "/calendar/slots", json_body=body)

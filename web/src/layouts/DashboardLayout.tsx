@@ -26,7 +26,7 @@ function UnreadBadge() {
   const unread = useChatStore((s) => totalUnread(s.conversations))
   if (!unread) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose px-1.5 text-[11px] font-bold text-white tabular-nums" aria-label={`${unread} unread`}>
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-primary-foreground tabular-nums" aria-label={`${unread} unread`}>
       {unread > 99 ? '99+' : unread}
     </span>
   )
@@ -42,7 +42,7 @@ function NavItemLink({ item, onNavigate }: { item: (typeof NAV_ITEMS)[number]; o
         cn(
           'flex items-center gap-3 rounded-[10px] border-2 border-transparent px-3 py-2 text-sm font-semibold transition-colors hover:bg-muted hover:text-foreground',
           item.comingSoon ? 'text-sidebar-foreground/60' : 'text-sidebar-foreground',
-          isActive && 'border-edge bg-sidebar-accent text-sidebar-accent-foreground shadow-[2px_2px_0_var(--pop)] hover:bg-sidebar-accent',
+          isActive && 'border-edge bg-sidebar-accent text-sidebar-accent-foreground shadow-[0_2px_0_var(--pop)] hover:bg-sidebar-accent',
         )
       }
     >
@@ -69,11 +69,11 @@ function WorkspaceBlock() {
       </span>
     </span>
   )
-  if (me.organizations.length < 2) return <div className="flex items-center rounded-xl border-2 border-edge p-2">{label}</div>
+  if (me.organizations.length < 2) return <div className="flex items-center rounded-xl border-[1.5px] border-edge p-2">{label}</div>
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<button className="flex w-full items-center gap-1 rounded-xl border-2 border-edge p-2 hover:bg-muted" />}>
+      <DropdownMenuTrigger render={<button className="flex w-full items-center gap-1 rounded-xl border-[1.5px] border-edge p-2 hover:bg-muted" />}>
         {label}
         <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
@@ -110,12 +110,12 @@ function UserBlock({ onLogout }: { onLogout: () => void }) {
   const theme = useThemeChoice()
   const name = fullName(me?.user.firstName, me?.user.lastName)
   return (
-    <div className="flex items-center gap-1 border-t-2 border-sidebar-border pt-3">
+    <div className="flex items-center gap-1 border-t border-sidebar-border pt-3">
       <DropdownMenu>
         <DropdownMenuTrigger render={<button className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-muted" />}>
           <Avatar className="size-8">
             {me?.user.avatarUrl && <AvatarImage src={me.user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-            <AvatarFallback className="text-xs font-bold text-white" style={{ background: avatarColor(name) }}>
+            <AvatarFallback className="text-xs font-bold text-primary-foreground" style={{ background: avatarColor(name) }}>
               {initials(name)}
             </AvatarFallback>
           </Avatar>
@@ -179,8 +179,10 @@ export default function DashboardLayout() {
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const name = fullName(me?.user.firstName, me?.user.lastName)
-  // Chat fills the screen edge to edge (its own panes scroll); every other page is padded.
-  const fullBleed = !!useMatch('/app/chat/*')
+  // Chat and Pimon fill the screen edge to edge (its own panes scroll); every other page is padded.
+  const chatRoute = useMatch('/app/chat/*')
+  const pimonRoute = useMatch('/app/pimon')
+  const fullBleed = !!(chatRoute || pimonRoute)
   const mobileUnread = useChatStore((s) => totalUnread(s.conversations))
 
   const handleLogout = async () => {
@@ -191,14 +193,14 @@ export default function DashboardLayout() {
   return (
     <div className="flex min-h-dvh">
       <ChatRealtime />
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r-2 border-sidebar-border bg-sidebar md:block">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-sidebar-border bg-sidebar md:block">
         <Sidebar onLogout={handleLogout} />
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-scrim/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r-2 border-sidebar-border bg-sidebar">
+          <div className="absolute inset-0 bg-scrim/70" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 border-r border-sidebar-border bg-sidebar">
             <Button variant="ghost" size="icon" className="absolute top-3 right-3" onClick={() => setMobileOpen(false)} aria-label="Close menu">
               <X />
             </Button>
@@ -209,16 +211,16 @@ export default function DashboardLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone only: the sidebar is behind this bar's menu button. */}
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b-2 border-sidebar-border bg-sidebar px-3 md:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 md:hidden">
           <Button variant="ghost" size="icon" className="relative" onClick={() => setMobileOpen(true)} aria-label={mobileUnread ? `Open menu, ${mobileUnread} unread messages` : 'Open menu'}>
             <Menu />
-            {mobileUnread > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-rose ring-2 ring-sidebar" />}
+            {mobileUnread > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-brand ring-2 ring-sidebar" />}
           </Button>
           <span className="truncate text-sm font-bold">{me?.organization?.name}</span>
           <ThemeToggle className="ml-auto" />
           <Avatar className="size-8">
             {me?.user.avatarUrl && <AvatarImage src={me.user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-            <AvatarFallback className="text-xs font-bold text-white" style={{ background: avatarColor(name) }}>
+            <AvatarFallback className="text-xs font-bold text-primary-foreground" style={{ background: avatarColor(name) }}>
               {initials(name)}
             </AvatarFallback>
           </Avatar>

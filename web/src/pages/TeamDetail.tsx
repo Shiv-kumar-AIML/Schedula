@@ -217,13 +217,13 @@ export default function TeamDetail() {
         </div>
       </div>
 
-      <ul className="bento divide-y-2 divide-border bg-card px-4">
+      <ul className="panel divide-y divide-border px-4">
         {team.members.map((person) => (
           <PersonRow
             key={person.userId}
             person={person}
             you={person.userId === myId}
-            badge={person.role === 'LEAD' ? <span className="rounded-full border-2 border-edge bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand-text">Lead</span> : null}
+            badge={person.role === 'LEAD' ? <span className="rounded-full border-[1.5px] border-edge bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand-text">Lead</span> : null}
             actions={
               canManage && person.userId !== myId ? (
                 <DropdownMenu>

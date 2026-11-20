@@ -79,6 +79,7 @@ Browser ──REST (cookie + CSRF)──▶ api ──▶ PostgreSQL
 | `message:updated` | `{conversationId, message}` | Edited or deleted |
 | `reaction:updated` | `{conversationId, messageId, reactions}` | Someone reacted or removed a reaction |
 | `conversation:read` | `{conversationId, userId, lastReadAt}` | Someone read up to now (your other tabs clear their badge; others see "Seen") |
+| `calendar:changed` | `{action: added\|changed\|removed, entryId, title, by}` | A Skedula meeting you're on was added/changed/removed (sent to the people invited, not the organiser). The Calendar page reloads and a toast says who did what |
 | `conversation:changed` | `{conversationId}` or `{teamId}` | Created, renamed, members changed, team changed. The list reloads |
 | `typing` | `{conversationId, userId, name}` | Someone is typing (expires after ~4 s) |
 | `presence:snapshot` / `presence:update` | `{userIds}` / `{userId, online}` | On connect / when someone comes or goes |

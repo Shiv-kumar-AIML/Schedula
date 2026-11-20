@@ -103,7 +103,7 @@ async def test_unknown_tool(actor):
     )
 
 
-async def test_tools_that_change_data_are_refused_until_approvals_exist(actor, monkeypatch):
+async def test_change_tools_without_an_approval_action_are_refused(actor, monkeypatch):
     class NoArgs(BaseModel):
         pass
 
@@ -146,3 +146,75 @@ async def test_small_talk_does_not_force_tools(actor):
     agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
     await collect(agent.run(actor, "conv-1", [], "hello there"))
     assert llm.required == [False]
+
+
+def approvals_api():
+    """Gateway that accepts proposals at POST /approvals and records every request."""
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request):
+        requests.append(request)
+        if request.url.path == "/api/app/auth/me":
+            return httpx.Response(
+                200, json={"user": {"firstName": "<first>", "timezone": "UTC"}, "organization": {}}
+            )
+        if request.url.path == "/api/app/approvals" and request.method == "POST":
+            body = json.loads(request.content)
+            return httpx.Response(
+                201,
+                json={
+                    "approval": {
+                        "id": "a1",
+                        "summary": "Add busy time “<title>”",
+                        "details": ["<when>"],
+                        "status": "PENDING",
+                        "payload_seen": body,
+                    }
+                },
+            )
+        return httpx.Response(404, json={"message": "Not found"})
+
+    return requests, httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+async def test_a_change_is_only_proposed_never_run(actor):
+    requests, http = approvals_api()
+    args = {"kind": "busy", "title": "<title>", "day": "2026-11-20", "start": "13:00", "end": "14:00"}
+    llm = ScriptedLLM(
+        LLMResult(
+            content="", tool_calls=[ToolCall(id="c1", name="add_to_calendar", arguments=json.dumps(args))]
+        ),
+        LLMResult(content="It's ready — press Confirm.", model="m"),
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+
+    events = await collect(agent.run(actor, "conv-1", [], "block 1 to 2 pm today for lunch"))
+
+    assert [e["type"] for e in events] == ["tool_start", "approval_required", "tool_end", "content", "done"]
+    assert events[1]["approval"]["id"] == "a1"
+    writes = [r for r in requests if r.method != "GET"]
+    assert [r.url.path for r in writes] == ["/api/app/approvals"]  # nothing else was written
+    sent = json.loads(writes[0].content)
+    assert sent["action"] == "calendar_entry.create" and sent["conversationId"] == "conv-1"
+    assert sent["payload"] == {
+        "kind": "BUSY",
+        "title": "<title>",
+        "allDay": False,
+        "date": "2026-11-20",
+        "attendeeIds": [],
+        "start": "13:00",
+        "end": "14:00",
+    }
+    # The model is told it is waiting — and never sees the internal approval object.
+    tool_result = json.loads(llm.calls[1][0][-1]["content"])
+    assert tool_result["status"] == "waiting_for_user_approval"
+    assert "_approval" not in tool_result and "Never say it is added" in tool_result["note"]
+
+
+async def test_bad_times_are_sent_back_to_the_model_not_proposed(actor):
+    requests, http = approvals_api()
+    ctx = ToolContext(actor=actor, client=BusinessClient(actor, "conv-1", http_client=http))
+    args = {"kind": "busy", "title": "<title>", "day": "2026-11-20", "start": "14:00", "end": "13:00"}
+    result = await execute_tool(ctx, ToolCall(id="c1", name="add_to_calendar", arguments=json.dumps(args)))
+    assert "end must be after start" in result["error"]
+    assert requests == []

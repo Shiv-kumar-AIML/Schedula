@@ -50,13 +50,17 @@ model Organization {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  memberships     OrganizationMembership[]
-  teams           Team[]
-  invitations     Invitation[]
-  sessions        UserSession[]
-  auditEvents     AuditEvent[]
-  aiConversations AiConversation[]
-  conversations   Conversation[]
+  memberships            OrganizationMembership[]
+  teams                  Team[]
+  invitations            Invitation[]
+  sessions               UserSession[]
+  auditEvents            AuditEvent[]
+  aiConversations        AiConversation[]
+  conversations          Conversation[]
+  userPreferences        UserPreference[]
+  calendarEntries        CalendarEntry[]
+  calendarEntryAttendees CalendarEntryAttendee[]
+  ApprovalRequest        ApprovalRequest[]
 }
 
 model User {
@@ -72,14 +76,18 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  memberships       OrganizationMembership[]
-  teamMemberships   TeamMembership[]
-  sessions          UserSession[]
-  connectedAccounts ConnectedAccount[]
-  aiConversations   AiConversation[]
-  chatMemberships   ConversationMember[]
-  messages          Message[]
-  reactions         MessageReaction[]
+  memberships            OrganizationMembership[]
+  teamMemberships        TeamMembership[]
+  sessions               UserSession[]
+  connectedAccounts      ConnectedAccount[]
+  aiConversations        AiConversation[]
+  chatMemberships        ConversationMember[]
+  preferences            UserPreference[]
+  calendarEntriesCreated CalendarEntry[]          @relation("CalendarEntryCreator")
+  calendarEntryInvites   CalendarEntryAttendee[]
+  approvalRequests       ApprovalRequest[]
+  messages               Message[]
+  reactions              MessageReaction[]
 }
 
 // A user's place in one organization. Every request — the web app's and Pimon's — is
@@ -194,6 +202,27 @@ model UserSession {
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// When someone works, per workspace. Pimon only proposes meeting times inside every required
+// attendee's working hours, in their own timezone (User.timezone, else the workspace's).
+// No row = the default: Monday–Friday, 09:00–18:00 (docs/12 Q5).
+model UserPreference {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  // 0 = Sunday … 6 = Saturday
+  workDays       Int[]    @default([1, 2, 3, 4, 5])
+  workStart      String   @default("09:00")
+  workEnd        String   @default("18:00")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
 }
 
 // ─── Governance ─────────────────────────────────────────────────────────────
@@ -387,4 +416,98 @@ model AiMessage {
 
   @@index([conversationId, createdAt])
   @@map("ai_messages")
+}
+
+// Something added on Skedula's own calendar (D28): a MEETING with colleagues from the workspace,
+// or BUSY time the person blocks for themselves (focus, travel, out of office). It shows on the
+// calendars of its creator and attendees, and counts as busy for the scheduler. A BUSY entry's
+// title is private: others only ever see that the time is taken. Not pushed to Google/Outlook
+// and no email invites yet (Phase 3).
+enum CalendarEntryKind {
+  MEETING
+  BUSY
+}
+
+model CalendarEntry {
+  id             String            @id @default(uuid())
+  organizationId String
+  createdById    String
+  kind           CalendarEntryKind
+  title          String
+  notes          String?
+  location       String?
+  allDay         Boolean           @default(false)
+  // The instants it covers (all-day: local midnights in the creator's timezone), used for
+  // busy times and range queries.
+  startAt        DateTime
+  endAt          DateTime
+  // All-day only: floating days, "YYYY-MM-DD", end exclusive — the same days in every timezone.
+  startDate      String?
+  endDate        String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User                    @relation("CalendarEntryCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  attendees    CalendarEntryAttendee[]
+
+  @@index([organizationId, startAt])
+  @@index([organizationId, createdById, startAt])
+}
+
+model CalendarEntryAttendee {
+  id             String   @id @default(uuid())
+  organizationId String
+  entryId        String
+  userId         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entry        CalendarEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([entryId, userId])
+  @@index([organizationId, userId])
+}
+
+// Something Pimon proposed that changes data (a CHANGE tool, docs/06 "Approval flow"). It holds
+// the EXACT operation (validated when proposed) and its hash. Nothing happens until the person
+// confirms it in the app — never with the internal key — and then it runs once.
+enum ApprovalStatus {
+  PENDING
+  EXECUTING
+  APPROVED
+  REJECTED
+  EXPIRED
+  FAILED
+}
+
+model ApprovalRequest {
+  id             String         @id @default(uuid())
+  organizationId String
+  requesterId    String
+  // The Pimon conversation it was proposed in (ai_conversations.id).
+  conversationId String
+  // What it does, e.g. "calendar_entry.create" (services/ApprovalService.ts).
+  action         String
+  payload        Json
+  payloadHash    String
+  // Written by code, in plain words: what will happen.
+  summary        String
+  details        String[]
+  status         ApprovalStatus @default(PENDING)
+  expiresAt      DateTime
+  decidedAt      DateTime?
+  // After it ran: what was created, in plain words.
+  resultEntityId String?
+  resultText     String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requester    User         @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, requesterId, conversationId])
+  @@index([organizationId, status, expiresAt])
 }

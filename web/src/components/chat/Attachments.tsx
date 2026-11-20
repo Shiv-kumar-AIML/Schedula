@@ -9,7 +9,7 @@ import FileIcon from './FileIcon'
 
 export function FileCard({ file, className }: { file: ChatAttachment; className?: string }) {
   return (
-    <div className={cn('group/file flex w-full max-w-sm items-center gap-3 rounded-xl border-2 border-edge bg-card p-2.5 pr-2 shadow-[2px_2px_0_var(--pop)] transition-colors hover:border-brand', className)}>
+    <div className={cn('group/file flex w-full max-w-sm items-center gap-3 rounded-xl border-[1.5px] border-edge bg-card p-2.5 pr-2 shadow-[0_2px_0_var(--pop)] transition-colors hover:border-brand', className)}>
       <FileIcon mimeType={file.mimeType} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" title={file.fileName}>
@@ -69,7 +69,7 @@ export default function Attachments({ files }: { files: ChatAttachment[] }) {
               key={image.id}
               type="button"
               onClick={() => setOpen(image)}
-              className="group/img relative overflow-hidden rounded-xl border-2 border-edge bg-muted shadow-[2px_2px_0_var(--pop)] focus-visible:ring-3 focus-visible:ring-brand/40"
+              className="group/img relative overflow-hidden rounded-xl border-[1.5px] border-edge bg-muted shadow-[0_2px_0_var(--pop)] focus-visible:ring-3 focus-visible:ring-brand/40"
               aria-label={`Open ${image.fileName}`}
             >
               <img

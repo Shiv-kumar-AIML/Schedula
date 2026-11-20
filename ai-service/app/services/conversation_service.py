@@ -6,7 +6,7 @@ from app.core.exceptions import NotFoundError
 from app.core.security import Actor
 from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.message_repository import MessageRepository
-from app.schemas.conversation import ConversationCreate, ConversationResponse
+from app.schemas.conversation import ConversationCreate, ConversationResponse, ConversationUpdate
 from app.schemas.message import MessageResponse
 
 
@@ -32,6 +32,18 @@ class ConversationService:
         if row is None:
             raise NotFoundError("Conversation not found")
         return ConversationResponse(**row)
+
+    async def rename(
+        self, actor: Actor, conversation_id: UUID, payload: ConversationUpdate
+    ) -> ConversationResponse:
+        row = await self.conversations.rename(actor, conversation_id, payload.title.strip())
+        if row is None:
+            raise NotFoundError("Conversation not found")
+        return ConversationResponse(**row)
+
+    async def delete(self, actor: Actor, conversation_id: UUID) -> None:
+        if not await self.conversations.delete(actor, conversation_id):
+            raise NotFoundError("Conversation not found")
 
     async def list_messages(self, actor: Actor, conversation_id: UUID) -> list[MessageResponse]:
         await self.require(actor, conversation_id)

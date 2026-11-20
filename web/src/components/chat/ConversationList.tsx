@@ -35,7 +35,7 @@ function Row({ conversation, active }: { conversation: ConversationSummary; acti
       aria-current={active ? 'page' : undefined}
       className={cn(
         'group relative flex items-center gap-3 rounded-xl border-2 px-2.5 py-2 transition-colors',
-        active ? 'border-edge bg-sidebar-accent shadow-[2px_2px_0_var(--pop)]' : 'border-transparent hover:bg-muted/70',
+        active ? 'border-edge bg-sidebar-accent shadow-[0_2px_0_var(--pop)]' : 'border-transparent hover:bg-muted/70',
       )}
     >
       <ConversationAvatar conversation={conversation} />
@@ -59,7 +59,7 @@ function Row({ conversation, active }: { conversation: ConversationSummary; acti
             </span>
           )}
           {unread && (
-            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose px-1.5 text-[11px] font-bold text-white tabular-nums">
+            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-primary-foreground tabular-nums">
               {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
             </span>
           )}
@@ -134,11 +134,11 @@ export default function ConversationList({ activeId, onNewChat }: { activeId: st
               onClick={() => setFilter(f.id)}
               className={cn(
                 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
-                filter === f.id ? 'border-edge bg-brand text-primary-foreground shadow-[2px_2px_0_var(--pop)]' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
+                filter === f.id ? 'border-edge bg-brand text-primary-foreground shadow-[0_2px_0_var(--pop)]' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
               {f.label}
-              {f.id === 'unread' && unreadTotal > 0 && <span className="rounded-full bg-rose px-1.5 text-[10px] font-bold text-white">{unreadTotal}</span>}
+              {f.id === 'unread' && unreadTotal > 0 && <span className="rounded-full bg-brand px-1.5 text-[10px] font-bold text-primary-foreground">{unreadTotal}</span>}
             </button>
           ))}
         </div>

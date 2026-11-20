@@ -50,7 +50,7 @@ on each route is the detailed contract. This page is the map.
 |---|---|---|---|
 | GET | `/members?q=` | any | ✅: with workspace role and `calendarConnected` |
 | PATCH | `/members/{userId}` | OWNER, ADMIN | ✅: `{role?, isActive?}`. An admin manages managers and members only. No self-changes. At least one owner always remains. Removing someone also removes them from every team |
-| GET | `/people/resolve?q=` | any | 🔜 P2: name → member(s), for Pimon |
+| GET | `/people/resolve?names=a,b` | any | ✅: for Pimon. Per name `{query, match: exact\|partial\|none, people[{userId, name, email, timeZone, calendarConnected, isYou}]}` |
 | GET | `/teams[?mine=true]` | any | ✅: each team with member count, leads and `myRole` |
 | POST | `/teams` | **any member** (becomes LEAD) | ✅: `{name, description?, memberIds?}` |
 | GET | `/teams/{id}` | any | ✅: members + `canManage` |
@@ -90,8 +90,17 @@ Realtime: Socket.IO on the API's own port (`/socket.io/`), cookie-authenticated,
 
 | Method | Path | Who | Status |
 |---|---|---|---|
-| POST | `/calendar/availability` | any (only colleagues in the workspace) | 🔜 P2: `{userIds, from, to}` → busy intervals + unknown |
-| POST | `/calendar/slots` | any | 🔜 P2: `{attendeeIds, optionalIds, durationMin, from, to}` → ranked slots |
+| GET | `/calendar/me` | any | ✅: your connection `{status: connected\|not_connected\|reconnect, provider, email}`, working hours and timezone |
+| GET | `/calendar/events?from=&to=` | any (**yourself only**) | ✅: your own events for the Calendar view (≤42 days, your timezone) → `{status, provider, timeZone, range, events[{id, title, allDay, start, end, location, joinUrl, webUrl, tentative}]}`. Timed = UTC ISO; all-day = YYYY-MM-DD, end exclusive. Declined/cancelled left out; links https only. Takes no user id |
+| POST | `/calendar/entries` | any | ✅: add to Skedula's calendar `{kind: MEETING\|BUSY, title, notes?, location?, allDay, date, endDate? (all-day, ≤31 days), start?, end? (timed, "HH:MM" in your timezone), attendeeIds? (MEETING only, members)}` → 201 `{event}`. Pushes `calendar:changed` to the people invited |
+| PUT | `/calendar/entries/{id}` | the person who added it | ✅: same body, replaces it (attendees too). A guest → 403; not yours to see → 404 |
+| DELETE | `/calendar/entries/{id}` | the person who added it | ✅: 204. Tells the people invited |
+| PUT | `/calendar/working-hours` | any (yourself) | ✅: `{days[0-6], start "HH:MM", end "HH:MM", timeZone?}`. Day at least 60 minutes. IANA timezone |
+| POST | `/calendar/availability` | any (only colleagues in the workspace) | ✅: `{userIds ≤20, from, to}` (YYYY-MM-DD, ≤14 days) → per person `status`, working hours, timezone and busy intervals (`null` when unknown). A non-member id → 400 |
+| POST | `/calendar/slots` | any | ✅: `{attendeeIds, optionalIds?, durationMin 15–480, from, to}`. You are always a required attendee → `{timeZone, range, slots[{start, end, reason, backToBack}], unknown[{userId, name, status}], closest}` (top 3, ≥60 min apart) |
+
+Colleagues get busy times only, never event titles; titles come back only from `/calendar/events`, for yourself. `/calendar/events` also returns Skedula entries you added or were invited to (`source: SKEDULA`, with `skedula: {id, kind, notes, canEdit, organizer, attendees}`), even with no calendar connected. Availability and slots count Skedula entries as busy; `calendarKnown: false` keeps an unconnected calendar reported as unknown. Rate limited per user (`CALENDAR_RATE_LIMIT_MAX`, default 120
+per 10 minutes). Unknown calendars never block a slot; they are listed in `unknown`.
 
 ## Meetings
 
@@ -133,6 +142,15 @@ Realtime: Socket.IO on the API's own port (`/socket.io/`), cookie-authenticated,
 
 Approve and reject **refuse the internal key**. Only a person can approve, never Pimon itself.
 
+## Approvals (Pimon's changes)
+
+| Method | Path | Who | Status |
+|---|---|---|---|
+| POST | `/approvals` | any (Pimon proposes) | ✅: `{action: calendar_entry.create, conversationId, payload}` → validated like the action's own route, stored PENDING for 15 min with a code-written `summary`/`details` → 201 `{approval}`. Changes nothing |
+| GET | `/approvals?conversationId=` | your own | ✅: your approvals in one Pimon conversation (cards after reload). Unanswered and past due reads as `EXPIRED` |
+| POST | `/approvals/{id}/approve` | **you, in the app** (internal key → 403) | ✅: hash + expiry + re-validation, runs once → `{approval}` with `APPROVED` + `resultText`. 409 already decided / no longer valid, 410 expired, 404 not yours |
+| POST | `/approvals/{id}/reject` | you, in the app | ✅: `REJECTED`, nothing happens |
+
 ## Pimon chat
 
 | Method | Path | Status |
@@ -140,6 +158,8 @@ Approve and reject **refuse the internal key**. Only a person can approve, never
 | POST | `/ai/conversations` | ✅ |
 | GET | `/ai/conversations` | ✅ |
 | GET | `/ai/conversations/{id}/messages` | ✅ |
+| PATCH | `/ai/conversations/{id}` | ✅: rename (`{title}`, 1–100 chars). Someone else's conversation → 404 |
+| DELETE | `/ai/conversations/{id}` | ✅: delete it and all its messages (204). Someone else's → 404 |
 | POST | `/ai/chat` | ✅ |
 | POST | `/ai/chat/stream` | ✅ (SSE) |
 

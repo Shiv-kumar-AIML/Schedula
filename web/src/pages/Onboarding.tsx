@@ -57,7 +57,7 @@ export default function Onboarding() {
           <h2 className="text-base font-semibold">You’ve been invited</h2>
           <ul className="mt-3 space-y-2">
             {invites.map((invite) => (
-              <li key={invite.id} className="bento-sm flex items-center justify-between gap-3 rounded-xl bg-card p-3">
+              <li key={invite.id} className="panel flex items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{invite.organization.name}</p>
                   <p className="text-xs text-muted-foreground">Join as {ROLE_LABELS[invite.role]}</p>

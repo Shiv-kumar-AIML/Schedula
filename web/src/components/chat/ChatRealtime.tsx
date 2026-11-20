@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAuth } from '@/contexts/AuthContext'
 import { connectRealtime } from '@/lib/socket'
+import { CALENDAR_CHANGED_EVENT } from '@/components/calendar/entryDraft'
 import { conversationTitle } from '@/lib/chatFormat'
 import { fullName } from '@/lib/utils'
 import { useChatStore } from '@/store/useChatStore'
@@ -38,6 +39,14 @@ export default function ChatRealtime() {
     let connectedBefore = false
     const disconnect = connectRealtime(
       (event, payload) => {
+        if (event === 'calendar:changed') {
+          // Someone added/changed/removed a meeting you're on: the Calendar page reloads, and you hear about it.
+          const p = payload as { action: 'added' | 'changed' | 'removed'; title: string; by: string }
+          window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT, { detail: p }))
+          const what = p.action === 'added' ? 'added you to' : p.action === 'changed' ? 'changed' : 'removed'
+          toast(`${p.by} ${what} “${p.title}”`, { id: `calendar-${p.title}`, action: { label: 'Calendar', onClick: () => go.current('/app/calendar') } })
+          return
+        }
         useChatStore.getState().handleEvent(event, payload)
         if (event !== 'message:new') return
         const { conversationId, message } = payload as { conversationId: string; message: ChatMessage }

@@ -11,8 +11,8 @@ pass end to end in the browser, not when the code compiles.
 | 0.5 | Design: dark theme, 3D orb, landing page, app shell, chat UI | ✅ Done |
 | 1 | Google/Microsoft sign-in, workspace creation, invites, teams as groups | ✅ Built. **Real Google/Microsoft sign-in still to verify once credentials exist** |
 | 1.5 | Company email-domain lock + team chat (channels, DMs, groups, files, realtime) | ✅ Done ([14](14_TEAM_CHAT.md)) |
-| 2 | Calendar connection, availability, slot finding | ⏳ Next |
-| 3 | Approvals + booking meetings with Pimon | ⏳ |
+| 2 | Calendar connection, availability, slot finding | ✅ Built. **Real Google/Microsoft calendars still to verify** (needs OAuth test users) |
+| 3 | Approvals + booking meetings with Pimon | 🟡 Approval flow built (Pimon adds busy time/meetings to Skedula's calendar after your Confirm). Booking with email invites and Google/Outlook still to do |
 | 4 | Meetings page + documents | ⏳ |
 | 5 | Video room + meeting chat + Pimon answers from documents | ⏳ |
 | 6 | Interview mode, guests polish, pre-meeting brief | ⏳ |
@@ -54,7 +54,26 @@ pass end to end in the browser, not when the code compiles.
 - `SchedulingService` (deterministic, see [06](06_PIMON_AGENT_AND_TOOLS.md#scheduling-logic)).
 - `/calendar/availability`, `/calendar/slots`, `/people/resolve`.
 - Pimon tools: `find_people`, `check_availability`, `find_meeting_slots`.
-- Team page shows "calendar connected" per member.
+- Member lists show "calendar connected" per person.
+- Calendar page (`/app/calendar`), laid out after ai-tradesman's calendar: **My calendar** (day /
+  week / month of your own meetings; toolbar with search and a view switcher; chips coloured by
+  kind — video call, in person, meeting, all-day — with "needs your reply" dashed; hover card,
+  details dialog with Join / Open links; side panel with your connection, "Show" filters with
+  counts, Today and Coming up; working hours shaded, a "now" line). Built on our own grid, not
+  FullCalendar (CLAUDE.md: shadcn only), **Find a time** (with a
+  day timeline) and **Settings** (connect/reconnect, working hours and timezone). Tab in `?tab=`.
+- Pimon `my_agenda`: "what's on my calendar tomorrow?".
+- **Add to the calendar** (D28): "New event", or click an empty slot/day → a **Meeting** (invite
+  colleagues; it shows on their calendars, live) or **Busy time** (just for you). Edit/remove your
+  own. "Find a time" slots have **Add to calendar**. Skedula entries count as busy for everyone's
+  scheduling. Not pushed to Google/Outlook and no email invites yet — that's Phase 3 booking.
+
+**Built (2026-11-20).** Everything above. Free/busy only (never event details). Expired tokens are
+refreshed; a refused refresh marks the account `revoked` and the person shows as "reconnect".
+`find_meeting_slots` requires at least one colleague id from `find_people`, and the prompt forbids
+Pimon from working out times itself (see D27). Covered by `api/tests/services/scheduling.test.ts`,
+`api/tests/app/calendar.test.ts`, `ai-service/tests/test_calendar_tools.py` and
+`e2e/calendar.mjs` (London + Kolkata working hours, unknown calendars, scoping, real-model Pimon).
 
 **Accepted when**
 1. "When are Suraj and Raj free tomorrow?" returns slots that match their real calendars.

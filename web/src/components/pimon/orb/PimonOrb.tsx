@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { MOODS, type PimonMood } from './moods'
 import { orbFragmentShader, orbVertexShader, ringFragmentShader, ringVertexShader } from './orbShader'
@@ -28,7 +28,7 @@ function Orb({ mood, reducedMotion, ring }: OrbProps) {
       uCore: { value: new THREE.Color(m.core) },
       uMid: { value: new THREE.Color(m.mid) },
       uRim: { value: new THREE.Color(m.rim) },
-      uEmber: { value: new THREE.Color('#ff8fa3') },
+      uEmber: { value: new THREE.Color('#f1b88c') },
       uWarm: { value: m.warm },
       uGlow: { value: m.glow },
     }
@@ -87,7 +87,8 @@ function Orb({ mood, reducedMotion, ring }: OrbProps) {
   return (
     <>
       <mesh ref={mesh}>
-        <icosahedronGeometry args={[1, 96]} />
+        {/* 40 subdivisions (~16k vertices): smooth at any size we show, ~6x lighter than before. */}
+        <icosahedronGeometry args={[1, 40]} />
         <shaderMaterial vertexShader={orbVertexShader} fragmentShader={orbFragmentShader} uniforms={uniforms} />
       </mesh>
       {ring && (
@@ -95,7 +96,7 @@ function Orb({ mood, reducedMotion, ring }: OrbProps) {
           {/* Tilted on a diagonal (outer group), seen from slightly above (the mesh). */}
           <group rotation-z={-0.3}>
             <mesh rotation-x={-Math.PI / 2 + 0.36} renderOrder={1}>
-              <ringGeometry args={[RING_INNER, RING_OUTER, 256, 1]} />
+              <ringGeometry args={[RING_INNER, RING_OUTER, 160, 1]} />
               <shaderMaterial
                 vertexShader={ringVertexShader}
                 fragmentShader={ringFragmentShader}
@@ -121,6 +122,21 @@ const prefersReducedMotion = () => typeof window !== 'undefined' && window.match
  * near-still for people who prefer reduced motion. Load it with React.lazy — three.js is
  * kept out of the main bundle.
  */
+// The orb's motion is slow, so 30 frames a second looks the same as 60 at half the GPU cost.
+const FPS = 30
+
+/** Drives rendering at FPS while the orb is on screen (Canvas runs in "demand" mode). */
+function Ticker({ running }: { running: boolean }) {
+  const invalidate = useThree((state) => state.invalidate)
+  useEffect(() => {
+    if (!running) return
+    invalidate()
+    const id = window.setInterval(() => invalidate(), 1000 / FPS)
+    return () => window.clearInterval(id)
+  }, [running, invalidate])
+  return null
+}
+
 export default function PimonOrb({ mood = 'idle', ring = false, className }: { mood?: PimonMood; ring?: boolean; className?: string }) {
   const wrapper = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(true)
@@ -137,11 +153,12 @@ export default function PimonOrb({ mood = 'idle', ring = false, className }: { m
   return (
     <div ref={wrapper} className={className} aria-hidden>
       <Canvas
-        frameloop={visible ? 'always' : 'never'}
-        dpr={[1, 1.75]}
+        frameloop="demand"
+        dpr={[1, 1.25]}
         camera={{ position: [0, 0, ring ? 4.1 : 3.4], fov: 40 }}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        gl={{ antialias: true, alpha: true, powerPreference: 'default' }}
       >
+        <Ticker running={visible} />
         <Orb mood={mood} reducedMotion={reducedMotion} ring={ring} />
       </Canvas>
     </div>

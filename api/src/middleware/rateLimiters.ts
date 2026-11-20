@@ -47,3 +47,13 @@ export const chatUploadLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many uploads. Wait a few minutes and try again.' },
 });
+
+// Calendar reads call Google/Microsoft for every person in the request.
+export const calendarLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: envInt('CALENDAR_RATE_LIMIT_MAX', 120),
+  keyGenerator: perUserKey,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many calendar lookups. Wait a few minutes and try again.' },
+});

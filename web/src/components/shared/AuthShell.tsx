@@ -21,7 +21,7 @@ export default function AuthShell({ title, subtitle, children }: { title: string
       </div>
 
       {/* The orb keeps the auth pages in the same world as the landing page. */}
-      <div className="relative hidden flex-col items-center justify-center gap-6 overflow-hidden border-l-2 border-edge bg-block-1 p-10 lg:flex">
+      <div className="relative hidden flex-col items-center justify-center gap-6 overflow-hidden border-l border-edge bg-block-1 p-10 lg:flex">
         {/* A faint dot grid behind the orb: the bento "paper". */}
         <div aria-hidden className="absolute inset-0 opacity-40 [background-image:radial-gradient(var(--edge)_1px,transparent_1px)] [background-size:22px_22px]" />
         <LazyOrb mood="idle" ring className="relative aspect-[4/3] w-[min(90%,34rem)]" />

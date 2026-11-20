@@ -45,7 +45,7 @@ function UnreadBlock() {
       <BlockTitle
         icon={MessagesSquare}
         title={unread.length ? 'Unread' : 'Recent chats'}
-        extra={total > 0 && <span className="rounded-full bg-rose px-2 text-[11px] leading-5 font-bold text-white tabular-nums">{total}</span>}
+        extra={total > 0 && <span className="rounded-full bg-brand px-2 text-[11px] leading-5 font-bold text-primary-foreground tabular-nums">{total}</span>}
       />
       {!loaded ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 bg-background/60" />)}</div>
@@ -67,7 +67,7 @@ function UnreadBlock() {
                     <span className="block truncate text-xs text-muted-foreground">{c.lastMessagePreview ? `${who}${c.lastMessagePreview}` : 'No messages yet'}</span>
                   </span>
                   {c.unreadCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose px-1.5 text-[11px] font-bold text-white tabular-nums">{c.unreadCount}</span>
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-primary-foreground tabular-nums">{c.unreadCount}</span>
                   )}
                 </Link>
               </li>

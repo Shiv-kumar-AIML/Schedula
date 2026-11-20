@@ -129,7 +129,7 @@ export default function DetailsPanel({ conversation, className }: { conversation
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
-      <div className="flex flex-col items-center border-b-2 border-border px-5 pt-6 pb-5 text-center">
+      <div className="flex flex-col items-center border-b border-border px-5 pt-6 pb-5 text-center">
         <ConversationAvatar conversation={conversation} size="xl" />
         {renaming ? (
           <RenameGroup conversation={conversation} onDone={() => setRenaming(false)} />
@@ -190,7 +190,7 @@ export default function DetailsPanel({ conversation, className }: { conversation
                         <span className="flex items-center gap-1.5 truncate text-sm font-medium">
                           {m.name}
                           {m.userId === myId && <span className="text-xs font-normal text-muted-foreground">(you)</span>}
-                          {m.role === 'LEAD' && <span className="rounded-full border-2 border-edge bg-brand-soft px-1.5 text-[10px] font-bold text-brand-text">Lead</span>}
+                          {m.role === 'LEAD' && <span className="rounded-full border-[1.5px] border-edge bg-brand-soft px-1.5 text-[10px] font-bold text-brand-text">Lead</span>}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">{m.isActive === false ? 'No longer in the workspace' : m.email}</span>
                       </span>

@@ -1,5 +1,5 @@
 // Removes everything the E2E suites create: users on skedula.test (and its subdomains, used
-// as "another company"), the workspaces they own alone, and those workspaces' uploaded files.
+// as "another company") plus one fixed Gmail test address, the workspaces they own alone, and those workspaces' uploaded files.
 // Never touches other accounts.
 import 'dotenv/config';
 import fs from 'fs/promises';
@@ -10,7 +10,14 @@ const prisma = new PrismaClient();
 
 (async () => {
   const testUsers = await prisma.user.findMany({
-    where: { OR: [{ email: { endsWith: '@skedula.test' } }, { email: { endsWith: '.skedula.test' } }] },
+    where: {
+      OR: [
+        { email: { endsWith: '@skedula.test' } },
+        { email: { endsWith: '.skedula.test' } },
+        // chat.mjs's personal-address check; only created when ALLOW_PERSONAL_EMAIL_WORKSPACES is on.
+        { email: 'e2e-personal-never-created@gmail.com' },
+      ],
+    },
     select: { id: true },
   });
   const ids = testUsers.map((u) => u.id);

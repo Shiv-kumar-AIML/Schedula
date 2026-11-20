@@ -103,7 +103,7 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
         {phase === 'typing' && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-brand" />}
       </p>
 
-      <ol className="mt-4 space-y-3 border-l-2 border-border pl-4">
+      <ol className="mt-4 space-y-3 border-l border-border pl-4">
         <AnimatePresence initial={false}>
           {STEPS.slice(0, shown).map((step) => (
             <motion.li
@@ -114,7 +114,7 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
               className="relative text-sm text-muted-foreground"
             >
               <span className="absolute top-0.5 -left-[25px] flex size-3.5 items-center justify-center rounded-full bg-mint ring-2 ring-card">
-                <Check className="size-2.5 text-white" strokeWidth={4} />
+                <Check className="size-2.5 text-primary-foreground" strokeWidth={4} />
               </span>
               {step.text}
               {step.slots && (
@@ -124,7 +124,7 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
                       key={slot.time}
                       className={
                         slot.best
-                          ? 'rounded-lg border-2 border-edge bg-brand px-2.5 py-1 text-xs font-bold text-primary-foreground shadow-[2px_2px_0_var(--pop)]'
+                          ? 'rounded-lg border-[1.5px] border-edge bg-brand px-2.5 py-1 text-xs font-bold text-primary-foreground shadow-[0_2px_0_var(--pop)]'
                           : 'rounded-lg border-2 border-border bg-card px-2.5 py-1 text-xs font-semibold'
                       }
                     >

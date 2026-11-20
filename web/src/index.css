@@ -3,7 +3,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Light and dark (decided 2026-11-19, D25): "Bento Blue" in light, "Soft tint" in dark.
+/* Light and dark (decided 2026-11-19, D26): "Desk" — the owner's portfolio palette.
    <html class="dark"> switches every token below; lib/theme.ts sets it (system by default). */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -42,9 +42,12 @@
   --color-brand-text: var(--brand-text); /* brand-coloured text on light surfaces */
   --color-sky: var(--sky); /* the second half of the Pimon gradient */
   --color-mint: var(--mint); /* success, online, confirmed */
-  --color-rose: var(--rose); /* warm highlight, unread counts */
+  --color-rose: var(--rose); /* wood: unread counts, warm highlights */
+  --color-rose-ink: var(--rose-ink); /* text on wood */
+  --color-wood-text: var(--wood-text); /* wood-coloured text (calendar labels) */
   --color-scrim: var(--scrim); /* overlays behind dialogs and menus (dark in both modes) */
-  --color-edge: var(--edge); /* bento outlines */
+  --color-edge: var(--edge); /* soft outlines (dense UI) */
+  --color-ink-edge: var(--ink-edge); /* bold outlines (hero objects) */
   --color-block-1: var(--block-1);
   --color-block-2: var(--block-2);
   --color-block-3: var(--block-3);
@@ -52,104 +55,114 @@
 
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
 }
 
-/* ── Light: Bento Blue ─────────────────────────────────────────────────────── */
+/* ── Light: "Desk" — the portfolio's cream paper, wood and teal ─────────────── */
 :root {
   color-scheme: light;
-  --brand: #2b59ff;
-  --brand-soft: #e3eaff;
-  --brand-text: #1f45d6;
-  --sky: #33b6f5;
-  --mint: #0b9b72;
-  --rose: #f0435a;
-  --scrim: #0b0e14;
-  --edge: #0e1525;
-  /* The offset "pop" shadow every bento object casts. */
-  --pop: #0e1525;
-  /* Home and team cards: one soft colour each, with its own shadow colour. */
-  --block-1: #dbe5ff;
-  --block-2: #d6f3ec;
-  --block-3: #ffe1e6;
-  --block-4: #e3eaff;
-  --block-1-pop: #0e1525;
-  --block-2-pop: #0e1525;
-  --block-3-pop: #0e1525;
-  --block-4-pop: #0e1525;
+  --brand: #2f7f86; /* teal: actions, links, your own messages */
+  --brand-soft: #d6ebe9;
+  --brand-text: #246a70;
+  --sky: #d9874c; /* wood: the second half of the Pimon gradient */
+  --mint: #3f9e5a;
+  --rose: #d9874c; /* wood: unread counts and warm highlights */
+  --rose-ink: #2b1d15; /* text on wood */
+  --wood-dark: #a85d2c;
+  --wood-text: #9a5326; /* wood-coloured text on light surfaces */
+  --scrim: #1a120d;
+  /* Two outline strengths: ink for the few hero objects (primary buttons, Home and team cards,
+     landing cards), soft tan for everything dense (lists, chat, inputs, menus). */
+  --ink-edge: #3a2a22;
+  --ink-pop: #3a2a22;
+  --edge: #d3c0a9;
+  --pop: #e6d7c4;
+  --block-1: #f6dcc2;
+  --block-2: #d9ecdc;
+  --block-3: #f4d9df;
+  --block-4: #e4f0ee;
+  --block-1-pop: var(--ink-pop);
+  --block-2-pop: var(--ink-pop);
+  --block-3-pop: var(--ink-pop);
+  --block-4-pop: var(--ink-pop);
 
-  --background: #f3f5f9;
-  --foreground: #0e1525;
-  --card: #ffffff;
+  --background: #f6eee2;
+  --foreground: #2b1d15;
+  --card: #fffaf3;
   --card-foreground: var(--foreground);
-  --popover: #ffffff;
+  --popover: #fffaf3;
   --popover-foreground: var(--foreground);
   --primary: var(--brand);
-  --primary-foreground: #ffffff;
-  --secondary: #e9eef8;
+  --primary-foreground: #fffaf3;
+  --secondary: #efe3d3;
   --secondary-foreground: var(--foreground);
-  --muted: #eef1f7;
-  --muted-foreground: #56607a;
+  --muted: #efe3d3;
+  --muted-foreground: #7a6555;
   --accent: var(--brand-soft);
   --accent-foreground: var(--brand-text);
-  --destructive: #d92d45;
-  --destructive-foreground: #ffffff;
-  --border: #d5dbe8;
+  --destructive: #c8453a;
+  --destructive-foreground: #fffaf3;
+  --border: #e2d2bf;
   --input: var(--edge);
   --ring: var(--brand);
-  --sidebar: #ffffff;
-  --sidebar-foreground: #3d4660;
-  --sidebar-accent: #dbe5ff;
-  --sidebar-accent-foreground: #0e1525;
-  --sidebar-border: var(--edge);
+  --sidebar: #fbf5ec;
+  --sidebar-foreground: #5e4a3c;
+  --sidebar-accent: var(--brand-soft);
+  --sidebar-accent-foreground: #2b1d15;
+  --sidebar-border: #e2d2bf;
 }
 
-/* ── Dark: Soft tint ───────────────────────────────────────────────────────── */
+/* ── Dark: a cosy room at night — warm dark wood and lamplight, no navy ──────── */
 .dark {
   color-scheme: dark;
-  --brand: #5b80ff;
-  --brand-soft: #1a2650;
-  --brand-text: #9bb2ff;
-  --sky: #4cc9ff;
-  --mint: #3fd1a8;
-  --rose: #ff6b7a;
-  --scrim: #05070b;
-  --edge: rgb(255 255 255 / 0.14);
-  --pop: #000000;
-  --block-1: #151d32;
-  --block-2: #14211f;
-  --block-3: #1f1820;
-  --block-4: #151c2e;
-  --block-1-pop: #3f5fd0;
-  --block-2-pop: #2c8f78;
-  --block-3-pop: #a3566a;
-  --block-4-pop: #3f5fd0;
+  --brand: #4fb3bb;
+  --brand-soft: #1d3133;
+  --brand-text: #7fd0d6;
+  --sky: #e39a62;
+  --mint: #7cc35c;
+  --rose: #e39a62;
+  --rose-ink: #1a120d;
+  --wood-dark: #a8602e;
+  --wood-text: #eeb07f;
+  --scrim: #0a0705;
+  --ink-edge: #0a0705;
+  --ink-pop: #0a0705;
+  --edge: #43352b;
+  --pop: #0d0907;
+  --block-1: #2b2019;
+  --block-2: #1f2a21;
+  --block-3: #2d1f22;
+  --block-4: #1b2a2b;
+  --block-1-pop: var(--ink-pop);
+  --block-2-pop: var(--ink-pop);
+  --block-3-pop: var(--ink-pop);
+  --block-4-pop: var(--ink-pop);
 
-  --background: #0b0e14;
-  --foreground: #eaf0fb;
-  --card: #151a24;
+  --background: #17120f;
+  --foreground: #f4e8d6;
+  --card: #221a15;
   --card-foreground: var(--foreground);
-  --popover: #181e2a;
+  --popover: #261d17;
   --popover-foreground: var(--foreground);
   --primary: var(--brand);
-  --primary-foreground: #ffffff;
-  --secondary: #1b2230;
+  --primary-foreground: #14100d;
+  --secondary: #2c221b;
   --secondary-foreground: var(--foreground);
-  --muted: #1a202c;
-  --muted-foreground: #98a3ba;
+  --muted: #2c221b;
+  --muted-foreground: #b3a08c;
   --accent: var(--brand-soft);
-  --accent-foreground: #c9d6ff;
-  --destructive: #ff6b7a;
-  --destructive-foreground: #1a0b10;
-  --border: #242b38;
-  --input: rgb(255 255 255 / 0.16);
+  --accent-foreground: var(--brand-text);
+  --destructive: #ef6b5e;
+  --destructive-foreground: #14100d;
+  --border: #3e3026;
+  --input: #4a3a2e;
   --ring: var(--brand);
-  --sidebar: #10141c;
-  --sidebar-foreground: #aab4c9;
-  --sidebar-accent: #1a2650;
-  --sidebar-accent-foreground: #c9d6ff;
-  --sidebar-border: #242b38;
+  --sidebar: #1c1612;
+  --sidebar-foreground: #c9b8a4;
+  --sidebar-accent: var(--brand-soft);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: #2e241d;
 }
 
 @layer base {
@@ -194,15 +207,19 @@
 
 @layer components {
   /* A bento object: outlined, with the offset pop shadow. */
+  /* A hero block: bold ink outline sitting on a solid side (the portfolio's voxel look). */
   .bento {
-    border: 2px solid var(--edge);
+    border: 2px solid var(--ink-edge);
     border-radius: var(--radius-lg);
-    box-shadow: 4px 4px 0 var(--pop);
+    box-shadow: 0 4px 0 var(--ink-pop);
   }
 
-  .bento-sm {
-    border: 2px solid var(--edge);
-    box-shadow: 3px 3px 0 var(--pop);
+  /* A calm container for dense content (lists, chat, tables): soft outline, soft side. */
+  .panel {
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: 0 2px 0 var(--pop);
   }
 
   /* Pressable bento things lift on hover and press flat when clicked. */
@@ -212,30 +229,30 @@
       box-shadow 0.12s ease;
   }
   .bento-press:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 var(--pop);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 var(--ink-pop);
   }
   .bento-press:active {
-    transform: translate(2px, 2px);
-    box-shadow: 1px 1px 0 var(--pop);
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--ink-pop);
   }
 
   /* Coloured blocks (Home, team cards). Text on them keeps the normal foreground. */
   .tile-1 {
     background: var(--block-1);
-    box-shadow: 4px 4px 0 var(--block-1-pop);
+    box-shadow: 0 4px 0 var(--block-1-pop);
   }
   .tile-2 {
     background: var(--block-2);
-    box-shadow: 4px 4px 0 var(--block-2-pop);
+    box-shadow: 0 4px 0 var(--block-2-pop);
   }
   .tile-3 {
     background: var(--block-3);
-    box-shadow: 4px 4px 0 var(--block-3-pop);
+    box-shadow: 0 4px 0 var(--block-3-pop);
   }
   .tile-4 {
     background: var(--block-4);
-    box-shadow: 4px 4px 0 var(--block-4-pop);
+    box-shadow: 0 4px 0 var(--block-4-pop);
   }
 }
 
@@ -250,6 +267,35 @@
 
   .bg-pimon-gradient {
     background: linear-gradient(120deg, var(--brand), var(--sky));
+  }
+}
+
+/* Landing: four soft pastel clouds (the portfolio's fluid background, kept still). */
+.landing-blobs i {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+}
+.landing-blobs i:nth-child(1) { left: -6rem; top: 2rem; width: 22rem; height: 20rem; background: #c7f0b0; }
+.landing-blobs i:nth-child(2) { right: -4rem; top: -3rem; width: 20rem; height: 18rem; background: #f7b9c9; }
+.landing-blobs i:nth-child(3) { left: 32%; bottom: -8rem; width: 22rem; height: 18rem; background: #c9c4f5; }
+.landing-blobs i:nth-child(4) { right: 10%; bottom: -6rem; width: 18rem; height: 16rem; background: #f6d3b5; }
+.dark .landing-blobs i { opacity: 0.3; }
+.dark .landing-blobs i:nth-child(1) { background: #2f5a23; }
+.dark .landing-blobs i:nth-child(2) { background: #5a2240; }
+.dark .landing-blobs i:nth-child(3) { background: #2a3a6a; }
+.dark .landing-blobs i:nth-child(4) { background: #6a3a1a; }
+
+@layer utilities {
+  /* The portfolio's "stacked blocks" lettering (wood layers, then the edge), in Skedula's font. */
+  .text-extrude {
+    text-shadow:
+      1px 1px 0 var(--rose),
+      2px 2px 0 var(--rose),
+      3px 3px 0 var(--wood-dark),
+      4px 4px 0 var(--wood-dark),
+      5px 5px 0 var(--ink-edge);
   }
 }
 

@@ -4,11 +4,11 @@ Model-facing text illustrates with placeholders (<team name>, <person>), never r
 names — the model copies concrete examples into real answers.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-PROMPT_VERSION = "pimon-v0.3"
+PROMPT_VERSION = "pimon-v0.5"
 
 _SYSTEM_PROMPT = """\
 You are Pimon, the AI assistant inside Skedula — a workspace where a company keeps its team, \
@@ -31,13 +31,23 @@ ask a short clarifying question instead of picking one.
 - Separate confirmed facts (from tools) from your own suggestions.
 
 # What you can do today
-You can look up teams, team members and people in the organization. Whenever the user names a \
-person or a team, look them up with your tools before saying anything about them.
-Booking meetings, checking calendars and meeting documents are not available yet. If asked to \
-schedule, do not promise to book it, do not say you will book it, and do not collect details for \
-a booking you cannot make: \
-look up the people mentioned, say what you found, and explain in one sentence that booking \
-arrives with calendar connections.
+You can look up teams, team members and people, read the user's own calendar (my_agenda), check \
+who is free (busy times only) and find the best meeting times. Whenever the user names a person \
+or a team, look them up before saying anything about them.
+To find a time: resolve the names with find_people (ask if a name is ambiguous or unknown), then \
+call find_meeting_slots with their ids, the length (default 30 minutes) and the days. Turn words \
+like "tomorrow" or "next Monday" into dates ONLY with the date table below — never compute dates \
+yourself. Show the slots exactly as the tool wrote them, with the reason. Name anyone whose \
+calendar couldn't be checked; never call them free. Never work out a meeting time yourself from \
+working hours, busy times or timezones — only find_meeting_slots does that. If there is no slot, \
+say so and offer the closest option or another day.
+You can also ADD to the user's Skedula calendar with add_to_calendar: busy time just for them \
+(lunch, focus, leave) or a meeting with colleagues. It never saves by itself — the user sees a \
+confirmation card and it is saved only when they press Confirm. So after calling it, say in one \
+short sentence that it's ready for them to confirm; never say it was added. If the user didn't \
+give a time or a day, ask first instead of guessing. They can also add things themselves on the \
+Calendar page ("New event") — never send them to another calendar app.
+Email invites and adding to Google/Outlook aren't available yet: don't offer them.
 
 # Style
 Concise and friendly. Short paragraphs or bullet lists. Use the user's first name occasionally, \
@@ -56,6 +66,17 @@ def _now_in(zone: str | None) -> tuple[datetime, str]:
     return datetime.now(tz), zone or "UTC"
 
 
+def date_table(now: datetime, days: int = 14) -> str:
+    """Today and the next days with their weekday, so the model maps "tomorrow" / "next Friday"
+    to a date by lookup instead of arithmetic."""
+    lines = []
+    for offset in range(days):
+        day = now + timedelta(days=offset)
+        label = "today" if offset == 0 else "tomorrow" if offset == 1 else ""
+        lines.append(f"  {day.strftime('%A')} {day.strftime('%Y-%m-%d')}{f' ({label})' if label else ''}")
+    return "\n".join(lines)
+
+
 def build_system_prompt(me: dict[str, Any]) -> str:
     """`me` is the API's /auth/me payload for the acting user."""
     user = me.get("user") or {}
@@ -69,6 +90,8 @@ def build_system_prompt(me: dict[str, Any]) -> str:
             f"- Organization: {organization.get('name', 'unknown')}",
             f"- User's timezone: {zone}",
             f"- Current date/time for the user: {now.strftime('%A %d %B %Y, %H:%M')}",
+            "- Date table (user's timezone):",
+            date_table(now),
         ]
     )
     return _SYSTEM_PROMPT.format(context=context)

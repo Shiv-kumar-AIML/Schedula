@@ -8,7 +8,7 @@ export function PersonAvatar({ person, className }: { person: Pick<Person, 'name
   return (
     <Avatar className={cn('size-9', className)}>
       {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-      <AvatarFallback className="text-xs font-bold text-white" style={{ background: avatarColor(person.name) }}>
+      <AvatarFallback className="text-xs font-bold text-primary-foreground" style={{ background: avatarColor(person.name) }}>
         {initials(person.name)}
       </AvatarFallback>
     </Avatar>
