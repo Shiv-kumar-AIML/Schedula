@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   invite_not_found: 'This invite link isn’t valid. Ask for a new one.',
   invite_expired: 'This invite has expired. Ask for a new one.',
   invite_email_mismatch: 'This invite was sent to a different email. Sign in with that account.',
+  invite_domain_mismatch: 'This workspace only admits company email accounts. Sign in with your work email, not a personal one.',
 }
 
 export const authErrorMessage = (code: string | null) => (code ? (MESSAGES[code] ?? MESSAGES.sign_in_failed) : null)

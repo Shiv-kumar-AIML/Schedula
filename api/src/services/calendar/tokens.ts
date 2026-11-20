@@ -1,0 +1,77 @@
+import type { ConnectedAccount } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
+import { decryptSecret, encryptSecret } from '../../utils/secretEncryption';
+import { providerConfig, type ProviderSlug } from '../oauth/providers';
+import { CalendarAuthError, CalendarUnavailableError } from './types';
+
+// A usable access token for a connected account: the stored one while it's fresh, otherwise a
+// refreshed one (saved back, encrypted). A refresh the provider rejects marks the account
+// "revoked" so the person is asked to reconnect, and it isn't retried on every request.
+
+const SKEW_MS = 60_000;
+
+const slugOf = (account: Pick<ConnectedAccount, 'provider'>): ProviderSlug => (account.provider === 'GOOGLE' ? 'google' : 'microsoft');
+
+// Concurrent requests for the same account share one refresh.
+const inFlight = new Map<string, Promise<string>>();
+
+export const accessTokenFor = async (account: ConnectedAccount): Promise<string> => {
+  if (account.status !== 'active') throw new CalendarAuthError('This calendar needs to be reconnected.');
+  if (account.expiresAt && account.expiresAt.getTime() - SKEW_MS > Date.now()) return decryptSecret(account.accessTokenEnc);
+  if (!account.expiresAt) return decryptSecret(account.accessTokenEnc);
+
+  const running = inFlight.get(account.id);
+  if (running) return running;
+  const refresh = refreshAccount(account).finally(() => inFlight.delete(account.id));
+  inFlight.set(account.id, refresh);
+  return refresh;
+};
+
+const refreshAccount = async (account: ConnectedAccount): Promise<string> => {
+  if (!account.refreshTokenEnc) {
+    await markRevoked(account.id);
+    throw new CalendarAuthError('No refresh token stored; the person must sign in again.');
+  }
+  const config = providerConfig(slugOf(account));
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: decryptSecret(account.refreshTokenEnc),
+    client_id: config.clientId ?? '',
+    client_secret: config.clientSecret ?? '',
+  });
+  if (config.slug === 'microsoft') body.set('scope', config.scopes.join(' '));
+
+  let response: Response;
+  try {
+    response = await fetch(config.tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new CalendarUnavailableError(`${config.label} could not be reached to refresh the token.`);
+  }
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok || typeof data.access_token !== 'string') {
+    // invalid_grant = revoked or expired consent: only reconnecting fixes it.
+    if (response.status === 400 || response.status === 401) {
+      await markRevoked(account.id);
+      throw new CalendarAuthError(`${config.label} refused to refresh the token (${String(data.error ?? response.status)}).`);
+    }
+    throw new CalendarUnavailableError(`${config.label} token refresh failed (${response.status}).`);
+  }
+  const expiresIn = Number(data.expires_in);
+  await prisma.connectedAccount.update({
+    where: { id: account.id },
+    data: {
+      accessTokenEnc: encryptSecret(data.access_token),
+      // Microsoft rotates refresh tokens; Google usually doesn't resend one.
+      ...(typeof data.refresh_token === 'string' ? { refreshTokenEnc: encryptSecret(data.refresh_token) } : {}),
+      expiresAt: Number.isFinite(expiresIn) ? new Date(Date.now() + expiresIn * 1000) : null,
+    },
+  });
+  return data.access_token;
+};
+
+const markRevoked = (id: string) => prisma.connectedAccount.update({ where: { id }, data: { status: 'revoked' } }).catch(() => undefined);

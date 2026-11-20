@@ -13,6 +13,12 @@ class ConversationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ConversationUpdate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class ConversationResponse(BaseModel):
     id: UUID
     title: str | None = None

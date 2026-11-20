@@ -26,7 +26,7 @@ there as a chat assistant that answers questions from those documents.
 | Part | What it covers |
 |---|---|
 | **1. Sign-in & workspace** | Sign in with Google or Microsoft (the calendar is connected in the same step), create or join a workspace by invite link, roles |
-| **2. Team directory** | Members, teams (for example "Dev Team"), whose calendar is connected |
+| **2. Team directory and chat** | Members, teams (for example "Dev Team"), whose calendar is connected. Each team has its own chat channel; anyone can message a colleague directly or start a group, and share files ([14](14_TEAM_CHAT.md)) |
 | **3. Scheduling with Pimon** | Natural-language request → people → availability → slot → confirmation → calendar event and invites |
 | **4. Meetings** | Meeting page, attached documents with visibility, Skedula video room, shared and private Pimon chat that answers from the documents |
 
@@ -45,7 +45,10 @@ panel ("what React experience does the resume show?"), and the candidate never s
 ## In scope (version 1)
 
 - Sign-in with Google and Microsoft only, plus a connected calendar.
-- Workspaces, invite links, roles, teams.
+- Workspaces, invite links, roles, teams. **A workspace belongs to one company email domain**: it is created with a
+  company address, and only accounts on that domain can join (D23).
+- Team chat: team channels, direct messages and groups, with files, reactions, read receipts and
+  presence ([14](14_TEAM_CHAT.md)).
 - Pimon chat for scheduling: find people, check availability, propose slots, draft the
   title and agenda, create the meeting after confirmation, reschedule and cancel.
 - Calendar events on the organiser's Google or Microsoft calendar, with invites sent by that

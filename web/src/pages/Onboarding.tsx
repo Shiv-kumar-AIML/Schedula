@@ -9,6 +9,9 @@ import FormField from '@/components/shared/FormField'
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
+// A hint only — the API decides (services/InvitationService.ts has the full list).
+const PERSONAL_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'proton.me']
+
 // Signed in, no workspace yet: join one you were invited to, or start your company's.
 export default function Onboarding() {
   const { me, createWorkspace, acceptInvitation, logout } = useAuth()
@@ -18,6 +21,8 @@ export default function Onboarding() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const invites = me?.pendingInvitations ?? []
+  const domain = me?.user.email.split('@')[1]?.toLowerCase() ?? ''
+  const personal = PERSONAL_DOMAINS.includes(domain)
 
   const create = async (event: FormEvent) => {
     event.preventDefault()
@@ -52,7 +57,7 @@ export default function Onboarding() {
           <h2 className="text-base font-semibold">You’ve been invited</h2>
           <ul className="mt-3 space-y-2">
             {invites.map((invite) => (
-              <li key={invite.id} className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3">
+              <li key={invite.id} className="panel flex items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{invite.organization.name}</p>
                   <p className="text-xs text-muted-foreground">Join as {ROLE_LABELS[invite.role]}</p>
@@ -71,6 +76,18 @@ export default function Onboarding() {
         <p className="mt-1 text-sm text-muted-foreground">
           You’ll be its owner and can invite your team next. Joining a colleague’s workspace? Ask them for an invite link.
         </p>
+        {personal ? (
+          <p className="mt-3 rounded-lg border-2 border-rose/50 bg-rose/10 px-3 py-2.5 text-sm font-medium">
+            A workspace belongs to a company email domain, and <span className="font-medium">@{domain}</span> is a personal address. Sign in with your work
+            account (like you@yourcompany.com) to create your company’s workspace.
+          </p>
+        ) : (
+          domain && (
+            <p className="mt-3 rounded-lg border-2 border-brand/50 bg-brand-soft px-3 py-2.5 text-sm font-medium">
+              Only people with an <span className="font-medium">@{domain}</span> email will be able to join, so your workspace stays your company’s.
+            </p>
+          )
+        )}
         <form onSubmit={create} className="mt-4 space-y-4" noValidate>
           <FormField
             id="workspace-name"

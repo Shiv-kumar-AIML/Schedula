@@ -47,6 +47,9 @@ Or everything in Docker: `docker compose -f docker-compose.local.yml up -d --bui
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT` | Microsoft sign-in + calendar (`common`) | ✅ (values needed) |
 | `TOKEN_ENCRYPTION_KEY` | 32-byte key (base64) for provider tokens. **Never change it once accounts exist** | ✅ |
 | `ALLOW_PASSWORD_LOGIN` | `true` = development email/password sign-in. Must be `false` in production | ✅ |
+| `ALLOW_PERSONAL_EMAIL_WORKSPACES` | `true` = a Gmail/Outlook.com address may create an (unlocked) workspace. Development only; ignored in production | ✅ |
+| `UPLOAD_DIR` | Where chat files are stored (default `api/uploads`, gitignored). Production uses the `api_uploads` volume | ✅ |
+| `CHAT_MESSAGE_RATE_LIMIT_MAX`, `CHAT_UPLOAD_RATE_LIMIT_MAX` | Per-user chat limits (120/min, 60 per 10 min) | ✅ |
 | `STORAGE_DRIVER`, `S3_*` | Document storage | 🔜 P4 |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Video room | 🔜 P5 |
 

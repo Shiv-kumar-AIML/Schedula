@@ -48,7 +48,7 @@ const check = (name, ok, detail = '') => {
   await d.getByRole('button', { name: 'Sign in', exact: true }).click()
   await d.waitForURL('**/app', { timeout: 15000 })
   check('dev sign-in lands on /app', true)
-  for (const path of ['/app', '/app/teams', '/app/people', '/app/calendar', '/app/pimon']) {
+  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/calendar', '/app/pimon']) {
     await d.goto(WEB + path, { waitUntil: 'networkidle' })
     await d.waitForTimeout(900)
     const text = await d.locator('main').innerText()
@@ -66,8 +66,22 @@ const check = (name, ok, detail = '') => {
   check('invite form validates the email before submitting', /valid email/i.test(await d.locator('[role=dialog]').innerText()))
   await d.keyboard.press('Escape')
 
+  // Team chat: the team's channel is there, and a message shows up once sent.
+  await d.goto(`${WEB}/app/chat`, { waitUntil: 'networkidle' })
+  await d.getByRole('link', { name: /AI Team/ }).first().click()
+  await d.waitForURL('**/app/chat/*')
+  await d.waitForTimeout(800)
+  await d.fill('textarea[aria-label="Message"]', 'Hello team, from the UI suite 👋')
+  await d.keyboard.press('Enter')
+  await d.waitForTimeout(1200)
+  check('chat: a message sent in the team channel appears', /Hello team, from the UI suite/.test(await d.locator('main').innerText()))
+  check('chat: the composer stays on screen', await d.locator('textarea[aria-label="Message"]').isVisible())
+  await d.screenshot({ path: `${S}/ui-chat.png` })
+
   // Pimon chat in the UI with the real model.
   await d.goto(`${WEB}/app/pimon`, { waitUntil: 'networkidle' })
+  // History is hidden behind a button; start a fresh conversation from it.
+  await d.getByRole('button', { name: 'Conversation history' }).click()
   await d.getByRole('button', { name: 'New conversation' }).click()
   await d.fill('textarea[aria-label="Message Pimon"]', 'Who is on the AI Team?')
   await d.keyboard.press('Enter')
@@ -81,25 +95,77 @@ const check = (name, ok, detail = '') => {
   await d.screenshot({ path: `${S}/ui-pimon-done.png` })
   await d.reload({ waitUntil: 'networkidle' })
   await d.waitForTimeout(800)
-  check('conversation appears in the history list after reload', /Who is on the AI Team/.test(await d.locator('aside').last().innerText().catch(() => '')) || /Who is on the AI Team/.test(await d.locator('main').innerText()))
+  check('the history is hidden until asked for', (await d.locator('nav[aria-label="Pimon conversations"]').count()) === 0)
+  await d.getByRole('button', { name: 'Conversation history' }).click()
+  await d.waitForTimeout(500)
+  check('conversation appears in the history after reload', /Who is on the AI Team/.test(await d.locator('nav[aria-label="Pimon conversations"]').innerText().catch(() => '')))
+  await d.keyboard.press('Escape')
+
+  // Calendar view. No real calendar is connected in E2E, so the provider's answer is stubbed in
+  // this browser only: one meeting today (UTC) and one all-day event.
+  {
+    const today = new Date().toISOString().slice(0, 10)
+    const event = { id: 'e1', title: 'UI suite review', allDay: false, start: `${today}T10:00:00.000Z`, end: `${today}T11:00:00.000Z`, location: 'Room 2', joinUrl: 'https://meet.example/x', webUrl: 'https://calendar.example/e1', tentative: false }
+    const offsite = { id: 'e2', title: 'UI suite offsite', allDay: true, start: today, end: today, location: null, joinUrl: null, webUrl: null, tentative: false }
+    await d.route('**/api/app/calendar/me', (r) => r.fulfill({ json: { calendar: { status: 'connected', provider: 'GOOGLE', email: 'x@skedula.test' }, workingHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, timeZone: 'UTC' } }))
+    await d.route('**/api/app/calendar/events?**', (r) => r.fulfill({ json: { status: 'connected', provider: 'GOOGLE', timeZone: 'UTC', range: {}, events: [event, offsite] } }))
+    await d.evaluate(() => { try { localStorage.setItem('skedula.calendarView', 'week') } catch {} })
+    await d.goto(`${WEB}/app/calendar`, { waitUntil: 'networkidle' })
+    check('calendar: your meetings show in the week', (await d.getByRole('button', { name: /^UI suite review/ }).count()) > 0 && /UI suite offsite/.test(await d.locator('main').innerText()))
+    await d.getByRole('button', { name: /^UI suite review/ }).first().click()
+    await d.getByRole('dialog').waitFor().catch(() => {})
+    check('calendar: a meeting opens with its time, place and links', /Room 2/.test(await d.getByRole('dialog').innerText()) && (await d.getByRole('dialog').locator('a[href="https://meet.example/x"]', { hasText: 'Join call' }).count()) === 1)
+    await d.keyboard.press('Escape')
+    check('calendar: Today and the filters list the meeting', /Today[\s\S]*UI suite review/.test(await d.locator('aside[aria-label="Calendar side panel"]').innerText()))
+    await d.getByRole('radio', { name: /All-day/ }).click()
+    check('calendar: filtering to all-day hides the meeting', (await d.getByRole('button', { name: /^UI suite review/ }).count()) === 0)
+    await d.getByRole('radio', { name: /All events/ }).click()
+    await d.getByRole('button', { name: 'Month', exact: true }).click()
+    check('calendar: month view lists the meeting', (await d.getByRole('button', { name: /^UI suite review/ }).count()) > 0)
+    await d.getByRole('tab', { name: 'Find a time' }).click()
+    await d.getByRole('button', { name: /Find times/ }).waitFor({ timeout: 5000 }).catch(() => {})
+    check('calendar: Find a time is one tab away', /Find times/.test(await d.locator('main').innerText()) && d.url().includes('tab=find'))
+    await d.unrouteAll({ behavior: 'ignoreErrors' })
+
+    // Add busy time through the real dialog and API, then remove it.
+    await d.goto(`${WEB}/app/calendar`, { waitUntil: 'networkidle' })
+    await d.getByRole('button', { name: 'New event' }).click()
+    await d.getByRole('radio', { name: /Busy time/ }).click()
+    await d.getByRole('button', { name: 'Add', exact: true }).click()
+    check('calendar: the new-event form asks for a title before saving', /Give it a title/.test(await d.getByRole('dialog').innerText()))
+    await d.fill('#entry-title', 'UI suite focus')
+    await d.getByRole('button', { name: 'Add', exact: true }).click()
+    await d.getByRole('button', { name: /^UI suite focus/ }).first().waitFor({ timeout: 8000 }).catch(() => {})
+    check('calendar: busy time added from the dialog shows on the calendar', (await d.getByRole('button', { name: /^UI suite focus/ }).count()) > 0)
+    await d.getByRole('button', { name: /^UI suite focus/ }).first().click()
+    await d.getByRole('button', { name: 'Edit' }).click()
+    await d.getByRole('button', { name: 'Remove' }).click()
+    await d.getByRole('button', { name: 'Yes, remove' }).click()
+    await d.waitForTimeout(800)
+    check('calendar: you can remove what you added', (await d.getByRole('button', { name: /^UI suite focus/ }).count()) === 0)
+  }
 
   // Phone: app layout and menu.
   const m = await newPage({ width: 390, height: 844 }, true)
   await m.context().addCookies((await d.context().cookies()).map((c) => ({ ...c })))
-  for (const path of ['/app', '/app/teams', '/app/people', '/app/pimon']) {
+  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/pimon']) {
     await m.goto(WEB + path, { waitUntil: 'networkidle' })
     await m.waitForTimeout(900)
     check(`phone ${path} fits the screen`, (await overflow(m)) <= 0, `overflow ${await overflow(m)}px`)
   }
   await m.goto(`${WEB}/app`, { waitUntil: 'networkidle' })
-  await m.getByRole('button', { name: 'Open menu' }).click()
+  await m.getByRole('button', { name: /Open menu/ }).click()
   await m.waitForTimeout(400)
-  check('phone menu opens with navigation and sign out', await m.getByRole('button', { name: 'Sign out' }).first().isVisible())
+  check('phone menu opens with navigation and the account menu', (await m.getByRole('link', { name: 'Teams' }).last().isVisible()) && (await m.getByText('owner@skedula.test').last().isVisible()))
   await m.screenshot({ path: `${S}/ui-app-phone-menu.png` })
 
-  // Sign out from the sidebar.
+  // Light/dark toggle, then sign out from the account menu in the sidebar.
   await d.goto(`${WEB}/app`, { waitUntil: 'networkidle' })
-  await d.getByRole('button', { name: 'Sign out' }).first().click()
+  const wasDark = await d.evaluate(() => document.documentElement.classList.contains('dark'))
+  await d.locator('aside').first().getByRole('button', { name: /Switch to (light|dark) mode/ }).click()
+  check('the theme toggle switches light/dark', (await d.evaluate(() => document.documentElement.classList.contains('dark'))) !== wasDark)
+  await d.locator('aside').first().getByText('owner@skedula.test').click()
+  await d.getByRole('menuitem', { name: 'Sign out' }).click()
   await d.waitForURL('**/sign-in')
   await d.goto(`${WEB}/app/teams`, { waitUntil: 'networkidle' })
   check('after sign out, app pages send you to sign-in', d.url().endsWith('/sign-in'))

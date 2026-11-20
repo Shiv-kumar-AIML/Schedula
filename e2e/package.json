@@ -7,10 +7,13 @@
     "api": "node api.mjs",
     "pimon": "node pimon.mjs 3",
     "ui": "node ui.cjs",
-    "all": "npm run seed && npm run api && npm run pimon && npm run ui",
+    "chat": "node chat.mjs",
+    "calendar": "node calendar.mjs",
+    "all": "npm run seed && npm run api && npm run pimon && npm run ui && npm run chat && npm run calendar",
     "cleanup": "cd ../api && npx tsx scripts/e2e-cleanup.ts"
   },
   "devDependencies": {
-    "playwright": "1.57.0"
+    "playwright": "1.57.0",
+    "socket.io-client": "^4.8.1"
   }
 }

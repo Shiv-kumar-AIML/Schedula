@@ -14,9 +14,33 @@ export const FREE_MAIL_DOMAINS = new Set([
 
 export const emailDomain = (email: string) => email.split('@')[1]?.toLowerCase() ?? '';
 
+export const isFreeMailDomain = (domain: string) => FREE_MAIL_DOMAINS.has(domain.toLowerCase());
+
+/**
+ * The domain a NEW workspace is locked to: the creator's own company domain. Returns null for
+ * a personal address (gmail.com & co.), which can only create a workspace when
+ * ALLOW_PERSONAL_EMAIL_WORKSPACES is on (development only) — that workspace is then unlocked.
+ */
+export const workspaceDomainFor = (creatorEmail: string): { domain: string | null; allowed: boolean } => {
+  const domain = emailDomain(creatorEmail);
+  if (domain && !isFreeMailDomain(domain)) return { domain, allowed: true };
+  const personalAllowed = process.env.NODE_ENV !== 'production' && process.env.ALLOW_PERSONAL_EMAIL_WORKSPACES === 'true';
+  return { domain: null, allowed: personalAllowed };
+};
+
+export const PERSONAL_EMAIL_WORKSPACE_MESSAGE =
+  'Create the workspace with your company email (like you@yourcompany.com). Everyone who joins will use the same company domain.';
+
+/** Whether an email may be a member of a workspace locked to `workspaceDomain` (null = unlocked). */
+export const emailAllowedIn = (workspaceDomain: string | null, email: string) =>
+  !workspaceDomain || emailDomain(email) === workspaceDomain.toLowerCase();
+
+export const domainMismatchMessage = (workspaceDomain: string) =>
+  `This workspace only admits @${workspaceDomain} accounts. Sign in with your company email.`;
+
 export class InvitationError extends Error {
   constructor(
-    public code: 'INVITE_NOT_FOUND' | 'INVITE_EXPIRED' | 'INVITE_EMAIL_MISMATCH',
+    public code: 'INVITE_NOT_FOUND' | 'INVITE_EXPIRED' | 'INVITE_EMAIL_MISMATCH' | 'INVITE_DOMAIN_MISMATCH',
     message: string,
   ) {
     super(message);
@@ -54,7 +78,7 @@ export const createInvitation = async (input: {
 export const findUsableInvitation = async (db: Prisma.TransactionClient | typeof prisma, rawToken: string) => {
   const invitation = await db.invitation.findUnique({
     where: { tokenHash: hashToken(rawToken) },
-    include: { organization: { select: { id: true, name: true, isActive: true } } },
+    include: { organization: { select: { id: true, name: true, isActive: true, emailDomain: true } } },
   });
   if (!invitation || invitation.revokedAt || !invitation.organization.isActive) {
     throw new InvitationError('INVITE_NOT_FOUND', 'This invite link is not valid. Ask for a new one.');
@@ -86,7 +110,7 @@ export const acceptOwnEmailInvitation = async (
 ): Promise<string> => {
   const invitation = await tx.invitation.findUnique({
     where: { id: invitationId },
-    include: { organization: { select: { id: true, name: true, isActive: true } } },
+    include: { organization: { select: { id: true, name: true, isActive: true, emailDomain: true } } },
   });
   const usable =
     invitation &&
@@ -110,6 +134,11 @@ const joinFromInvitation = async (
       `This invite is for ${invitation.email}. Sign in with that account to accept it.`,
     );
   }
+  // A link invite can be forwarded anywhere — the company domain is what keeps outsiders out.
+  const domain = invitation.organization.emailDomain;
+  if (domain && !emailAllowedIn(domain, user.email)) {
+    throw new InvitationError('INVITE_DOMAIN_MISMATCH', domainMismatchMessage(domain));
+  }
 
   const existing = await tx.organizationMembership.findUnique({
     where: { organizationId_userId: { organizationId: invitation.organizationId, userId: user.id } },
@@ -132,9 +161,10 @@ const joinFromInvitation = async (
 /** Joins the first workspace that auto-admits this email's domain. Returns its id, or null. */
 export const autoJoinByDomain = async (tx: Prisma.TransactionClient, user: { id: string; email: string }) => {
   const domain = emailDomain(user.email);
-  if (!domain || FREE_MAIL_DOMAINS.has(domain)) return null;
+  if (!domain || isFreeMailDomain(domain)) return null;
+  // Auto-join only ever admits the workspace's own company domain.
   const organization = await tx.organization.findFirst({
-    where: { autoJoinEnabled: true, autoJoinDomain: domain, isActive: true },
+    where: { autoJoinEnabled: true, autoJoinDomain: domain, emailDomain: domain, isActive: true },
     orderBy: { createdAt: 'asc' },
     select: { id: true },
   });

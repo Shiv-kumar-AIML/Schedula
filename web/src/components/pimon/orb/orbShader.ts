@@ -127,3 +127,59 @@ void main() {
   gl_FragColor = vec4(color, 1.0);
 }
 `
+
+// Pimon's ring: a flat annulus around the orb, shaded in polar coordinates. An inner banded
+// ring (fine grooves, brightest at the inside edge), a gap, then a thin orbit line with a
+// light that travels around it — faster when Pimon is busy (uTime runs at the mood's speed).
+// Drawn additively without depth writes, so the far half is hidden by the sphere and the
+// near half glows over it.
+export const ringVertexShader = /* glsl */ `
+varying vec2 vPos;
+varying float vNear;
+
+void main() {
+  vPos = position.xy;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  // 0 at the far side of the ring, 1 at the near side: the near side reads brighter.
+  vNear = smoothstep(-1.6, 1.6, world.z);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`
+
+export const ringFragmentShader = /* glsl */ `
+uniform float uTime;
+uniform float uInner;
+uniform float uOuter;
+uniform float uGlow;
+uniform float uWarm;
+uniform vec3 uMid;
+uniform vec3 uRim;
+uniform vec3 uEmber;
+varying vec2 vPos;
+varying float vNear;
+
+const float TAU = 6.28318530718;
+
+void main() {
+  float t = (length(vPos) - uInner) / (uOuter - uInner); // 0 inner edge → 1 outer edge
+  float angle = atan(vPos.y, vPos.x);
+
+  // Inner band with grooves, fading toward its outer edge.
+  float band = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.46, 0.6, t));
+  float grooves = 0.62 + 0.38 * sin(t * 95.0 + sin(t * 21.0) * 2.2);
+  float shimmer = 0.85 + 0.15 * sin(angle * 3.0 + uTime * 0.8);
+  band *= grooves * shimmer * mix(1.0, 0.45, t / 0.6);
+
+  // Thin orbit line, with a travelling light and a tail behind it.
+  float line = exp(-pow((t - 0.84) / 0.018, 2.0));
+  float behind = mod(uTime * 1.3 - angle, TAU);
+  float comet = exp(-behind * 1.5) + exp(-(TAU - behind) * 30.0);
+
+  vec3 bandColor = mix(uRim, uMid, smoothstep(0.0, 0.6, t)) + uEmber * uWarm * 0.25;
+  vec3 color = bandColor * band * (1.15 + 0.5 * uGlow) + uRim * line * (0.4 + 2.2 * comet);
+
+  float depth = mix(0.45, 1.0, vNear);
+  float alpha = clamp(band * 0.95 + line * (0.45 + comet), 0.0, 1.0) * depth;
+  gl_FragColor = vec4(color * depth, alpha);
+}
+`

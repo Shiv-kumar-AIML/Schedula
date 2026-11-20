@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { recordAuditEvent } from '../../services/AuditEventService';
 import { canManageTeam, getTeam, listTeams } from '../../services/TeamService';
+import { notifyTeamChannelChanged, teamMemberIds } from '../../services/ChatService';
 
 // Teams are small groups inside the workspace, like chat groups. Anyone can start one (they
 // become its LEAD); LEADs and workspace managers manage it; anyone can leave.
@@ -119,6 +120,7 @@ router.post('/', async (req, res) => {
       select: { id: true },
     });
     await recordAuditEvent(req, { action: 'team.created', entityType: 'Team', entityId: team.id, metadata: { members: others.length + 1 } });
+    void notifyTeamChannelChanged(organizationId, team.id);
     return res.status(201).json({ team: await getTeam(organizationId, team.id) });
   } catch (error) {
     if (uniqueNameConflict(error)) return res.status(409).json({ message: 'A team with this name already exists.' });
@@ -185,6 +187,7 @@ router.patch('/:id', async (req, res) => {
       },
     });
     await recordAuditEvent(req, { action: 'team.updated', entityType: 'Team', entityId: team.id });
+    void notifyTeamChannelChanged(organizationId, team.id);
     return res.json({ team: await getTeam(organizationId, team.id) });
   } catch (error) {
     if (uniqueNameConflict(error)) return res.status(409).json({ message: 'A team with this name already exists.' });
@@ -211,8 +214,11 @@ router.delete('/:id', async (req, res) => {
     const team = await prisma.team.findFirst({ where: { id: parsed.data.id, organizationId: req.user!.organizationId }, select: { id: true, name: true } });
     if (!team) return res.status(404).json({ message: 'Team not found' });
     if (!(await canManageTeam(req.user!, team.id))) return notAllowed(res);
+    // Read who was in it first: deleting the team deletes its channel.
+    const formerMembers = await teamMemberIds(team.id).catch(() => [] as string[]);
     await prisma.team.delete({ where: { id: team.id } });
     await recordAuditEvent(req, { action: 'team.deleted', entityType: 'Team', entityId: team.id, metadata: { name: team.name } });
+    void notifyTeamChannelChanged(req.user!.organizationId, team.id, formerMembers);
     return res.json({ ok: true });
   } catch (error) {
     console.error('Error in DELETE /api/app/teams/:id:', error);
@@ -262,6 +268,7 @@ router.post('/:id/members', async (req, res) => {
       skipDuplicates: true,
     });
     await recordAuditEvent(req, { action: 'team.members_added', entityType: 'Team', entityId: team.id, metadata: { userIds: wanted, added: count } });
+    void notifyTeamChannelChanged(organizationId, team.id);
     return res.status(201).json({ team: await getTeam(organizationId, team.id), added: count });
   } catch (error) {
     console.error('Error in POST /api/app/teams/:id/members:', error);
@@ -340,6 +347,8 @@ router.delete('/:id/members/:userId', async (req, res) => {
     }
     await prisma.teamMembership.delete({ where: { id: membership.id } });
     await recordAuditEvent(req, { action: leaving ? 'team.left' : 'team.member_removed', entityType: 'Team', entityId: team.id, metadata: { userId: parsed.data.userId } });
+    // The removed person loses the channel; everyone else sees the new member count.
+    void notifyTeamChannelChanged(organizationId, team.id, [parsed.data.userId]);
     return res.json({ ok: true });
   } catch (error) {
     console.error('Error in DELETE /api/app/teams/:id/members/:userId:', error);

@@ -38,6 +38,9 @@ services:
       - NODE_ENV=production
       - PORT=5010
       - AI_SERVICE_URL=http://ai-service:8000
+    volumes:
+      # Files shared in chat (services/StorageService.ts) survive rebuilds.
+      - api_uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +99,7 @@ services:
       - skedula-prod-network
 
 volumes:
+  api_uploads:
   postgres_data:
 
 networks:

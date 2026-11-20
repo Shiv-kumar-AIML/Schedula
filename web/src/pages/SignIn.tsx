@@ -53,7 +53,7 @@ function DevPasswordSignIn() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-lg border border-dashed p-4" noValidate>
+    <form onSubmit={onSubmit} className="space-y-4 rounded-xl border-2 border-dashed border-edge/50 p-4" noValidate>
       <p className="text-xs text-muted-foreground">Development only. Turn off with ALLOW_PASSWORD_LOGIN=false.</p>
       <FormField id="email" label="Email" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => update('email', e.target.value)} />
       <FormField id="password" label="Password" type="password" autoComplete="current-password" value={form.password} error={errors.password} onChange={(e) => update('password', e.target.value)} />
@@ -77,7 +77,7 @@ export default function SignIn() {
 
   return (
     <AuthShell title="Sign in to Skedula" subtitle="Use your work Google or Microsoft account.">
-      {error && <p className="mb-5 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+      {error && <p className="mb-5 rounded-lg border-2 border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{error}</p>}
       <ProviderButtons />
       {config?.passwordLogin && (
         <div className="mt-8">

@@ -12,10 +12,13 @@ export default function PeoplePicker({
   selected,
   onChange,
   exclude = [],
+  emptyText = 'Everyone is already here.',
 }: {
   selected: string[]
   onChange: (ids: string[]) => void
   exclude?: string[]
+  /** Shown when nobody is left to pick (and no search is typed). */
+  emptyText?: string
 }) {
   const [people, setPeople] = useState<Person[] | null>(null)
   const [query, setQuery] = useState('')
@@ -45,7 +48,7 @@ export default function PeoplePicker({
       <ul className="mt-2 max-h-64 space-y-0.5 overflow-y-auto" role="listbox" aria-multiselectable>
         {people === null && <li className="py-6 text-center text-sm text-muted-foreground">Loading…</li>}
         {people !== null && visible.length === 0 && (
-          <li className="py-6 text-center text-sm text-muted-foreground">{query ? 'Nobody matches that.' : 'Everyone is already here.'}</li>
+          <li className="py-6 text-center text-sm text-muted-foreground">{query ? 'Nobody matches that.' : emptyText}</li>
         )}
         {visible.map((person) => {
           const on = selected.includes(person.userId)
@@ -63,7 +66,7 @@ export default function PeoplePicker({
                   <span className="block truncate text-sm font-medium">{person.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{person.email}</span>
                 </span>
-                <span className={cn('flex size-5 items-center justify-center rounded border', on ? 'border-violet bg-violet text-primary-foreground' : 'border-input')}>
+                <span className={cn('flex size-5 items-center justify-center rounded border', on ? 'border-brand bg-brand text-primary-foreground' : 'border-input')}>
                   {on && <Check className="size-3.5" />}
                 </span>
               </button>

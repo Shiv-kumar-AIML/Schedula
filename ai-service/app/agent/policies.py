@@ -6,7 +6,9 @@
   SENSITIVE (3) high-impact (cancel important meetings, change access) — stronger approval
 
 The approval flow (approval_requests, bound to the exact operation) is not built yet, so
-for now a tool at CHANGE or above is refused by the loop rather than run unapproved.
+a tool at CHANGE or above never runs from the loop: if it declares an `approval_action`, the loop
+sends its exact operation to the API as an approval request (the person confirms it in the app);
+without one it is refused.
 """
 
 from enum import IntEnum
@@ -30,6 +32,11 @@ def runs_in_parallel(level: ActionLevel) -> bool:
 
 
 APPROVAL_NOT_AVAILABLE = (
-    "This action changes data and needs the user's approval, which is not available yet. "
+    "This action changes data and can't be proposed for approval yet. "
     "Do not claim it was done. Tell the user what you would do and that they can do it from the app."
+)
+
+WAITING_FOR_APPROVAL = (
+    "Nothing has been saved yet. A confirmation card with exactly this is now shown to the user. "
+    "Tell them in one short sentence to check it and press Confirm. Never say it is added or done."
 )

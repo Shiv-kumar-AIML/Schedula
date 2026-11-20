@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import api, { API_URL, readCsrfToken, refreshSession } from '@/lib/api'
-import type { PimonConversation, PimonMessage, PimonStreamFrame, PimonToolActivity } from '@/types/pimon'
+import type { PimonApproval, PimonConversation, PimonMessage, PimonStreamFrame, PimonToolActivity } from '@/types/pimon'
+import { CALENDAR_CHANGED_EVENT } from '@/components/calendar/entryDraft'
 
 interface PimonState {
   conversations: PimonConversation[]
@@ -14,10 +15,17 @@ interface PimonState {
   activity: PimonToolActivity[]
   sending: boolean
   error: string | null
+  // Changes Pimon proposed in this conversation, waiting for (or past) the person's OK.
+  approvals: PimonApproval[]
 
   loadConversations: () => Promise<void>
   openConversation: (id: string | null) => Promise<void>
+  renameConversation: (id: string, title: string) => Promise<void>
+  // Deletes it and all its messages. Deleting the open one goes back to a new chat.
+  deleteConversation: (id: string) => Promise<void>
   send: (message: string) => Promise<void>
+  // Confirm or cancel a proposed change. Only ever from here — the person's own session.
+  decide: (id: string, decision: 'approve' | 'reject') => Promise<void>
 }
 
 const STREAM_URL = `${API_URL}/app/ai/chat/stream`
@@ -58,17 +66,50 @@ export const usePimonStore = create<PimonState>((set, get) => ({
   activity: [],
   sending: false,
   error: null,
+  approvals: [],
 
   loadConversations: async () => {
     const { data } = await api.get<PimonConversation[]>('/ai/conversations')
     set({ conversations: data })
   },
 
+  renameConversation: async (id, title) => {
+    const { data } = await api.patch<PimonConversation>(`/ai/conversations/${encodeURIComponent(id)}`, { title })
+    set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? { ...c, title: data.title } : c)) }))
+  },
+
+  deleteConversation: async (id) => {
+    await api.delete(`/ai/conversations/${encodeURIComponent(id)}`)
+    set((s) => ({ conversations: s.conversations.filter((c) => c.id !== id) }))
+    if (get().activeConversationId === id) await get().openConversation(null)
+  },
+
   openConversation: async (id) => {
-    set({ activeConversationId: id, messages: [], streamingText: '', activity: [], error: null })
+    set({ activeConversationId: id, messages: [], streamingText: '', activity: [], error: null, approvals: [] })
     if (!id) return
-    const { data } = await api.get<PimonMessage[]>(`/ai/conversations/${encodeURIComponent(id)}/messages`)
-    if (get().activeConversationId === id) set({ messages: data })
+    const [{ data }, approvals] = await Promise.all([
+      api.get<PimonMessage[]>(`/ai/conversations/${encodeURIComponent(id)}/messages`),
+      api
+        .get<{ approvals: PimonApproval[] }>('/approvals', { params: { conversationId: id } })
+        .then((r) => r.data.approvals)
+        .catch(() => [] as PimonApproval[]),
+    ])
+    if (get().activeConversationId === id) set({ messages: data, approvals })
+  },
+
+  decide: async (id, decision) => {
+    const update = (a: PimonApproval) => set((s) => ({ approvals: s.approvals.map((x) => (x.id === a.id ? a : x)) }))
+    try {
+      const { data } = await api.post<{ approval: PimonApproval }>(`/approvals/${encodeURIComponent(id)}/${decision}`)
+      update(data.approval)
+      // Something was added: an open Calendar page reloads.
+      if (data.approval.status === 'APPROVED') window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT))
+    } catch (err) {
+      // 409/410 still carry the approval's real state (expired, already decided, no longer valid).
+      const body = (err as { response?: { data?: { approval?: PimonApproval } } }).response?.data
+      if (body?.approval) update(body.approval)
+      throw err
+    }
   },
 
   send: async (message) => {
@@ -111,6 +152,9 @@ export const usePimonStore = create<PimonState>((set, get) => ({
               progressLabel: frame.label ?? 'Working…',
               activity: [...s.activity, { name: frame.name, label: frame.label ?? frame.name, done: false }],
             }))
+            break
+          case 'approval_required':
+            set((s) => ({ approvals: [...s.approvals.filter((a) => a.id !== frame.approval.id), frame.approval] }))
             break
           case 'tool_end':
             set((s) => {

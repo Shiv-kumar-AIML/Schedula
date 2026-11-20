@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { Plus, Users } from 'lucide-react'
+import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { MessagesSquare, Plus, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { apiErrorMessage } from '@/lib/utils'
@@ -12,6 +12,9 @@ import PageHeader from '@/components/shared/PageHeader'
 import FormField from '@/components/shared/FormField'
 import PeoplePicker from '@/components/people/PeoplePicker'
 import { PersonAvatar } from '@/components/people/PersonRow'
+import { TeamGlyph } from '@/components/chat/ChatAvatar'
+import { teamChannelId } from '@/lib/openChat'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 function CreateTeamDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
   const [name, setName] = useState('')
@@ -76,32 +79,50 @@ function CreateTeamDialog({ open, onOpenChange, onCreated }: { open: boolean; on
   )
 }
 
-function TeamCard({ team }: { team: TeamSummary }) {
+const TILES = ['tile-1', 'tile-2', 'tile-3'] as const
+
+function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
+  const navigate = useNavigate()
+  const openChannel = async (event: MouseEvent) => {
+    event.preventDefault()
+    const id = await teamChannelId(team.id).catch(() => null)
+    if (id) navigate(`/app/chat/${id}`)
+    else toast.error('Couldn’t open the team’s channel.')
+  }
   return (
-    <Link
-      to={`/app/teams/${team.id}`}
-      className="flex flex-col rounded-xl border bg-card/60 p-5 transition-colors hover:border-violet/50"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="font-semibold">{team.name}</h2>
-        {team.myRole && <span className="shrink-0 text-xs text-violet">{team.myRole === 'LEAD' ? 'You lead' : 'You’re in'}</span>}
+    <Link to={`/app/teams/${team.id}`} className={`${TILES[index % TILES.length]} bento bento-press flex flex-col p-4`}>
+      <div className="flex items-start gap-3">
+        <TeamGlyph seed={team.id} name={team.name} size="lg" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-bold">{team.name}</h2>
+          <p className="text-xs text-muted-foreground">
+            {team.memberCount} {team.memberCount === 1 ? 'person' : 'people'}
+            {team.leads[0] && ` · ${team.myRole === 'LEAD' ? 'you lead' : `${team.leads[0].name.split(' ')[0]} leads`}`}
+          </p>
+        </div>
+        {team.myRole && (
+          <span className="shrink-0 rounded-full border-[1.5px] border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{team.myRole === 'LEAD' ? 'Lead' : 'Member'}</span>
+        )}
       </div>
-      {team.description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{team.description}</p>}
-      <div className="mt-auto flex items-center gap-2 pt-5">
+      <p className="mt-3 line-clamp-2 min-h-10 text-sm text-muted-foreground">{team.description || 'No description yet.'}</p>
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-edge/40 pt-3">
         <div className="flex -space-x-2">
-          {team.leads.slice(0, 3).map((lead) => (
-            <PersonAvatar key={lead.userId} person={lead} className="size-6 ring-2 ring-card" />
+          {(team.preview ?? team.leads).slice(0, 4).map((person) => (
+            <PersonAvatar key={person.userId} person={person} className="size-7 ring-2 ring-card" />
           ))}
         </div>
-        <span className="text-xs text-muted-foreground">
-          {team.memberCount} {team.memberCount === 1 ? 'person' : 'people'}
-        </span>
+        {team.myRole && (
+          <Button variant="outline" size="sm" onClick={openChannel}>
+            <MessagesSquare /> Open channel
+          </Button>
+        )}
       </div>
     </Link>
   )
 }
 
 export default function Teams() {
+  usePageTitle('Teams')
   const [teams, setTeams] = useState<TeamSummary[] | null>(null)
   const [creating, setCreating] = useState(false)
 
@@ -135,15 +156,15 @@ export default function Teams() {
       />
 
       {teams === null ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-xl" />
+            <Skeleton key={i} className="h-44 rounded-xl" />
           ))}
         </div>
       ) : teams.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed bg-card/40 px-6 py-16 text-center">
-          <Users className="mb-3 size-8 text-muted-foreground" />
-          <p className="font-medium">No teams yet</p>
+        <div className="tile-1 bento flex flex-col items-center px-6 py-16 text-center">
+          <Users className="mb-3 size-8 text-brand-text" />
+          <p className="text-lg font-bold">No teams yet</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">Create one for each group you work with, like Dev Team, Design or Interview Panel.</p>
           <Button className="mt-5" onClick={() => setCreating(true)}>
             <Plus /> New team
@@ -153,20 +174,20 @@ export default function Teams() {
         <div className="space-y-10">
           {mine.length > 0 && (
             <section>
-              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Your teams</h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {mine.map((team) => (
-                  <TeamCard key={team.id} team={team} />
+              <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Your teams</h2>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {mine.map((team, i) => (
+                  <TeamCard key={team.id} team={team} index={i} />
                 ))}
               </div>
             </section>
           )}
           {others.length > 0 && (
             <section>
-              <h2 className="mb-3 text-sm font-medium text-muted-foreground">Other teams in the workspace</h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {others.map((team) => (
-                  <TeamCard key={team.id} team={team} />
+              <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Other teams in the workspace</h2>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {others.map((team, i) => (
+                  <TeamCard key={team.id} team={team} index={i + mine.length} />
                 ))}
               </div>
             </section>

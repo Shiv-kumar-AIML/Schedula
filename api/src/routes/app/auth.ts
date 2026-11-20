@@ -6,7 +6,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { authenticateIdentity, authenticateUser } from '../../middleware/auth';
 import { isValidInternalServiceKey } from '../../utils/internalServiceKey';
 import { isProviderConfigured } from '../../services/oauth/providers';
-import { pendingInvitationsFor } from '../../services/InvitationService';
+import { PERSONAL_EMAIL_WORKSPACE_MESSAGE, pendingInvitationsFor, workspaceDomainFor } from '../../services/InvitationService';
 import { authLimiter } from '../../middleware/rateLimiters';
 import { createOrganizationWithOwner, isValidTimeZone } from '../../services/OrganizationService';
 import { startSession, switchSessionOrganization } from '../../services/SessionService';
@@ -82,11 +82,14 @@ router.post('/register', requirePasswordLogin, authLimiter, async (req, res) => 
   try {
     const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) return res.status(409).json({ message: 'An account with this email already exists.' });
+    // Same rule as POST /organizations: a workspace belongs to a company email domain.
+    const lock = workspaceDomainFor(email);
+    if (!lock.allowed) return res.status(400).json({ message: PERSONAL_EMAIL_WORKSPACE_MESSAGE, code: 'PERSONAL_EMAIL' });
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const { user, organization } = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({ data: { email, passwordHash, firstName, lastName, timezone } });
-      const organization = await createOrganizationWithOwner(tx, { name: organizationName, timezone, ownerUserId: user.id });
+      const organization = await createOrganizationWithOwner(tx, { name: organizationName, timezone, ownerUserId: user.id, emailDomain: lock.domain });
       return { user, organization };
     });
 
@@ -234,7 +237,7 @@ router.get('/me', authenticateMe, async (req, res) => {
       }),
       prisma.organizationMembership.findMany({
         where: { userId, isActive: true, organization: { isActive: true } },
-        select: { role: true, organization: { select: { id: true, name: true, slug: true, timezone: true } } },
+        select: { role: true, organization: { select: { id: true, name: true, slug: true, timezone: true, emailDomain: true } } },
         orderBy: { createdAt: 'asc' },
       }),
       prisma.connectedAccount.findMany({ where: { userId }, select: { provider: true, email: true, status: true, scopes: true } }),

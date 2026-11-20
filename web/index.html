@@ -1,12 +1,21 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0e0f2e" />
-    <meta name="description" content="Skedula — Pimon reads your team's calendars and inbox, finds the time, drafts the agenda and asks before anything is sent." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6eee2" />
+    <script>
+      // Apply the saved light/dark choice before the first paint (see src/lib/theme.ts).
+      try {
+        var t = localStorage.getItem('skedula.theme')
+        var dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (dark) document.documentElement.classList.add('dark')
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      } catch (e) {}
+    </script>
+    <meta name="description" content="Skedula — Team chat, files and meetings in one place. Pimon checks everyone's calendar, finds the time that works and asks before anything is sent." />
     <title>Skedula</title>
   </head>
   <body>

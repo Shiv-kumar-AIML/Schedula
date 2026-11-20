@@ -1,151 +1,208 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  ArrowRight,
+  CalendarCheck,
+  CalendarSearch,
+  FileText,
+  Lock,
+  MessageSquareText,
+  MessagesSquare,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  Video,
+  type LucideIcon,
+} from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import { Button } from '@/components/ui/button'
 import LazyOrb from '@/components/pimon/orb/LazyOrb'
 import type { PimonMood } from '@/components/pimon/orb/moods'
 import HeroDemo from '@/components/landing/HeroDemo'
 import ConfirmCard from '@/components/landing/ConfirmCard'
 import Wordmark from '@/components/shared/Wordmark'
+import ThemeToggle from '@/components/shared/ThemeToggle'
 
 const YEAR = new Date().getFullYear()
 
-const INTEGRATIONS = [
-  { name: 'Google Calendar', does: 'Reads availability across your team and books the slot that fits.' },
-  { name: 'Gmail', does: 'Finds the thread you mean, sums it up and drafts the reply.' },
-  { name: 'Google Meet', does: 'Adds a Meet link to every meeting it schedules.' },
-  { name: 'Outlook', does: 'Works with Microsoft mail and calendars the same way.' },
-  { name: 'Microsoft Teams', does: 'Creates Teams meetings for people who live there.' },
+// What Skedula does today and next — only what's built or on the roadmap (docs/11_ROADMAP.md).
+const FEATURES: { title: string; body: string; icon: LucideIcon; tile: string; status?: string }[] = [
+  { title: 'Team chat', body: 'Every team gets its own channel. Message anyone directly, start groups and share files.', icon: MessagesSquare, tile: 'tile-1' },
+  { title: 'Pimon scheduling', body: 'Ask in plain words. Pimon checks everyone’s Google or Microsoft calendar and finds the time.', icon: CalendarSearch, tile: 'tile-2' },
+  { title: 'Meeting room', body: 'Meet in Skedula’s own video room with the meeting’s documents at hand.', icon: Video, tile: 'tile-3', status: 'Coming soon' },
+  { title: 'Answers from your docs', body: 'Ask Pimon in the meeting and it answers from the attached documents, with the source.', icon: FileText, tile: 'tile-4', status: 'Coming soon' },
+]
+
+const STEPS: { title: string; body: string; icon: LucideIcon }[] = [
+  { title: 'Ask in plain words', body: 'Type it the way you would say it to a colleague. Names, teams, “kal 3 baje” all work.', icon: MessageSquareText },
+  { title: 'Pimon does the legwork', body: 'It finds the right people, checks every calendar and drafts the agenda while you watch.', icon: CalendarSearch },
+  { title: 'You give the OK', body: 'Nothing is booked or sent until you confirm. One click and it’s on everyone’s calendar.', icon: ShieldCheck },
+]
+
+const TRUST: { label: string; icon: LucideIcon }[] = [
+  { label: 'Google & Microsoft calendars', icon: CalendarCheck },
+  { label: 'Only your company’s domain can join', icon: Lock },
+  { label: 'Nothing sent without your OK', icon: ShieldCheck },
 ]
 
 export default function Landing() {
   const { me } = useAuth()
   const [mood, setMood] = useState<PimonMood>('idle')
-  const [replySent, setReplySent] = useState(false)
+  const [booked, setBooked] = useState(false)
+  usePageTitle(null)
+  const primary = me ? { to: '/app', label: 'Open workspace' } : { to: '/sign-up', label: 'Create your workspace' }
 
   return (
     <div className="relative overflow-x-clip">
-      {/* Ambient light: one cool wash top-right, one warm low-left, both very faint. */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -top-40 right-[-10%] h-[42rem] w-[42rem] rounded-full bg-electric/15 blur-[140px]" />
-        <div className="absolute top-[28rem] left-[-15%] h-[30rem] w-[30rem] rounded-full bg-ember/[0.07] blur-[140px]" />
-      </div>
-
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <Wordmark />
-        <nav className="flex items-center gap-2">
-          {me ? (
-            <Link to="/app" className={cn(buttonVariants({ size: 'lg' }), 'px-4')}>
-              Open workspace
-            </Link>
-          ) : (
-            <>
-              <Link to="/sign-in" className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'px-3')}>
+      <header className="sticky top-0 z-30 border-b border-edge bg-background">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Wordmark />
+          <nav className="flex items-center gap-2" aria-label="Account">
+            <ThemeToggle />
+            {!me && (
+              <Button variant="ghost" className="hidden sm:inline-flex" nativeButton={false} render={<Link to="/sign-in" />}>
                 Sign in
-              </Link>
-              <Link to="/sign-up" className={cn(buttonVariants({ size: 'lg' }), 'px-4')}>
-                Create workspace
-              </Link>
-            </>
-          )}
-        </nav>
+              </Button>
+            )}
+            <Button nativeButton={false} render={<Link to={primary.to} />}>
+              {me ? 'Open workspace' : 'Get started'}
+            </Button>
+          </nav>
+        </div>
       </header>
 
       <main>
         {/* Hero: the orb and a live request are the page's one big moment. */}
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-20 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-6 lg:pt-14 lg:pb-28">
+        <section className="relative">
+          {/* Soft pastel clouds behind the hero, like the portfolio's background. */}
+          <div aria-hidden className="landing-blobs pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <i /><i /><i /><i />
+          </div>
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-8 lg:pt-16 lg:pb-24">
           <div className="max-w-xl">
-            <h1 className="text-[2.75rem] leading-[0.98] font-semibold tracking-[-0.035em] sm:text-6xl lg:text-[4.6rem]">
-              Say what you need. Pimon gets it on the calendar.
+            <p className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-edge bg-brand-soft px-3 py-1 text-xs font-bold text-brand-text shadow-[0_2px_0_var(--pop)]">
+              <Sparkles className="size-3.5" />
+              Meet Pimon, your AI scheduling assistant
+            </p>
+            <h1 className="mt-6 text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-[4.2rem]">
+              Say what you need.{' '}
+              <span className="text-extrude">Pimon</span> gets it on
+              the calendar.
             </h1>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
-              Pimon reads your team’s calendars and inbox, finds a time that works, drafts the agenda and asks you before anything is
-              sent.
+              Team chat, shared files and meetings in one place. Pimon checks everyone’s calendar, finds the time that works and asks before anything is sent.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link to={me ? '/app' : '/sign-up'} className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-[15px]')}>
-                {me ? 'Open workspace' : 'Create your workspace'}
-              </Link>
+              <Button size="lg" className="h-12 px-5 text-[15px]" nativeButton={false} render={<Link to={primary.to} />}>
+                {primary.label} <ArrowRight />
+              </Button>
               {!me && (
-                <Link to="/sign-in" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-11 px-5 text-[15px]')}>
+                <Button size="lg" variant="outline" className="h-12 px-5 text-[15px]" nativeButton={false} render={<Link to="/sign-in" />}>
                   Sign in
-                </Link>
+                </Button>
               )}
             </div>
-          </div>
-
-          <div className="relative mx-auto w-full max-w-[34rem]">
-            <LazyOrb mood={mood} className="mx-auto aspect-square w-[78%] max-w-[26rem] sm:w-[70%]" />
-            <div className="relative -mt-10 sm:-mt-14">
-              <HeroDemo onMoodChange={setMood} />
-            </div>
-          </div>
-        </section>
-
-        <section className="border-t border-border/60">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.4fr] lg:py-28">
-            <div>
-              <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">Works where your team already works</h2>
-              <p className="mt-4 max-w-sm text-muted-foreground">
-                Connect Google or Microsoft once. Pimon uses the same access you have, nothing more.
-              </p>
-            </div>
-            <ul className="divide-y divide-border/70 border-y border-border/70">
-              {INTEGRATIONS.map((item) => (
-                <li key={item.name} className="grid gap-1 py-5 sm:grid-cols-[11rem_1fr] sm:gap-6">
-                  <span className="font-heading text-lg font-medium">{item.name}</span>
-                  <span className="text-muted-foreground">{item.does}</span>
+            <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-muted-foreground">
+              {TRUST.map((t) => (
+                <li key={t.label} className="flex items-center gap-1.5">
+                  <t.icon className="size-4 text-mint" /> {t.label}
                 </li>
               ))}
             </ul>
           </div>
+
+          <div className="relative mx-auto w-full max-w-[36rem]">
+            <LazyOrb mood={mood} ring className="mx-auto aspect-[4/3] w-full" />
+            <div className="relative -mt-[6%]">
+              <HeroDemo onMoodChange={setMood} />
+            </div>
+          </div>
+          </div>
         </section>
 
-        <section className="border-t border-border/60">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-28">
+        <section className="border-t border-edge bg-card">
+          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
+            <p className="text-xs font-bold tracking-wider text-brand-text uppercase">Everything your team needs</p>
+            <h2 className="mt-2 max-w-xl text-3xl font-extrabold tracking-tight sm:text-4xl">One place to talk, plan and meet</h2>
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {FEATURES.map((f) => (
+                <article key={f.title} className={`${f.tile} bento flex flex-col p-5`}>
+                  <div className="flex items-center justify-between">
+                    <span className="flex size-11 items-center justify-center rounded-xl border-[1.5px] border-edge bg-card">
+                      <f.icon className="size-5 text-brand-text" />
+                    </span>
+                    {f.status && <span className="rounded-full border-[1.5px] border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{f.status}</span>}
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold">{f.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-edge">
+          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
+            <h2 className="max-w-xl text-3xl font-extrabold tracking-tight sm:text-4xl">From one sentence to a booked meeting</h2>
+            <ol className="mt-10 grid gap-5 md:grid-cols-3">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="bento flex flex-col bg-card p-6">
+                  <div className="flex items-center justify-between">
+                    <span className="flex size-11 items-center justify-center rounded-xl border-[1.5px] border-edge bg-brand text-primary-foreground shadow-[0_2px_0_var(--pop)]">
+                      <step.icon className="size-5" />
+                    </span>
+                    <span className="font-heading text-3xl font-extrabold text-muted-foreground/40 tabular-nums">0{i + 1}</span>
+                  </div>
+                  <h3 className="mt-6 text-lg font-bold">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="border-t border-edge bg-card">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:py-24">
             <div className="max-w-md">
-              <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">Nothing goes out until you say so</h2>
+              <p className="text-xs font-bold tracking-wider text-brand-text uppercase">You stay in control</p>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Nothing goes out until you say so</h2>
               <p className="mt-4 text-muted-foreground">
-                Pimon can look things up on its own. Sending an email, booking a meeting or inviting people waits for your OK, and it
-                tells you exactly what will happen first.
+                Pimon can look things up on its own. Booking a meeting, sending invites or changing anything waits for your OK, and it tells you exactly what will happen
+                first.
               </p>
             </div>
             <ConfirmCard
               className="mx-auto w-full max-w-sm"
-              title="Reply to Riya about the launch date"
-              when="Sends from your Gmail as soon as you confirm"
-              attendees="To Riya, cc the AI team"
-              confirmLabel="Send reply"
-              confirmedText="Reply sent from your Gmail."
-              confirmed={replySent}
-              onConfirm={() => setReplySent(true)}
+              title="Design review with the Dev team"
+              when="Friday, 11:00 – 11:45 am"
+              attendees="6 people · Skedula meeting room"
+              confirmLabel="Book it"
+              confirmedText="Booked. Everyone has the invite."
+              confirmed={booked}
+              onConfirm={() => setBooked(true)}
             />
           </div>
         </section>
 
-        <section className="border-t border-border/60">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-28">
-            <h2 className="max-w-2xl text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">And soon, in the meeting itself</h2>
-            <p className="mt-4 max-w-xl text-muted-foreground">
-              Meetings inside Skedula with Pimon listening in. Ask it a question mid-call, and walk out with the decisions and action
-              items already written up. This comes after calendar and mail.
-            </p>
-          </div>
-        </section>
-
-        <section className="border-t border-border/60">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-            <h2 className="max-w-xl text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">Give Pimon your next meeting to set up.</h2>
-            <Link to={me ? '/app' : '/sign-up'} className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-[15px]')}>
-              {me ? 'Open workspace' : 'Create your workspace'}
-            </Link>
+        <section className="border-t border-edge px-4 py-20 sm:px-6 lg:py-24">
+          <div className="bento relative mx-auto max-w-6xl overflow-hidden bg-brand px-6 py-12 text-primary-foreground sm:px-12">
+            <Users aria-hidden className="pointer-events-none absolute -right-6 -bottom-8 size-48 opacity-10" />
+            <div className="relative flex flex-col items-start gap-6 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h2 className="max-w-xl text-3xl font-extrabold tracking-tight sm:text-4xl">Give Pimon your next meeting to set up.</h2>
+                <p className="mt-3 max-w-md text-primary-foreground/80">Sign in with your work Google or Microsoft account and invite your team in a minute.</p>
+              </div>
+              <Button size="lg" variant="outline" className="h-12 shrink-0 px-5 text-[15px]" nativeButton={false} render={<Link to={primary.to} />}>
+                {primary.label} <ArrowRight />
+              </Button>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-border/60">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-8 text-sm text-muted-foreground sm:px-6">
+      <footer className="border-t border-edge bg-card">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-sm text-muted-foreground sm:px-6">
           <Wordmark small />
           <span>© {YEAR} Skedula</span>
         </div>

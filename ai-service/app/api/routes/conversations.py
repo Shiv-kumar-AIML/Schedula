@@ -7,12 +7,12 @@ query or body, so there is nothing a caller could tamper with to reach another t
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from fastapi.responses import StreamingResponse
 
 from app.api.dependencies import get_conversation_service, get_generation_service
 from app.core.security import Actor, get_actor, verify_internal_key
-from app.schemas.conversation import ConversationCreate, ConversationResponse
+from app.schemas.conversation import ConversationCreate, ConversationResponse, ConversationUpdate
 from app.schemas.message import GenerateRequest, GenerateResponse, MessageResponse
 from app.services.conversation_service import ConversationService
 from app.services.generation_service import GenerationService
@@ -39,6 +39,26 @@ async def list_conversations(
     service: ConversationService = Depends(get_conversation_service),
 ) -> list[ConversationResponse]:
     return await service.list_for(actor)
+
+
+@router.patch("/{conversation_id}", response_model=ConversationResponse)
+async def rename_conversation(
+    conversation_id: UUID,
+    payload: ConversationUpdate,
+    actor: Actor = Depends(get_actor),
+    service: ConversationService = Depends(get_conversation_service),
+) -> ConversationResponse:
+    return await service.rename(actor, conversation_id, payload)
+
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_conversation(
+    conversation_id: UUID,
+    actor: Actor = Depends(get_actor),
+    service: ConversationService = Depends(get_conversation_service),
+) -> Response:
+    await service.delete(actor, conversation_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{conversation_id}/messages", response_model=list[MessageResponse])

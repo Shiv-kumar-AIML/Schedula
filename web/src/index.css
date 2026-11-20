@@ -1,15 +1,15 @@
-@import '@fontsource-variable/bricolage-grotesque';
-@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource-variable/archivo';
 
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Skedula is dark-only: <html class="dark"> turns on shadcn's dark: variants. */
+/* Light and dark (decided 2026-11-19, D26): "Desk" — the owner's portfolio palette.
+   <html class="dark"> switches every token below; lib/theme.ts sets it (system by default). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Archivo Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --color-border: var(--border);
   --color-input: var(--input);
@@ -36,56 +36,133 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
 
-  /* Pimon palette — the only accent colours in the product. */
-  --color-violet: var(--violet);
-  --color-electric: var(--electric);
-  --color-cyan: var(--cyan);
-  --color-ember: var(--ember);
-  --color-ember-ink: var(--ember-ink);
-  --color-ink: var(--ink);
-  --color-ink-raised: var(--ink-raised);
+  /* Brand palette — the only colours components may use (no hex in components). */
+  --color-brand: var(--brand); /* actions, links, your own messages */
+  --color-brand-soft: var(--brand-soft); /* tinted backgrounds behind brand text */
+  --color-brand-text: var(--brand-text); /* brand-coloured text on light surfaces */
+  --color-sky: var(--sky); /* the second half of the Pimon gradient */
+  --color-mint: var(--mint); /* success, online, confirmed */
+  --color-rose: var(--rose); /* wood: unread counts, warm highlights */
+  --color-rose-ink: var(--rose-ink); /* text on wood */
+  --color-wood-text: var(--wood-text); /* wood-coloured text (calendar labels) */
+  --color-scrim: var(--scrim); /* overlays behind dialogs and menus (dark in both modes) */
+  --color-edge: var(--edge); /* soft outlines (dense UI) */
+  --color-ink-edge: var(--ink-edge); /* bold outlines (hero objects) */
+  --color-block-1: var(--block-1);
+  --color-block-2: var(--block-2);
+  --color-block-3: var(--block-3);
+  --color-block-4: var(--block-4);
 
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
 }
 
+/* ── Light: "Desk" — the portfolio's cream paper, wood and teal ─────────────── */
 :root {
-  /* Base: a deep coloured ink, not black — the orb's light should feel like it lives in it. */
-  --ink: #0e0f2e;
-  --ink-raised: #15173d;
-  --violet: #9d7bff;
-  --electric: #3d7bff;
-  --cyan: #36e2f0;
-  /* Warm rim light. Used sparingly: the orb, the "drafting" state, the confirm moment. */
-  --ember: #ffb27a;
-  --ember-ink: #2a1405; /* text on ember */
+  color-scheme: light;
+  --brand: #2f7f86; /* teal: actions, links, your own messages */
+  --brand-soft: #d6ebe9;
+  --brand-text: #246a70;
+  --sky: #d9874c; /* wood: the second half of the Pimon gradient */
+  --mint: #3f9e5a;
+  --rose: #d9874c; /* wood: unread counts and warm highlights */
+  --rose-ink: #2b1d15; /* text on wood */
+  --wood-dark: #a85d2c;
+  --wood-text: #9a5326; /* wood-coloured text on light surfaces */
+  --scrim: #1a120d;
+  /* Two outline strengths: ink for the few hero objects (primary buttons, Home and team cards,
+     landing cards), soft tan for everything dense (lists, chat, inputs, menus). */
+  --ink-edge: #3a2a22;
+  --ink-pop: #3a2a22;
+  --edge: #d3c0a9;
+  --pop: #e6d7c4;
+  --block-1: #f6dcc2;
+  --block-2: #d9ecdc;
+  --block-3: #f4d9df;
+  --block-4: #e4f0ee;
+  --block-1-pop: var(--ink-pop);
+  --block-2-pop: var(--ink-pop);
+  --block-3-pop: var(--ink-pop);
+  --block-4-pop: var(--ink-pop);
 
-  --background: var(--ink);
-  --foreground: #e7e8ff;
-  --card: #13153a;
+  --background: #f6eee2;
+  --foreground: #2b1d15;
+  --card: #fffaf3;
   --card-foreground: var(--foreground);
-  --popover: #181a45;
+  --popover: #fffaf3;
   --popover-foreground: var(--foreground);
-  --primary: var(--violet);
-  --primary-foreground: #120b33;
-  --secondary: #1c1f4d;
+  --primary: var(--brand);
+  --primary-foreground: #fffaf3;
+  --secondary: #efe3d3;
   --secondary-foreground: var(--foreground);
-  --muted: #1a1c47;
-  --muted-foreground: #9497c7;
-  --accent: #241f5c;
-  --accent-foreground: #d9ccff;
-  --destructive: #ff6b7a;
-  --destructive-foreground: #1a0b10;
-  --border: #262a5e;
-  --input: #2b2f68;
-  --ring: var(--violet);
-  --sidebar: #0b0c27;
-  --sidebar-foreground: #b8bbe6;
-  --sidebar-accent: #1d1a52;
-  --sidebar-accent-foreground: #e6ddff;
-  --sidebar-border: #1d2050;
+  --muted: #efe3d3;
+  --muted-foreground: #7a6555;
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--brand-text);
+  --destructive: #c8453a;
+  --destructive-foreground: #fffaf3;
+  --border: #e2d2bf;
+  --input: var(--edge);
+  --ring: var(--brand);
+  --sidebar: #fbf5ec;
+  --sidebar-foreground: #5e4a3c;
+  --sidebar-accent: var(--brand-soft);
+  --sidebar-accent-foreground: #2b1d15;
+  --sidebar-border: #e2d2bf;
+}
+
+/* ── Dark: a cosy room at night — warm dark wood and lamplight, no navy ──────── */
+.dark {
+  color-scheme: dark;
+  --brand: #4fb3bb;
+  --brand-soft: #1d3133;
+  --brand-text: #7fd0d6;
+  --sky: #e39a62;
+  --mint: #7cc35c;
+  --rose: #e39a62;
+  --rose-ink: #1a120d;
+  --wood-dark: #a8602e;
+  --wood-text: #eeb07f;
+  --scrim: #0a0705;
+  --ink-edge: #0a0705;
+  --ink-pop: #0a0705;
+  --edge: #43352b;
+  --pop: #0d0907;
+  --block-1: #2b2019;
+  --block-2: #1f2a21;
+  --block-3: #2d1f22;
+  --block-4: #1b2a2b;
+  --block-1-pop: var(--ink-pop);
+  --block-2-pop: var(--ink-pop);
+  --block-3-pop: var(--ink-pop);
+  --block-4-pop: var(--ink-pop);
+
+  --background: #17120f;
+  --foreground: #f4e8d6;
+  --card: #221a15;
+  --card-foreground: var(--foreground);
+  --popover: #261d17;
+  --popover-foreground: var(--foreground);
+  --primary: var(--brand);
+  --primary-foreground: #14100d;
+  --secondary: #2c221b;
+  --secondary-foreground: var(--foreground);
+  --muted: #2c221b;
+  --muted-foreground: #b3a08c;
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--brand-text);
+  --destructive: #ef6b5e;
+  --destructive-foreground: #14100d;
+  --border: #3e3026;
+  --input: #4a3a2e;
+  --ring: var(--brand);
+  --sidebar: #1c1612;
+  --sidebar-foreground: #c9b8a4;
+  --sidebar-accent: var(--brand-soft);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: #2e241d;
 }
 
 @layer base {
@@ -97,21 +174,21 @@
     border-color: var(--color-border, currentColor);
   }
 
-  html {
-    color-scheme: dark;
-  }
-
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: 'ss01', 'cv11';
+    font-feature-settings: 'ss01';
   }
 
   h1,
   h2,
   h3 {
     @apply font-heading;
-    font-optical-sizing: auto;
     text-wrap: balance;
+  }
+
+  h1 {
+    font-weight: 800;
+    letter-spacing: -0.03em;
   }
 
   p {
@@ -119,26 +196,106 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--cyan);
+    outline: 2px solid var(--brand);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: color-mix(in oklch, var(--violet) 45%, transparent);
+    background: color-mix(in oklch, var(--brand) 30%, transparent);
+  }
+}
+
+@layer components {
+  /* A bento object: outlined, with the offset pop shadow. */
+  /* A hero block: bold ink outline sitting on a solid side (the portfolio's voxel look). */
+  .bento {
+    border: 2px solid var(--ink-edge);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 4px 0 var(--ink-pop);
+  }
+
+  /* A calm container for dense content (lists, chat, tables): soft outline, soft side. */
+  .panel {
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: 0 2px 0 var(--pop);
+  }
+
+  /* Pressable bento things lift on hover and press flat when clicked. */
+  .bento-press {
+    transition:
+      transform 0.12s ease,
+      box-shadow 0.12s ease;
+  }
+  .bento-press:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 var(--ink-pop);
+  }
+  .bento-press:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--ink-pop);
+  }
+
+  /* Coloured blocks (Home, team cards). Text on them keeps the normal foreground. */
+  .tile-1 {
+    background: var(--block-1);
+    box-shadow: 0 4px 0 var(--block-1-pop);
+  }
+  .tile-2 {
+    background: var(--block-2);
+    box-shadow: 0 4px 0 var(--block-2-pop);
+  }
+  .tile-3 {
+    background: var(--block-3);
+    box-shadow: 0 4px 0 var(--block-3-pop);
+  }
+  .tile-4 {
+    background: var(--block-4);
+    box-shadow: 0 4px 0 var(--block-4-pop);
   }
 }
 
 @layer utilities {
-  /* The one gradient in the system: violet → electric → cyan, for Pimon-owned moments only. */
+  /* The Pimon gradient: brand blue → sky, for Pimon-owned moments only. */
   .text-pimon-gradient {
-    background: linear-gradient(100deg, var(--violet), var(--electric) 45%, var(--cyan));
+    background: linear-gradient(100deg, var(--brand), var(--sky));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
 
   .bg-pimon-gradient {
-    background: linear-gradient(120deg, var(--violet), var(--electric) 55%, var(--cyan));
+    background: linear-gradient(120deg, var(--brand), var(--sky));
+  }
+}
+
+/* Landing: four soft pastel clouds (the portfolio's fluid background, kept still). */
+.landing-blobs i {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+}
+.landing-blobs i:nth-child(1) { left: -6rem; top: 2rem; width: 22rem; height: 20rem; background: #c7f0b0; }
+.landing-blobs i:nth-child(2) { right: -4rem; top: -3rem; width: 20rem; height: 18rem; background: #f7b9c9; }
+.landing-blobs i:nth-child(3) { left: 32%; bottom: -8rem; width: 22rem; height: 18rem; background: #c9c4f5; }
+.landing-blobs i:nth-child(4) { right: 10%; bottom: -6rem; width: 18rem; height: 16rem; background: #f6d3b5; }
+.dark .landing-blobs i { opacity: 0.3; }
+.dark .landing-blobs i:nth-child(1) { background: #2f5a23; }
+.dark .landing-blobs i:nth-child(2) { background: #5a2240; }
+.dark .landing-blobs i:nth-child(3) { background: #2a3a6a; }
+.dark .landing-blobs i:nth-child(4) { background: #6a3a1a; }
+
+@layer utilities {
+  /* The portfolio's "stacked blocks" lettering (wood layers, then the edge), in Skedula's font. */
+  .text-extrude {
+    text-shadow:
+      1px 1px 0 var(--rose),
+      2px 2px 0 var(--rose),
+      3px 3px 0 var(--wood-dark),
+      4px 4px 0 var(--wood-dark),
+      5px 5px 0 var(--ink-edge);
   }
 }
 
@@ -150,5 +307,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .bento-press:hover,
+  .bento-press:active {
+    transform: none;
   }
 }

@@ -37,6 +37,9 @@ class Tool:
     category: str
     # Shown in the chat while the tool runs ("Looking up your teams…").
     progress_label: str
+    # CHANGE/SENSITIVE tools only: the API action their operation is proposed as. Their handler
+    # never changes anything — it only builds the operation, which the person confirms in the app.
+    approval_action: str | None = None
 
     def openai_schema(self) -> dict[str, Any]:
         schema = self.args_model.model_json_schema()

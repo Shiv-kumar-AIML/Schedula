@@ -4,7 +4,8 @@ export type AuthProviderName = 'GOOGLE' | 'MICROSOFT'
 export interface Me {
   user: { id: string; email: string; firstName: string; lastName: string; timezone: string; avatarUrl: string | null }
   // null while onboarding: signed in, but not in a workspace yet.
-  organization: { id: string; name: string; slug: string; timezone: string } | null
+  // emailDomain: only accounts on this company domain can join (null = legacy, unlocked).
+  organization: { id: string; name: string; slug: string; timezone: string; emailDomain: string | null } | null
   role: OrganizationRole | null
   organizations: { id: string; name: string; role: OrganizationRole }[]
   connectedAccounts: { provider: AuthProviderName; email: string; status: string; calendarConnected: boolean }[]

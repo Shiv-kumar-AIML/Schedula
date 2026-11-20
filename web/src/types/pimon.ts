@@ -14,6 +14,24 @@ export interface PimonToolActivity {
   done: boolean
 }
 
+/**
+ * A change Pimon proposed (api/src/routes/app/approvals.ts). Nothing happens until the person
+ * presses Confirm; summary/details/resultText are written by the API's code, never the model.
+ */
+export interface PimonApproval {
+  id: string
+  conversationId: string
+  action: string
+  summary: string
+  details: string[]
+  status: 'PENDING' | 'EXECUTING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'FAILED'
+  expiresAt: string
+  createdAt: string
+  decidedAt: string | null
+  resultText: string | null
+  resultEntityId: string | null
+}
+
 export interface PimonConversation {
   id: string
   title: string | null
@@ -29,6 +47,7 @@ export type PimonStreamFrame =
   | { type: 'content'; delta: string }
   | { type: 'tool_start'; name: string; label: string | null }
   | { type: 'tool_end'; name: string }
+  | { type: 'approval_required'; approval: PimonApproval }
   | { type: 'reset' }
   | { type: 'done'; message: PimonMessage }
   | { type: 'error'; message: string }

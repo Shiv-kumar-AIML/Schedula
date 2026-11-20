@@ -1,9 +1,10 @@
 """Every tool Pimon has, by name. New module → new <module>_tools.py, added here."""
 
 from app.tools.base import Tool
+from app.tools.calendar_tools import CALENDAR_TOOLS
 from app.tools.team_tools import TEAM_TOOLS
 
-ALL_TOOLS: list[Tool] = [*TEAM_TOOLS]
+ALL_TOOLS: list[Tool] = [*TEAM_TOOLS, *CALENDAR_TOOLS]
 
 _BY_NAME: dict[str, Tool] = {tool.name: tool for tool in ALL_TOOLS}
 

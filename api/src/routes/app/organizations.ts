@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { authenticateIdentity, authenticateUser, requireRole } from '../../middleware/auth';
 import { recordAuditEvent } from '../../services/AuditEventService';
-import { FREE_MAIL_DOMAINS, emailDomain } from '../../services/InvitationService';
+import { PERSONAL_EMAIL_WORKSPACE_MESSAGE, workspaceDomainFor } from '../../services/InvitationService';
 import { createOrganizationWithOwner, isValidTimeZone } from '../../services/OrganizationService';
 import { switchSessionOrganization } from '../../services/SessionService';
 
@@ -24,13 +24,15 @@ const settingsSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 
-const settingsSelect = { id: true, name: true, slug: true, timezone: true, autoJoinDomain: true, autoJoinEnabled: true } as const;
+const settingsSelect = { id: true, name: true, slug: true, timezone: true, emailDomain: true, autoJoinDomain: true, autoJoinEnabled: true } as const;
 
 /**
  * @swagger
  * /api/app/organizations:
  *   post:
  *     summary: Create a workspace (onboarding). The caller becomes its OWNER and the session switches to it.
+ *       The workspace is locked to the caller's company email domain — only accounts on that
+ *       domain can join. A personal address (Gmail etc.) is refused.
  *     tags: [Workspace]
  *     requestBody:
  *       required: true
@@ -44,7 +46,7 @@ const settingsSelect = { id: true, name: true, slug: true, timezone: true, autoJ
  *               timezone: { type: string, example: Asia/Kolkata }
  *     responses:
  *       201: { description: Workspace created }
- *       400: { description: Validation error }
+ *       400: { description: Validation error, or a personal email address (code PERSONAL_EMAIL) }
  *       401: { description: Not signed in }
  */
 router.post('/organizations', authenticateIdentity, async (req, res) => {
@@ -52,13 +54,17 @@ router.post('/organizations', authenticateIdentity, async (req, res) => {
   if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
   const { userId } = req.identity!;
   try {
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    if (!me) return res.status(401).json({ message: 'Unauthorized' });
+    const lock = workspaceDomainFor(me.email);
+    if (!lock.allowed) return res.status(400).json({ message: PERSONAL_EMAIL_WORKSPACE_MESSAGE, code: 'PERSONAL_EMAIL' });
     const organization = await prisma.$transaction((tx) =>
-      createOrganizationWithOwner(tx, { name: parsed.data.name, timezone: parsed.data.timezone, ownerUserId: userId }),
+      createOrganizationWithOwner(tx, { name: parsed.data.name, timezone: parsed.data.timezone, ownerUserId: userId, emailDomain: lock.domain }),
     );
     await switchSessionOrganization(req, res, userId, organization.id);
     req.user = { id: userId, organizationId: organization.id, role: 'OWNER', source: 'manual' };
     await recordAuditEvent(req, { action: 'organization.created', entityType: 'Organization', entityId: organization.id });
-    return res.status(201).json({ organization: { id: organization.id, name: organization.name, slug: organization.slug } });
+    return res.status(201).json({ organization: { id: organization.id, name: organization.name, slug: organization.slug, emailDomain: organization.emailDomain } });
   } catch (error) {
     console.error('Error in POST /api/app/organizations:', error);
     return res.status(500).json({ message: 'Failed to create workspace' });
@@ -88,31 +94,30 @@ router.get('/organization', authenticateUser, async (req, res) => {
  * @swagger
  * /api/app/organization:
  *   patch:
- *     summary: Update workspace settings (owner, admin). Turning on auto-join sets the domain to
- *       the caller's own email domain — never a free-mail domain.
+ *     summary: Update workspace settings (owner, admin). Auto-join admits anyone signing in on the
+ *       workspace's company domain; it needs a locked workspace.
  *     tags: [Workspace]
  *     responses:
  *       200: { description: Updated }
- *       400: { description: Validation error, or auto-join with a free-mail address }
+ *       400: { description: Validation error, or auto-join on a workspace without a company domain }
  *       403: { description: Role not allowed }
  */
 router.patch('/organization', authenticateUser, requireRole('OWNER', 'ADMIN'), async (req, res) => {
   const parsed = settingsSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
-  const { id: userId, organizationId } = req.user!;
+  const { organizationId } = req.user!;
   try {
     const data: Record<string, unknown> = {};
     if (parsed.data.name !== undefined) data.name = parsed.data.name;
     if (parsed.data.timezone !== undefined) data.timezone = parsed.data.timezone;
     if (parsed.data.autoJoinEnabled === true) {
-      // Only your own company domain can be claimed, and never gmail.com & co.
-      const me = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
-      const domain = emailDomain(me?.email ?? '');
-      if (!domain || FREE_MAIL_DOMAINS.has(domain)) {
-        return res.status(400).json({ message: 'Auto-join needs a company email address, not a personal one like Gmail.' });
+      // Auto-join can only ever open the workspace's own company domain.
+      const current = await prisma.organization.findUnique({ where: { id: organizationId }, select: { emailDomain: true } });
+      if (!current?.emailDomain) {
+        return res.status(400).json({ message: 'Auto-join needs a workspace that belongs to a company email domain.' });
       }
       data.autoJoinEnabled = true;
-      data.autoJoinDomain = domain;
+      data.autoJoinDomain = current.emailDomain;
     } else if (parsed.data.autoJoinEnabled === false) {
       data.autoJoinEnabled = false;
     }

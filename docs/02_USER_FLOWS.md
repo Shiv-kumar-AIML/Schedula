@@ -22,6 +22,11 @@ calendar so Pimon can schedule for you", with a button to try again.
 
 ## Flow 2: Inviting the team and joining
 
+**The company's domain decides who can join.** A workspace is created with a company address
+(`you@mindroots.com`) and is locked to that domain. A personal address (Gmail, Outlook.com…)
+can't create one. Every way in (email invite, shared link, auto-join) only admits accounts on
+the domain. A link forwarded to someone outside the company doesn't let them in.
+
 1. The Owner or an Admin opens **Team → Invite people** and enters emails (or copies an invite link).
 2. Each invitee gets an email: "<Name> invited you to Mind Roots on Skedula".
 3. The invitee opens the link, signs in with Google or Microsoft, and joins with role **Member**.
@@ -33,8 +38,24 @@ calendar so Pimon can schedule for you", with a button to try again.
 
 1. **Team → New team**, for example "Dev Team", then add members.
 2. Teams let Pimon resolve "my team" or "the dev team" into people.
+3. Every team has its own **chat channel**. Being added to the team adds you to the channel,
+   with its full history. Leaving the team removes it. See Flow 3b.
 3. The member list shows whose calendar is **connected**, and whose availability Pimon can't
    check yet.
+
+## Flow 3b: Chatting with the team (built)
+
+1. **Chat** in the sidebar lists your team channels and your direct messages and groups, newest
+   first, with unread counts.
+2. Open **#Dev Team** and write. Everyone in the team sees it live, with typing and online dots.
+3. Message one person from the **People** page (message icon) or **New message**. Pick several
+   people for a group.
+4. Drop or paste files into the conversation. Teammates open them from the message or the
+   **Files** tab.
+5. **Find a time** in a conversation opens Pimon with "find a time for a meeting with these
+   people" filled in.
+
+Details and rules: [14_TEAM_CHAT.md](14_TEAM_CHAT.md).
 
 ---
 

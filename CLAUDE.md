@@ -23,6 +23,14 @@ file current: when a new convention is agreed, add it here.
   a route file plus `services/<Name>Service.ts` in the API, `tools/<module>_tools.py` plus a
   registry entry and a planner category in ai-service, and a page plus `types/` in web.
 - **Modular monolith first.** Don't split services further until there's a measured reason.
+- **Realtime is push-only.** Socket.IO runs on the API process (`api/src/realtime/socket.ts`).
+  Every write goes through a REST route (validated, access-checked, saved) and then calls
+  `emitToUsers(org, recipients, event, payload)`. Recipients are computed at send time from
+  current membership; never add per-conversation socket rooms or accept data writes over the
+  socket. New event types are documented in `docs/14_TEAM_CHAT.md` and `web/src/lib/socket.ts`.
+- **A workspace is locked to its company email domain** (`Organization.emailDomain`, D23). Every
+  way into a workspace (invites, links, auto-join, workspace creation) goes through
+  `workspaceDomainFor` / `emailAllowedIn` in `services/InvitationService.ts`.
 
 # Service-to-service contract
 
@@ -47,7 +55,10 @@ file current: when a new convention is agreed, add it here.
   untrusted), an `ActionLevel`, a planner category and a progress label. Never add a generic
   "run query" or "call any endpoint" tool.
 - **Action levels** (`ai-service/app/agent/policies.py`): READ and DRAFT run freely. CHANGE and
-  SENSITIVE need approval. Until the approval flow exists, the loop refuses them. Don't lower a
+  SENSITIVE need approval: such a tool declares an `approval_action`, its handler only BUILDS the
+  operation, and the loop proposes it via `POST /approvals` (the person confirms in the app; the
+  internal key can never approve). A CHANGE tool without an `approval_action` is refused. New
+  approvable actions are registered in `api/src/services/ApprovalService.ts`. Don't lower a
   tool's level to get around this.
 - **Truthfulness.** Pimon never says something happened unless a tool confirmed it. It states
   what exists from tool results in the current turn, not from chat history.
@@ -78,6 +89,9 @@ file current: when a new convention is agreed, add it here.
 - Consequential actions call `recordAuditEvent(req, …)`. It records `source` = manual or pimon.
 - Per-user rate limiters (`middleware/rateLimiters.ts`) on anything that costs per call (LLM,
   email, uploads).
+- Files: stored only through `services/StorageService.ts` (keys generated server-side), the
+  type detected from the bytes (`utils/fileType.ts`, allow-list; never SVG/HTML), and served
+  only by an authenticated route that re-checks access on every request — never a public URL.
 - Passwords: bcrypt. Refresh tokens: only their sha256 is stored (`utils/sessionToken.ts`). Login
   never reveals whether an email exists.
 
@@ -93,15 +107,26 @@ file current: when a new convention is agreed, add it here.
 
 - UI components come from shadcn/ui (Base UI flavour, `web/src/components/ui/`). Add new ones with
   the shadcn CLI. No other component libraries.
-- **Design direction (decided 2026-10-24):** dark only (`<html class="dark">`). The base is deep
-  coloured ink (`--ink #0e0f2e`), not black. The accents are Pimon violet `#9d7bff`, electric blue
-  `#3d7bff` and cyan `#36e2f0`. Warm ember `#ffb27a` is rare: the orb's rim, the "drafting" state and
-  the confirm action. Headings use Bricolage Grotesque and body text uses Hanken Grotesk.
-- Colours come only from the tokens in `web/src/index.css`. No hex values in components.
+- **Design direction (decided 2026-11-19, D26): "Desk"** — the owner's portfolio palette. Light
+  and dark, with a toggle (`lib/theme.ts`, `components/shared/ThemeToggle.tsx`; follows the system
+  until the person picks; `index.html` applies it before first paint). Light: cream paper, wood
+  orange, teal. Dark: a warm room at night (dark wood, lamplight, no navy). Teal (`brand`) for
+  actions and your own messages; wood (`rose`, text on it `rose-ink`) for unread counts and warm
+  highlights; `mint` = success/online. Typeface: Archivo — never the portfolio's pixel font.
+- **Block ("voxel") language, two strengths ("Desk Pro").** Hero objects — primary buttons,
+  Home and team cards, landing cards, dialogs — are bold: ink outline on a solid side (`.bento`,
+  `border-ink-edge`, `var(--ink-pop)`). Everything dense — lists, chat, inputs, menus, outline
+  buttons — is calm: thin soft outline (`.panel`, `border-[1.5px] border-edge`, `var(--pop)`).
+  Pressable things rise on hover and sink on click (`.bento-press`, built into `<Button>`). Home
+  and team cards use tiles `.tile-1`…`.tile-4` — never name a class `block-*` (Tailwind v4).
+  Unread counts are teal (`bg-brand`); wood is for small warm highlights only.
+- Colours come only from the tokens in `web/src/index.css` (`brand`, `brand-soft`, `brand-text`,
+  `mint`, `rose`, `rose-ink`, `sky`, `edge`, `ink-edge`, `scrim` + the shadcn set), defined for both modes. No hex values in
+  components; check every new screen in light **and** dark.
 - **The Pimon orb** (`components/pimon/orb/`) is the brand's one big visual. Always render it
   through `LazyOrb`, so three.js stays out of the main bundle and there is a still fallback for
-  no-WebGL. Its colour and motion come from `moods.ts`. Map Pimon's state to a mood, and don't add
-  ad-hoc colours.
+  no-WebGL. Its colour and motion come from `moods.ts` (teal family, wood rim when drafting). Map Pimon's state to a mood,
+  and don't add ad-hoc colours. `ring` adds the orbit ring (landing, sign-in) in a 4:3 box.
 - **Motion:** only one orchestrated moment per page (the landing hero demo). Elsewhere, animate only
   in response to the user or Pimon's state. No fade-up on every section and no hover bounce on
   every card. Every animation must respect `prefers-reduced-motion`.
@@ -110,7 +135,13 @@ file current: when a new convention is agreed, add it here.
 - Don't show invented data in the app (no fake calendar days or inboxes). Before an integration
   exists, the empty state says what will appear and why.
 - All API calls go through `web/src/lib/api.ts` (cookies, CSRF, single-flight refresh). The only
-  raw `fetch` is the Pimon stream in `store/usePimonStore.ts`.
+  raw `fetch` is the Pimon stream in `store/usePimonStore.ts`. The realtime connection lives
+  only in `lib/socket.ts`, is opened once by `components/chat/ChatRealtime.tsx`, and feeds
+  `store/useChatStore.ts`.
+- After `npx shadcn add …`, check the generated files: imports must use `@/lib/utils` (the CLI
+  once pulled in an unrelated npm package called `cn`), and Base UI marks state with
+  `data-orientation=…`, `data-active` etc. — Tailwind variants must match those attributes.
+- A `<Button render={<Link/>}>` or `render={<a/>}` needs `nativeButton={false}`.
 - Sidebar and routes come from `lib/navigation.ts`. Unbuilt modules use `comingSoon` and render
   `<ComingSoon>`.
 - Forms validate before submit, and a field's error clears as soon as the user edits it
