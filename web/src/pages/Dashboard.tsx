@@ -8,6 +8,9 @@ import { usePimonStore } from '@/store/usePimonStore'
 import { useChatStore } from '@/store/useChatStore'
 import { conversationTitle, firstName, listTime } from '@/lib/chatFormat'
 import type { TeamSummary } from '@/types/team'
+import type { CalendarEvent, EventsResult } from '@/types/calendar'
+import { todayIn } from '@/lib/zonedDate'
+import { timeText } from '@/components/calendar/eventKinds'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import Composer from '@/components/pimon/Composer'
@@ -78,6 +81,80 @@ function UnreadBlock() {
       <Button variant="outline" size="sm" className="mt-auto self-start" nativeButton={false} render={<Link to="/app/chat" />}>
         Open chat <ArrowRight />
       </Button>
+    </section>
+  )
+}
+
+// Today's events: your own calendar plus what's on Skedula's (GET /calendar/events). Nothing
+// invented — with no calendar and no entries it says what will appear.
+function TodayBlock({ timeZone }: { timeZone: string }) {
+  const [result, setResult] = useState<(EventsResult & { loadedAt: number }) | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const day = todayIn(timeZone)
+    api
+      .get<EventsResult>('/calendar/events', { params: { from: day, to: day } })
+      .then(({ data }) => setResult({ ...data, loadedAt: Date.now() }))
+      .catch(() => setFailed(true))
+  }, [timeZone])
+
+  // "Now" and "left today" as of when the list loaded (Home is reloaded often enough).
+  const now = result?.loadedAt ?? 0
+  const events = (result?.events ?? [])
+    .filter((e) => e.allDay || new Date(e.end).getTime() > now)
+    .sort((a, b) => (a.allDay === b.allDay ? a.start.localeCompare(b.start) : a.allDay ? -1 : 1))
+  const zone = result?.timeZone ?? timeZone
+  const isNow = (e: CalendarEvent) => !e.allDay && new Date(e.start).getTime() <= now && new Date(e.end).getTime() > now
+
+  return (
+    <section className="tile-1 bento flex flex-col p-4 md:col-span-2 lg:col-span-1" aria-label="Today">
+      <BlockTitle
+        icon={CalendarDays}
+        title="Today"
+        extra={result && events.length > 0 && <span className="text-xs font-semibold text-muted-foreground">{events.length} {events.length === 1 ? 'event' : 'events'} left</span>}
+      />
+      {!result && !failed ? (
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 bg-background/60" />)}</div>
+      ) : events.length > 0 ? (
+        <ul className="space-y-2">
+          {events.slice(0, 4).map((e) => (
+            <li key={e.id} className="panel p-3">
+              <div className="flex items-start gap-2">
+                <p className="min-w-0 flex-1 truncate text-sm font-bold">{e.title || 'Busy'}</p>
+                {isNow(e) && <span className="shrink-0 rounded-full bg-mint/15 px-2 text-[11px] leading-5 font-bold text-mint">Now</span>}
+              </div>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                {timeText(e, zone)}
+                {e.location && ` · ${e.location}`}
+              </p>
+              {e.joinUrl && (
+                <Button size="sm" className="mt-2" nativeButton={false} render={<a href={e.joinUrl} target="_blank" rel="noopener noreferrer" />}>
+                  Join
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <p className="font-heading text-xl font-extrabold tracking-tight">{failed ? 'Couldn’t load today' : 'Nothing else today'}</p>
+          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+            {failed
+              ? 'Your calendar didn’t answer just now. Open the calendar to try again.'
+              : result?.status === 'connected'
+                ? 'Your calendar is clear for the rest of the day.'
+                : 'Connect Google or Microsoft on the Calendar page and your meetings show up here. Busy time you add in Skedula shows up too.'}
+          </p>
+        </>
+      )}
+      <div className="mt-auto flex flex-wrap gap-2 pt-4">
+        <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/app/calendar" />}>
+          Calendar <ArrowRight />
+        </Button>
+        <Button size="sm" nativeButton={false} render={<Link to="/app/pimon" />}>
+          Ask Pimon to find a time
+        </Button>
+      </div>
     </section>
   )
 }
@@ -167,18 +244,7 @@ export default function Dashboard() {
       </section>
 
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr]">
-        {/* No calendar data until an account is connected — say so rather than show a fake day. */}
-        <section className="tile-1 bento flex flex-col p-4 md:col-span-2 lg:col-span-1" aria-label="Today">
-          <BlockTitle icon={CalendarDays} title="Today" />
-          <p className="font-heading text-xl font-extrabold tracking-tight">Your meetings will show up here</p>
-          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-            Once calendars are connected, Pimon lists today’s meetings with their documents, and you can join in one click. Calendar connection is the next
-            thing being built.
-          </p>
-          <Button className="mt-4 self-start" nativeButton={false} render={<Link to="/app/pimon" />}>
-            Ask Pimon to find a time
-          </Button>
-        </section>
+        <TodayBlock timeZone={me?.user.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} />
         <UnreadBlock />
         <TeamsBlock />
       </div>

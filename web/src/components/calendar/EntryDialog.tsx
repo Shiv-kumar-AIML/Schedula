@@ -128,7 +128,7 @@ function EntryForm({ initial, timeZone, onClose, onSaved }: { initial: EntryDraf
               role="radio"
               aria-checked={active}
               onClick={() => set('kind', k.kind)}
-              className={cn('rounded-xl border-[1.5px] p-3 text-left transition-colors', active ? 'border-ink-edge bg-brand-soft shadow-[0_2px_0_var(--ink-pop)]' : 'border-edge bg-card hover:bg-muted')}
+              className={cn('rounded-xl border p-3 text-left transition-colors', active ? 'border-ink-edge bg-brand-soft shadow-[var(--shadow-1)]' : 'border-edge bg-card hover:bg-muted')}
             >
               <span className="flex items-center gap-1.5 text-sm font-bold">
                 <k.icon className={cn('size-4', active ? 'text-brand-text' : 'text-muted-foreground')} /> {k.label}
@@ -156,7 +156,7 @@ function EntryForm({ initial, timeZone, onClose, onSaved }: { initial: EntryDraf
             <Label htmlFor="entry-date">{d.allDay ? 'First day' : 'Date'}</Label>
             <Input id="entry-date" type="date" value={d.date} min={addDays(todayIn(timeZone), -365)} onChange={(e) => (set('date', e.target.value, 'endDate'), d.endDate < e.target.value && set('endDate', e.target.value))} />
           </div>
-          <label className="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border-[1.5px] border-edge bg-card px-3 text-sm font-semibold">
+          <label className="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border border-edge bg-card px-3 text-sm font-semibold">
             <input type="checkbox" className="size-4 accent-(--brand)" checked={d.allDay} onChange={(e) => set('allDay', e.target.checked, 'end')} /> All day
           </label>
         </div>
@@ -193,7 +193,7 @@ function EntryForm({ initial, timeZone, onClose, onSaved }: { initial: EntryDraf
       {d.kind === 'MEETING' && d.attendeeIds.length > 0 && (
         <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">They’ll see it on their Skedula calendar right away. Email invites and adding it to Google/Outlook come with booking.</p>
       )}
-      {errors.form && <p className="rounded-lg border-[1.5px] border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{errors.form}</p>}
+      {errors.form && <p className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{errors.form}</p>}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
         {editing &&

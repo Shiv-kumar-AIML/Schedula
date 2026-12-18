@@ -142,7 +142,24 @@ timezone, and their busy intervals.
 **Right before booking**, availability is checked again. If the slot is now taken, the booking
 stops and new slots are offered.
 
-## Prompt rules
+## Guardrails in code (2026-11-20)
+
+Measured on the owner's conversation "add busy meeting with <person> … just add name … leave
+<person>, just add busy schedule": Pimon searched for the missing person on every turn and never
+proposed anything. Fixed with rules in code, after ai-tradesman's ask gate:
+
+| Guard | Where | What it does |
+|---|---|---|
+| Not in the workspace | `find_people` / `search_members` `next_step` | Say so once; carry on without them (busy time still goes ahead). For a team or a role, use the team tools instead |
+| No repeated lookups | `ToolContext.seen` | The same lookup twice in one turn returns the first answer plus "don't search again" |
+| A time must come from the user | `time_was_given` in `calendar_tools.py` | `add_to_calendar` is refused unless this turn's message names a time, or the user is picking from times Pimon just offered. Meetings with colleagues: show slots, let them pick |
+| Reply gate | `agent/reply_gate.py` | Once per turn: a promise ("I'll add…") without the action tool, "added/on your calendar" while it waits for Confirm, or a quoted internal note / third-person thinking → the draft is discarded and the model gets one more round. A second untrue draft is replaced by "Ready for your OK: <code-written summary>" |
+| Core rules first | `prompts/system.py` (pimon-v0.6) | The user's words are the instruction; an answer is final; look before you ask; ask only what can't be worked out; finish the job |
+
+Measured after: the owner's conversation and a mid-conversation correction propose the right busy
+time (5:00–7:00 PM) in 14/14 replays, mostly on the first message; Hinglish "aaj 6 baje…" 7/7.
+
+
 
 The system prompt is `ai-service/app/prompts/system.py`. Its rules:
 - Answer only from tool results in **this** turn. Never invent people, times, availability or

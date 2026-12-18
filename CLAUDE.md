@@ -28,6 +28,12 @@ file current: when a new convention is agreed, add it here.
   `emitToUsers(org, recipients, event, payload)`. Recipients are computed at send time from
   current membership; never add per-conversation socket rooms or accept data writes over the
   socket. New event types are documented in `docs/14_TEAM_CHAT.md` and `web/src/lib/socket.ts`.
+- **Redis is shared state, never the source of truth** (`api/src/lib/redis.ts`, blueprint §9).
+  Anything that must be the same on every API instance (rate limits, socket fan-out, locks,
+  job queues) goes through Redis; sessions, approvals and idempotency stay in Postgres. Code
+  must still work with `REDIS_URL` unset (single instance, tests). Presence is read from the
+  sockets (`fetchSockets()`), never counted. Background work is a job in `api/src/jobs/`:
+  idempotent, safe to run twice or on two instances, registered with a fixed scheduler id.
 - **A workspace is locked to its company email domain** (`Organization.emailDomain`, D23). Every
   way into a workspace (invites, links, auto-join, workspace creation) goes through
   `workspaceDomainFor` / `emailAllowedIn` in `services/InvitationService.ts`.
@@ -60,6 +66,14 @@ file current: when a new convention is agreed, add it here.
   internal key can never approve). A CHANGE tool without an `approval_action` is refused. New
   approvable actions are registered in `api/src/services/ApprovalService.ts`. Don't lower a
   tool's level to get around this.
+- **Checks in code, not prose** (after ai-tradesman's ask gate). `agent/reply_gate.py` checks every
+  final reply once per turn: a promise without the action tool, "added/on your calendar" while a
+  proposal waits for Confirm, or a quoted internal note → one more round; a second untrue draft is
+  replaced by a reply written from the proposal's summary. Tool results steer with `next_step`
+  (e.g. someone not in the workspace: say so once, carry on without them), repeated lookups in a
+  turn return the earlier answer (`ToolContext.seen`), and a time is only proposed when the user
+  gave or picked one (`time_was_given`). When a measured failure repeats, add a check here rather
+  than another prompt sentence.
 - **Truthfulness.** Pimon never says something happened unless a tool confirmed it. It states
   what exists from tool results in the current turn, not from chat history.
 - **Model-facing text uses placeholders** (`<team name>`, `<person>`), never realistic example
@@ -107,26 +121,25 @@ file current: when a new convention is agreed, add it here.
 
 - UI components come from shadcn/ui (Base UI flavour, `web/src/components/ui/`). Add new ones with
   the shadcn CLI. No other component libraries.
-- **Design direction (decided 2026-11-19, D26): "Desk"** — the owner's portfolio palette. Light
-  and dark, with a toggle (`lib/theme.ts`, `components/shared/ThemeToggle.tsx`; follows the system
-  until the person picks; `index.html` applies it before first paint). Light: cream paper, wood
-  orange, teal. Dark: a warm room at night (dark wood, lamplight, no navy). Teal (`brand`) for
-  actions and your own messages; wood (`rose`, text on it `rose-ink`) for unread counts and warm
-  highlights; `mint` = success/online. Typeface: Archivo — never the portfolio's pixel font.
-- **Block ("voxel") language, two strengths ("Desk Pro").** Hero objects — primary buttons,
-  Home and team cards, landing cards, dialogs — are bold: ink outline on a solid side (`.bento`,
-  `border-ink-edge`, `var(--ink-pop)`). Everything dense — lists, chat, inputs, menus, outline
-  buttons — is calm: thin soft outline (`.panel`, `border-[1.5px] border-edge`, `var(--pop)`).
-  Pressable things rise on hover and sink on click (`.bento-press`, built into `<Button>`). Home
-  and team cards use tiles `.tile-1`…`.tile-4` — never name a class `block-*` (Tailwind v4).
-  Unread counts are teal (`bg-brand`); wood is for small warm highlights only.
-- Colours come only from the tokens in `web/src/index.css` (`brand`, `brand-soft`, `brand-text`,
-  `mint`, `rose`, `rose-ink`, `sky`, `edge`, `ink-edge`, `scrim` + the shadcn set), defined for both modes. No hex values in
-  components; check every new screen in light **and** dark.
+- **Design direction: "Glass" (D30), from the design PDF** (`docs/design/schedula-design.html`,
+  rendered in `Schedula-SaaS-design.pdf`). Light and dark, with a toggle (`lib/theme.ts`,
+  `components/shared/ThemeToggle.tsx`; follows the system until the person picks; `index.html`
+  applies it before first paint). A fixed indigo/violet/cyan aurora behind everything
+  (`--aurora`), frosted translucent surfaces, 1px hairline borders, Inter. Brand indigo (`brand`)
+  for actions and your own messages; primary buttons and the logo use the indigo→violet gradient
+  (`bg-brand-gradient`); amber (`rose`, text `rose-text`) only for "Needs your OK" and "Soon";
+  `mint` = success/online. When a screen and the design differ, the design wins.
+- **Screen layouts follow the design PDF** (D29): build each page's structure from its screen
+  there. Unbuilt modules stay in the sidebar with a "Soon" tag.
+- **Surfaces.** Cards, tiles and dialogs are `.bento`/`.panel` (card glass, `var(--shadow-1)`,
+  backdrop blur); popovers and menus `var(--shadow-2)`. Home and team cards use the tinted tiles
+  `.tile-1`…`.tile-4` — never name a class `block-*` (Tailwind v4). Pressable things lift slightly
+  on hover (`.bento-press`, built into `<Button>`). No solid offset "block" shadows
+  (`shadow-[0_Npx_0_…]`) — that was the old Desk look. Unread counts are `brand-soft`/`brand-text`.
 - **The Pimon orb** (`components/pimon/orb/`) is the brand's one big visual. Always render it
   through `LazyOrb`, so three.js stays out of the main bundle and there is a still fallback for
-  no-WebGL. Its colour and motion come from `moods.ts` (teal family, wood rim when drafting). Map Pimon's state to a mood,
-  and don't add ad-hoc colours. `ring` adds the orbit ring (landing, sign-in) in a 4:3 box.
+  no-WebGL. It is the design's glossy sphere (indigo body, violet and cyan lights, white highlight; `orbShader.ts`); its colour and motion come from `moods.ts`. Map Pimon's state to a mood,
+  and don't add ad-hoc colours. `ring` adds the orbit ring in a 4:3 box (the Pimon page's empty state).
 - **Motion:** only one orchestrated moment per page (the landing hero demo). Elsewhere, animate only
   in response to the user or Pimon's state. No fade-up on every section and no hover bounce on
   every card. Every animation must respect `prefers-reduced-motion`.

@@ -85,7 +85,7 @@ cd web && npm install && npm run dev
 CI runs the same commands (`.github/workflows/`).
 
 End-to-end checks against the running stack (API flows, Pimon with the real model, every page on
-desktop and phone): [`e2e/`](e2e/README.md).
+desktop and phone, two API instances sharing Redis): [`e2e/`](e2e/README.md).
 
 ## Database changes
 

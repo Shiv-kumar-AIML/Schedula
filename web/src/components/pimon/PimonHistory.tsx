@@ -42,7 +42,7 @@ function Row({ conversation, active, onOpen, onDelete }: { conversation: PimonCo
 
   if (editing) {
     return (
-      <form onSubmit={save} className="flex items-center gap-1 rounded-[10px] border-[1.5px] border-brand bg-card p-1">
+      <form onSubmit={save} className="flex items-center gap-1 rounded-[10px] border border-brand bg-card p-1">
         <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -65,8 +65,8 @@ function Row({ conversation, active, onOpen, onDelete }: { conversation: PimonCo
   return (
     <div
       className={cn(
-        'group relative flex items-center rounded-[10px] border-[1.5px] transition-colors',
-        active ? 'border-edge bg-brand-soft shadow-[0_2px_0_var(--pop)]' : 'border-transparent hover:bg-muted',
+        'group relative flex items-center rounded-[10px] border transition-colors',
+        active ? 'border-edge bg-brand-soft shadow-[var(--shadow-1)]' : 'border-transparent hover:bg-muted',
       )}
     >
       <button

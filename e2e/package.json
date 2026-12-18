@@ -9,6 +9,7 @@
     "ui": "node ui.cjs",
     "chat": "node chat.mjs",
     "calendar": "node calendar.mjs",
+    "scale": "node scale.mjs",
     "all": "npm run seed && npm run api && npm run pimon && npm run ui && npm run chat && npm run calendar",
     "cleanup": "cd ../api && npx tsx scripts/e2e-cleanup.ts"
   },

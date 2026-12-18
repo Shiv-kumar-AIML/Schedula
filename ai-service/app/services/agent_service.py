@@ -28,6 +28,7 @@ from app.agent.policies import (
     requires_approval,
     runs_in_parallel,
 )
+from app.agent.reply_gate import DONE_NUDGE, check_reply
 from app.agent.tool_planner import requires_lookup, select_tools
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -104,7 +105,10 @@ class AgentService:
     ) -> AsyncIterator[dict[str, Any]]:
         settings = get_settings()
         client = self.client_factory(actor, conversation_id)
-        ctx = ToolContext(actor=actor, client=client)
+        last_reply = next(
+            (m["content"] for m in reversed(history) if m["role"] == "assistant" and m["content"]), ""
+        )
+        ctx = ToolContext(actor=actor, client=client, user_message=user_content, last_reply=last_reply or "")
 
         me = await client.get_me()
         tools = select_tools(user_content)
@@ -118,6 +122,12 @@ class AgentService:
         ]
         trace: list[dict[str, Any]] = []
         tokens_total = 0
+        offered_names = {t.name for t in tools}
+        called: set[str] = set()
+        # The reply gate (agent/reply_gate.py) gets one chance per turn to send a reply back.
+        gate_used = False
+        # The code-written summary of the last change proposed this turn (for the honest fallback).
+        proposed_summary: str | None = None
 
         for round_number in range(settings.MAX_TOOL_ROUNDS + 1):
             # Last round: no tools, so the model has to answer with what it has.
@@ -136,6 +146,30 @@ class AgentService:
             tokens_total += result.tokens_used or 0
 
             if not result.tool_calls:
+                verdict = check_reply(result.content, offered_names, called) if offered else None
+                if verdict == DONE_NUDGE and gate_used and proposed_summary:
+                    # The second draft still says it's saved while it waits for Confirm: send a
+                    # reply written by code from the proposal itself, which can't be untrue.
+                    if streamed_text:
+                        yield {"type": "reset"}
+                    honest = (
+                        f"Ready for your OK: {proposed_summary}. Press **Confirm** on the card to save it."
+                    )
+                    yield {"type": "content", "delta": honest}
+                    result = LLMResult(content=honest, model=result.model, tokens_used=result.tokens_used)
+                    verdict = None
+                nudge = None if gate_used else verdict
+                if nudge:
+                    # Discard the draft (never shown for good, never saved) and give the model one
+                    # more round with the note. It's a user-role message: some models reject a
+                    # system message mid-conversation.
+                    gate_used = True
+                    logger.info("Reply gate sent the reply back: %s", nudge[:60])
+                    if streamed_text:
+                        yield {"type": "reset"}
+                    messages.append({"role": "assistant", "content": result.content or ""})
+                    messages.append({"role": "user", "content": nudge})
+                    continue
                 yield {
                     "type": "done",
                     "content": result.content,
@@ -154,6 +188,7 @@ class AgentService:
 
             for call in result.tool_calls:
                 tool = get_tool(call.name)
+                called.add(call.name)
                 yield {
                     "type": "tool_start",
                     "name": call.name,
@@ -170,7 +205,9 @@ class AgentService:
 
             for call, output in zip(result.tool_calls, outputs, strict=True):
                 if isinstance(output, dict) and APPROVAL_KEY in output:
-                    yield {"type": "approval_required", "approval": output.pop(APPROVAL_KEY)}
+                    approval = output.pop(APPROVAL_KEY)
+                    proposed_summary = approval.get("summary") or proposed_summary
+                    yield {"type": "approval_required", "approval": approval}
                 tool_msg = tool_result_message(call.id, output)
                 messages.append(tool_msg)
                 trace.append({**tool_msg, "name": call.name})

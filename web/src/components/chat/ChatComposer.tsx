@@ -223,8 +223,8 @@ export default function ChatComposer({ conversation, placeholder, replyTo, onCan
     <div className="mx-auto w-full max-w-4xl px-4 pb-4 md:px-6">
       <div
         className={cn(
-          'rounded-2xl border-[1.5px] border-edge bg-card shadow-[0_3px_0_var(--pop)] transition-[border-color,box-shadow]',
-          'focus-within:border-brand focus-within:shadow-[0_3px_0_var(--brand)]',
+          'rounded-2xl border border-edge bg-card shadow-[var(--shadow-1)] transition-[border-color,box-shadow]',
+          'focus-within:border-brand focus-within:shadow-[0_0_0_3px_var(--brand-soft)]',
         )}
       >
         {replyTo && (

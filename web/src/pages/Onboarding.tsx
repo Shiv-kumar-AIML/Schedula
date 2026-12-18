@@ -77,15 +77,23 @@ export default function Onboarding() {
           You’ll be its owner and can invite your team next. Joining a colleague’s workspace? Ask them for an invite link.
         </p>
         {personal ? (
-          <p className="mt-3 rounded-lg border-2 border-rose/50 bg-rose/10 px-3 py-2.5 text-sm font-medium">
+          <p className="mt-3 rounded-lg border border-rose/50 bg-rose/10 px-3 py-2.5 text-sm font-medium">
             A workspace belongs to a company email domain, and <span className="font-medium">@{domain}</span> is a personal address. Sign in with your work
             account (like you@yourcompany.com) to create your company’s workspace.
           </p>
         ) : (
           domain && (
-            <p className="mt-3 rounded-lg border-2 border-brand/50 bg-brand-soft px-3 py-2.5 text-sm font-medium">
-              Only people with an <span className="font-medium">@{domain}</span> email will be able to join, so your workspace stays your company’s.
-            </p>
+            // What the workspace will be locked to, and the timezone it starts in (design 03).
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className="panel px-3 py-2.5">
+                <p className="text-sm font-bold">Your domain</p>
+                <p className="text-xs text-muted-foreground">Only @{domain} emails can join</p>
+              </div>
+              <div className="panel px-3 py-2.5">
+                <p className="text-sm font-bold">Timezone</p>
+                <p className="truncate text-xs text-muted-foreground">{browserTimeZone().replace(/_/g, ' ')}</p>
+              </div>
+            </div>
           )
         )}
         <form onSubmit={create} className="mt-4 space-y-4" noValidate>
@@ -104,6 +112,7 @@ export default function Onboarding() {
           <Button type="submit" size="lg" className="w-full" disabled={busy !== null}>
             {busy === 'create' ? 'Creating…' : 'Create workspace'}
           </Button>
+          <p className="text-center text-xs text-muted-foreground">Next: connect your calendar and invite your team.</p>
         </form>
       </section>
 

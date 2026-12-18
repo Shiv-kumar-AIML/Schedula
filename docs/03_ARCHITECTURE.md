@@ -87,8 +87,10 @@ which provider it is talking to.
 - A Socket.IO server is mounted on the same Express process. There is one **room per meeting**.
 - Events and their payloads are listed in [07](07_MEETING_ROOM_AND_CHAT.md#realtime-events).
 - Pimon's streamed answers are relayed from ai-service SSE into the room.
-- Scaling past one api process needs the Socket.IO Redis adapter. Add it when we run more than
-  one instance.
+- Several api processes share rooms through the Socket.IO Redis adapter (`REDIS_URL`, built in
+  Phase 3a). Without `REDIS_URL` the api runs single-instance with everything in memory.
+- Redis also holds the shared rate-limit counters, the BullMQ `maintenance` queue and short locks
+  (calendar token refresh). It holds no business data. See [00 §9](00_BLUEPRINT.md#9-redis-cache-queues-realtime-limits).
 
 ## Storage
 

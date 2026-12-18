@@ -26,7 +26,7 @@ export default function CalendarEventHoverCard({ hover, timeZone, provider }: { 
   const left = fitsRight ? rect.right + GAP : Math.max(GAP, rect.left - GAP - WIDTH)
   const top = Math.min(Math.max(GAP, rect.top), window.innerHeight - 200)
   return createPortal(
-    <div role="tooltip" style={{ position: 'fixed', top, left, width: WIDTH }} className="pointer-events-none z-50 overflow-hidden rounded-xl border-[1.5px] border-edge bg-popover text-popover-foreground shadow-[0_4px_0_var(--pop)]">
+    <div role="tooltip" style={{ position: 'fixed', top, left, width: WIDTH }} className="pointer-events-none z-50 overflow-hidden rounded-xl border border-edge bg-popover text-popover-foreground shadow-[var(--shadow-2)]">
       <div className={cn('border-t-[3px] px-3.5 pt-3 pb-2.5', meta.top)}>
         <div className="flex items-center justify-between gap-2">
           <span className={cn('inline-flex items-center gap-1.5 text-xs font-bold', meta.text)}>

@@ -92,8 +92,8 @@ const notifyListChanged = (organizationId: string, userIds: string[], conversati
  */
 router.get('/conversations', async (req, res) => {
   try {
-    const conversations = await listConversations(req.user!);
-    return res.json({ conversations, onlineUserIds: onlineUserIds(req.user!.organizationId) });
+    const [conversations, online] = await Promise.all([listConversations(req.user!), onlineUserIds(req.user!.organizationId)]);
+    return res.json({ conversations, onlineUserIds: online });
   } catch (error) {
     return fail(res, error, 'GET /api/app/chat/conversations', 'Failed to load conversations');
   }

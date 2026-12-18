@@ -123,3 +123,16 @@ export const listOrganizationMembers = async (organizationId: string, query?: st
   });
   return rows.map((m) => toPerson(m.user, m.role));
 };
+
+/** Each person's teams in this workspace (for the People table). Teams are visible to everyone in it. */
+export const teamsByMember = async (organizationId: string, userIds: string[]) => {
+  const byUser = new Map<string, { id: string; name: string }[]>();
+  if (userIds.length === 0) return byUser;
+  const rows = await prisma.teamMembership.findMany({
+    where: { userId: { in: userIds }, team: { organizationId } },
+    select: { userId: true, team: { select: { id: true, name: true } } },
+    orderBy: { team: { name: 'asc' } },
+  });
+  for (const row of rows) byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row.team]);
+  return byUser;
+};

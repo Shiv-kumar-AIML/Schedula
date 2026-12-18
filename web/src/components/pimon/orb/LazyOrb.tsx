@@ -12,9 +12,10 @@ function StillOrb({ ring }: { ring: boolean }) {
       <div
         className={cn('aspect-square rounded-full', ring ? 'w-[40%]' : 'w-[58%]')}
         style={{
+          // The design's sphere (D30): white highlight, indigo, violet and cyan light.
           background:
-            'radial-gradient(circle at 38% 32%, color-mix(in oklch, var(--sky) 60%, white) 0%, var(--sky) 30%, var(--brand) 62%, color-mix(in oklch, var(--brand) 40%, var(--background)) 100%)',
-          boxShadow: '0 0 80px 10px color-mix(in oklch, var(--brand) 35%, transparent)',
+            'radial-gradient(circle at 32% 28%, rgba(255,255,255,.9) 0 6%, transparent 28%), radial-gradient(circle at 30% 40%, var(--brand) 0, transparent 62%), radial-gradient(circle at 72% 72%, var(--sky) 0, transparent 62%), radial-gradient(circle at 70% 25%, var(--cyan) 0, transparent 45%), var(--brand-soft)',
+          boxShadow: '0 18px 40px -12px var(--glow), inset 0 -8px 24px rgba(0,0,0,.15)',
         }}
       />
       {ring && (
@@ -40,7 +41,7 @@ const supportsWebGL = (() => {
 })()
 
 /**
- * Pimon's orb, lazy-loaded. `ring` adds the orbit ring (landing hero) — give that variant a
+ * Pimon's orb, lazy-loaded. `ring` adds the orbit ring (Pimon page) — give that variant a
  * 4:3 box (`aspect-[4/3]`) so the ring's ends stay inside the frame.
  */
 export default function LazyOrb({ mood = 'idle', ring = false, className }: { mood?: PimonMood; ring?: boolean; className?: string }) {

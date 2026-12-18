@@ -48,3 +48,38 @@ describe('PATCH /api/app/members/:userId', () => {
     expect(prismaMock.teamMembership.deleteMany.mock.calls[0][0].where.userId).toBe(OTHER_USER_ID);
   });
 });
+
+describe('GET /api/app/members?withTeams=true', () => {
+  const user = (id: string, firstName: string) => ({
+    id, firstName, lastName: null, email: `${firstName.toLowerCase()}@skedula.test`, timezone: null, avatarUrl: null, connectedAccounts: [],
+  });
+
+  it('adds each person’s teams, looked up only inside this workspace', async () => {
+    prismaMock.organizationMembership.findUnique.mockResolvedValueOnce(activeMembership('MEMBER'));
+    prismaMock.organizationMembership.findMany.mockResolvedValue([
+      { role: 'OWNER', user: user(USER_ID, 'Olivia') },
+      { role: 'MEMBER', user: user(OTHER_USER_ID, 'Raj') },
+    ]);
+    prismaMock.teamMembership.findMany.mockResolvedValue([{ userId: USER_ID, team: { id: 't1', name: 'AI Team' } }]);
+    const res = await request(app).get('/api/app/members?withTeams=true').set(pimonHeaders());
+    expect(res.status).toBe(200);
+    expect(res.body.members.map((m: { teams: unknown[] }) => m.teams)).toEqual([[{ id: 't1', name: 'AI Team' }], []]);
+    const where = prismaMock.teamMembership.findMany.mock.calls[0][0].where;
+    expect(where.team).toEqual({ organizationId: expect.any(String) });
+    expect(where.userId.in).toEqual([USER_ID, OTHER_USER_ID]);
+  });
+
+  it('leaves teams out unless asked', async () => {
+    prismaMock.organizationMembership.findUnique.mockResolvedValueOnce(activeMembership('MEMBER'));
+    prismaMock.organizationMembership.findMany.mockResolvedValue([{ role: 'OWNER', user: user(USER_ID, 'Olivia') }]);
+    const res = await request(app).get('/api/app/members').set(pimonHeaders());
+    expect(res.body.members[0].teams).toBeUndefined();
+    expect(prismaMock.teamMembership.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a bad flag', async () => {
+    prismaMock.organizationMembership.findUnique.mockResolvedValueOnce(activeMembership('MEMBER'));
+    const res = await request(app).get('/api/app/members?withTeams=yes').set(pimonHeaders());
+    expect(res.status).toBe(400);
+  });
+});

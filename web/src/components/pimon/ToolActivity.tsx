@@ -13,7 +13,7 @@ export default function ToolActivity({ items, compact }: { items: PimonToolActiv
         <li
           key={`${item.name}-${i}`}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold',
+            'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
             item.done ? 'border-border bg-muted text-muted-foreground' : 'border-brand bg-brand-soft text-brand-text',
           )}
         >

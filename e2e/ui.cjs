@@ -122,9 +122,11 @@ const check = (name, ok, detail = '') => {
     await d.getByRole('radio', { name: /All events/ }).click()
     await d.getByRole('button', { name: 'Month', exact: true }).click()
     check('calendar: month view lists the meeting', (await d.getByRole('button', { name: /^UI suite review/ }).count()) > 0)
-    await d.getByRole('tab', { name: 'Find a time' }).click()
-    await d.getByRole('button', { name: /Find times/ }).waitFor({ timeout: 5000 }).catch(() => {})
-    check('calendar: Find a time is one tab away', /Find times/.test(await d.locator('main').innerText()) && d.url().includes('tab=find'))
+    check('calendar: Find a time sits beside the calendar', await d.locator('section[aria-label="Find a time"]').getByRole('button', { name: /Find times/ }).isVisible())
+    await d.getByRole('button', { name: /Calendar settings/ }).click()
+    await d.locator('[role=dialog]').getByText(/save working hours/i).waitFor({ timeout: 5000 }).catch(() => {})
+    check('calendar: settings open in a side sheet', /working hours/i.test(await d.locator('[role=dialog]').innerText().catch(() => '')))
+    await d.keyboard.press('Escape')
     await d.unrouteAll({ behavior: 'ignoreErrors' })
 
     // Add busy time through the real dialog and API, then remove it.

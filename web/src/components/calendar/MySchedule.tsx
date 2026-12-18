@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, CalendarCheck, CalendarX, Clock3, RefreshCw } from 'lucide-react'
 import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
@@ -31,7 +31,8 @@ const initialView = (): CalendarView => {
   } catch {
     /* storage blocked: fall through */
   }
-  return window.matchMedia('(min-width: 768px)').matches ? 'month' : 'day'
+  // A week by default on wider screens (design 10); a single day on a phone.
+  return window.matchMedia('(min-width: 768px)').matches ? 'week' : 'day'
 }
 
 const daysFor = (view: CalendarView, anchor: string) => (view === 'day' ? [anchor] : view === 'week' ? daysFrom(startOfWeek(anchor), 7) : monthGrid(anchor))
@@ -134,7 +135,7 @@ function TimeGrid({ days, today, nowMinutes, timeZone, events, workingHours, onP
   }, [firstDay, days.length])
 
   return (
-    <div className="overflow-hidden rounded-xl border-[1.5px] border-edge">
+    <div className="overflow-hidden rounded-xl border border-edge">
       <div className="grid border-b-[1.5px] border-edge bg-muted/50" style={cols}>
         <span />
         {days.map((day) => (
@@ -240,7 +241,7 @@ function MonthGrid({ days, anchor, today, timeZone, events, onPickDay, handlers 
   const allDay = useMemo(() => allDayByDay(events), [events])
   const month = anchor.slice(0, 7)
   return (
-    <div className="overflow-hidden rounded-xl border-[1.5px] border-edge">
+    <div className="overflow-hidden rounded-xl border border-edge">
       <div className="grid grid-cols-7 border-b-[1.5px] border-edge bg-muted/50">
         {WEEKDAYS.map((d) => (
           <span key={d} className="py-2.5 text-center text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
@@ -352,6 +353,7 @@ export default function MySchedule({
   onCreate,
   onEdit,
   version,
+  side,
 }: {
   me: MyCalendar
   onOpenSettings: () => void
@@ -359,6 +361,8 @@ export default function MySchedule({
   onEdit: (event: CalendarEvent) => void
   /** Bumped by the page after something is added/changed here, to reload. */
   version: number
+  /** Shown first in the side column (the page's Find a time panel). */
+  side?: ReactNode
 }) {
   const timeZone = me.timeZone
   const [view, setViewState] = useState<CalendarView>(initialView)
@@ -462,14 +466,14 @@ export default function MySchedule({
   const dayLabel = (e: CalendarEvent) => formatDay(e.allDay ? e.start : zonedParts(new Date(e.start), timeZone).key, { weekday: 'short', day: 'numeric', month: 'short' })
 
   return (
-    // From 1400px the side panel sits beside the calendar; narrower, it would squeeze the month
+    // From 1280px (xl) the side panel sits beside the calendar; narrower, it would squeeze the month
     // cells down to bare icons, so it goes underneath instead.
-    <div className="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
-        <div className="min-[1400px]:hidden">
+        <div className="xl:hidden">
           <ConnectionCard me={me} status={status} onSettings={onOpenSettings} />
         </div>
-        {current?.error && <p className="rounded-lg border-[1.5px] border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{current.error}</p>}
+        {current?.error && <p className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{current.error}</p>}
 
         <div className="panel min-w-0 p-3 sm:p-4">
           <CalendarToolbar
@@ -505,10 +509,11 @@ export default function MySchedule({
 
       {/* Wide screens: a sticky column that scrolls on its own. Narrower: cards side by side under the calendar. */}
       <aside
-        className="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3 min-[1400px]:sticky min-[1400px]:top-4 min-[1400px]:block min-[1400px]:max-h-[calc(100dvh-2rem)] min-[1400px]:space-y-4 min-[1400px]:overflow-y-auto"
+        className="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3 xl:sticky xl:top-4 xl:block xl:max-h-[calc(100dvh-2rem)] xl:space-y-4 xl:overflow-y-auto"
         aria-label="Calendar side panel"
       >
-        <div className="hidden min-[1400px]:block">
+        {side && <div className="md:col-span-2 lg:col-span-3">{side}</div>}
+        <div className="hidden xl:block">
           <ConnectionCard me={me} status={status} onSettings={onOpenSettings} />
         </div>
         <CalendarFilters active={filter} onChange={setFilter} counts={counts} />

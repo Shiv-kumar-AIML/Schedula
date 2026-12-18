@@ -7,7 +7,7 @@ authorization.
 """
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel
@@ -21,6 +21,23 @@ from app.services.business_client import BusinessClient
 class ToolContext:
     actor: Actor
     client: BusinessClient
+    # Per-turn memory (one ToolContext per turn): lets a lookup the model repeats in the same turn
+    # return the earlier answer with a "don't search again" note instead of hitting the API.
+    seen: dict[str, Any] = field(default_factory=dict)
+    # What the user wrote this turn, and Pimon's previous reply — for checks done in code (e.g. a
+    # meeting time is only proposed when the user gave or picked one).
+    user_message: str = ""
+    last_reply: str = ""
+
+
+# What a tool says when a person isn't in the workspace. Measured: with "ask the user who they
+# mean" here, the model asked again on every turn — even after "leave him, just add it".
+NOT_IN_WORKSPACE = (
+    "Not in this workspace: {names}. Say so ONCE, briefly, and never look them up again in this "
+    "conversation. Then do what the user asked without them — e.g. busy time or a meeting goes ahead "
+    "for the user (their name can go in the title). Ask only if the request makes no sense without them."
+)
+ALREADY_LOOKED_UP = "You already looked this up in this turn. Use this result; don't search again."
 
 
 Handler = Callable[[ToolContext, Any], Awaitable[Any]]

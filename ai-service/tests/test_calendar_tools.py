@@ -278,3 +278,27 @@ async def test_skedula_busy_times_never_make_an_unknown_calendar_look_free():
     assert person["calendar"] == "hasn't connected a calendar"
     assert person["busy_in_skedula_only"] == ["Mon 23 Nov, 10 am – 11 am"]
     assert "busy" not in person
+
+
+def test_a_time_must_come_from_the_user():
+    from app.tools.calendar_tools import time_was_given
+
+    assert time_was_given("add busy time at 5 pm for 2 hr", "")
+    assert time_was_given("aaj 6 baje se 7 baje tak gym", "")
+    assert time_was_given("block 17:00 to 18:00", "")
+    assert time_was_given(
+        "the first one", "1. 4:30 pm – 5:15 pm\n2. 6 pm – 6:45 pm"
+    )  # picking an offered slot
+    assert not time_was_given("kal <person> ke saath meeting rakhni hai", "")
+    assert not time_was_given("set up a meeting with <person> tomorrow", "Hi! How can I help?")
+
+
+async def test_no_proposal_without_a_time(actor):
+    from app.tools.calendar_tools import AddToCalendarArgs, _propose_entry
+
+    ctx = ToolContext(actor=actor, client=None, user_message="kal <person> ke saath meeting rakhni hai")
+    args = AddToCalendarArgs(
+        kind="meeting", title="<title>", day=date(2026, 11, 21), start="16:15", end="16:45"
+    )
+    out = await _propose_entry(ctx, args)
+    assert "find_meeting_slots" in out["error"]

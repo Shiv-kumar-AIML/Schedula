@@ -1,40 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Check, RotateCcw } from 'lucide-react'
+import LazyOrb from '@/components/pimon/orb/LazyOrb'
 import type { PimonMood } from '@/components/pimon/orb/moods'
 import ConfirmCard from './ConfirmCard'
 
-const REQUEST = 'Set up 45 minutes with the AI team tomorrow about AI Explorer. Check everyone’s calendar and draft an agenda.'
+const REQUEST = 'Set up a design review with the Dev team tomorrow at 3, 45 minutes.'
 
 interface Step {
   mood: PimonMood
   text: string
-  slots?: { time: string; best?: boolean }[]
-  agenda?: string[]
 }
 
-// One illustrative run of a scheduling request, start to finish.
+// One illustrative run of a scheduling request, start to finish (design screen 01).
 const STEPS: Step[] = [
-  { mood: 'searching', text: 'Found the AI team: Aarav, Meera, Kabir, Riya and you.' },
-  { mood: 'searching', text: 'Checked 5 calendars across Google and Outlook.' },
-  {
-    mood: 'searching',
-    text: 'Three times work for everyone tomorrow. 2:30 pm has the fewest back-to-backs.',
-    slots: [{ time: '11:00' }, { time: '2:30 pm', best: true }, { time: '4:00 pm' }],
-  },
-  { mood: 'drafting', text: 'Drafted the agenda.', agenda: ['Where AI Explorer stands', 'Options for memory management', 'Owners and next steps'] },
+  { mood: 'searching', text: 'Found the Dev team · 5 people' },
+  { mood: 'searching', text: 'Checked 5 calendars for tomorrow · all free at 3' },
+  { mood: 'drafting', text: 'Drafted the invite and a short agenda' },
 ]
 
-const TYPE_MS = 22
-const STEP_MS = 1300
+const TYPE_MS = 26
+const STEP_MS = 1100
 
 type Phase = 'typing' | 'working' | 'confirm' | 'sent'
 
-export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonMood) => void }) {
+const STATUS: Record<Phase, string> = {
+  typing: 'Listening…',
+  working: 'Checking calendars…',
+  confirm: 'Checked 5 calendars · 2 seconds',
+  sent: 'Booked · invites sent',
+}
+
+// The landing page's one orchestrated moment: Pimon takes a request, works, and stops to ask.
+export default function HeroDemo() {
   const reduced = useReducedMotion()
   const [typed, setTyped] = useState(reduced ? REQUEST.length : 0)
   const [shown, setShown] = useState(reduced ? STEPS.length : 0)
   const [phase, setPhase] = useState<Phase>(reduced ? 'confirm' : 'typing')
+  const [mood, setMood] = useState<PimonMood>(reduced ? 'waiting' : 'idle')
   const timers = useRef<number[]>([])
 
   const clear = () => {
@@ -47,50 +50,53 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
     setTyped(0)
     setShown(0)
     setPhase('typing')
-    onMoodChange('listening')
+    setMood('listening')
     for (let i = 1; i <= REQUEST.length; i++) {
       timers.current.push(window.setTimeout(() => setTyped(i), i * TYPE_MS))
     }
-    const afterTyping = REQUEST.length * TYPE_MS + 450
+    const afterTyping = REQUEST.length * TYPE_MS + 400
     STEPS.forEach((step, i) => {
       timers.current.push(
         window.setTimeout(() => {
           setPhase('working')
           setShown(i + 1)
-          onMoodChange(step.mood)
+          setMood(step.mood)
         }, afterTyping + i * STEP_MS),
       )
     })
     timers.current.push(
       window.setTimeout(() => {
         setPhase('confirm')
-        onMoodChange('waiting')
+        setMood('waiting')
       }, afterTyping + STEPS.length * STEP_MS),
     )
-  }, [onMoodChange])
+  }, [])
 
   useEffect(() => {
-    if (reduced) {
-      onMoodChange('waiting')
-      return
-    }
-    // Start once the page has painted, so the orb and the demo begin together.
+    if (reduced) return
+    // Start once the page has painted.
     const start = window.setTimeout(play, 600)
     return () => {
       window.clearTimeout(start)
       clear()
     }
-  }, [play, reduced, onMoodChange])
+  }, [play, reduced])
 
   const confirm = () => {
     setPhase('sent')
-    onMoodChange('done')
+    setMood('done')
   }
 
   return (
-    <div className="bento bg-card p-4 sm:min-h-[35rem] sm:p-5" aria-label="Example: Pimon scheduling a meeting">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Example request</p>
+    <div className="tile-4 bento p-5 sm:min-h-[27rem] sm:p-6" aria-label="Example: Pimon scheduling a meeting">
+      <div className="flex items-center gap-3">
+        <LazyOrb mood={mood} className="size-11 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Pimon</p>
+          <p className="text-[13px] text-muted-foreground" aria-live="polite">
+            {STATUS[phase]}
+          </p>
+        </div>
         {(phase === 'confirm' || phase === 'sent') && !reduced && (
           <button onClick={play} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
             <RotateCcw className="size-3" /> Replay
@@ -98,48 +104,23 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
         )}
       </div>
 
-      <p className="mt-2 min-h-[3lh] text-base leading-snug font-semibold sm:min-h-[2lh]">
-        {REQUEST.slice(0, typed)}
-        {phase === 'typing' && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-brand" />}
-      </p>
+      <div className="panel mt-4 min-h-[3.25rem] px-4 py-3 text-sm">
+        “{REQUEST.slice(0, typed)}
+        {phase === 'typing' ? <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-brand" /> : '”'}
+      </div>
 
-      <ol className="mt-4 space-y-3 border-l border-border pl-4">
+      <ol className="mt-3 space-y-1.5 px-1">
         <AnimatePresence initial={false}>
           {STEPS.slice(0, shown).map((step) => (
             <motion.li
               key={step.text}
-              initial={reduced ? false : { opacity: 0, y: 6 }}
+              initial={reduced ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="relative text-sm text-muted-foreground"
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-center gap-2 text-[13px] text-muted-foreground"
             >
-              <span className="absolute top-0.5 -left-[25px] flex size-3.5 items-center justify-center rounded-full bg-mint ring-2 ring-card">
-                <Check className="size-2.5 text-primary-foreground" strokeWidth={4} />
-              </span>
+              <Check className="size-3.5 shrink-0 text-mint" strokeWidth={3} />
               {step.text}
-              {step.slots && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {step.slots.map((slot) => (
-                    <span
-                      key={slot.time}
-                      className={
-                        slot.best
-                          ? 'rounded-lg border-[1.5px] border-edge bg-brand px-2.5 py-1 text-xs font-bold text-primary-foreground shadow-[0_2px_0_var(--pop)]'
-                          : 'rounded-lg border-2 border-border bg-card px-2.5 py-1 text-xs font-semibold'
-                      }
-                    >
-                      {slot.time}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {step.agenda && (
-                <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-foreground/85 marker:font-bold marker:text-brand-text">
-                  {step.agenda.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ol>
-              )}
             </motion.li>
           ))}
         </AnimatePresence>
@@ -148,17 +129,21 @@ export default function HeroDemo({ onMoodChange }: { onMoodChange: (mood: PimonM
       <AnimatePresence>
         {(phase === 'confirm' || phase === 'sent') && (
           <motion.div
-            initial={reduced ? false : { opacity: 0, y: 10, scale: 0.98 }}
+            initial={reduced ? false : { opacity: 0, y: 8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             className="mt-4"
           >
             <ConfirmCard
-              title="AI Explorer sync"
-              when="Tomorrow, 2:30 – 3:15 pm"
-              attendees="4 people, Google Meet link included"
+              title="Design review with the Dev team"
+              when="Tomorrow · 3:00 to 3:45 PM"
+              people={['AM', 'PS', 'RV', 'NG']}
+              attendees="5 people · all free"
+              confirmLabel="Book it"
+              confirmedText="Booked. Everyone has the invite."
               confirmed={phase === 'sent'}
               onConfirm={confirm}
+              onChange={play}
             />
           </motion.div>
         )}

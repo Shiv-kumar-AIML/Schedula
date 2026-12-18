@@ -1,5 +1,6 @@
 import type { ConnectedAccount } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { tryLock } from '../../lib/redis';
 import { decryptSecret, encryptSecret } from '../../utils/secretEncryption';
 import { providerConfig, type ProviderSlug } from '../oauth/providers';
 import { CalendarAuthError, CalendarUnavailableError } from './types';
@@ -12,7 +13,9 @@ const SKEW_MS = 60_000;
 
 const slugOf = (account: Pick<ConnectedAccount, 'provider'>): ProviderSlug => (account.provider === 'GOOGLE' ? 'google' : 'microsoft');
 
-// Concurrent requests for the same account share one refresh.
+// Concurrent requests for the same account share one refresh: in-process via inFlight, and
+// across API instances via a Redis lock (Microsoft rotates refresh tokens, so two parallel
+// refreshes can leave the stored one already used).
 const inFlight = new Map<string, Promise<string>>();
 
 export const accessTokenFor = async (account: ConnectedAccount): Promise<string> => {
@@ -22,9 +25,33 @@ export const accessTokenFor = async (account: ConnectedAccount): Promise<string>
 
   const running = inFlight.get(account.id);
   if (running) return running;
-  const refresh = refreshAccount(account).finally(() => inFlight.delete(account.id));
+  const refresh = refreshOnce(account).finally(() => inFlight.delete(account.id));
   inFlight.set(account.id, refresh);
   return refresh;
+};
+
+const LOCK_TTL_MS = 30_000;
+const WAIT_STEP_MS = 250;
+const WAIT_MAX_MS = 12_000;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const refreshOnce = async (account: ConnectedAccount): Promise<string> => {
+  const release = await tryLock(`lock:token:${account.id}`, LOCK_TTL_MS).catch(() => async () => undefined);
+  if (release) {
+    try {
+      return await refreshAccount(account);
+    } finally {
+      await release();
+    }
+  }
+  // Another instance is refreshing: wait for it to save the new token.
+  for (let waited = 0; waited < WAIT_MAX_MS; waited += WAIT_STEP_MS) {
+    await sleep(WAIT_STEP_MS);
+    const now = await prisma.connectedAccount.findUnique({ where: { id: account.id } });
+    if (!now || now.status !== 'active') throw new CalendarAuthError('This calendar needs to be reconnected.');
+    if (now.expiresAt && now.expiresAt.getTime() - SKEW_MS > Date.now()) return decryptSecret(now.accessTokenEnc);
+  }
+  throw new CalendarUnavailableError('The calendar token is being refreshed. Try again in a moment.');
 };
 
 const refreshAccount = async (account: ConnectedAccount): Promise<string> => {

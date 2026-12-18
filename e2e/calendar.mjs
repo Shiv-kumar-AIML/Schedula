@@ -205,6 +205,19 @@ const run = async () => {
     ev = await lead.get(`/calendar/events?from=${day2}&to=${day2}`)
     check('cancelling saves nothing', r3.status === 200 && r3.data.approval.status === 'REJECTED' && !ev.data.events?.some((e) => /focus/i.test(e.title)))
     for (const e of lunches) await lead.del(`/calendar/entries/${e.skedula.id}`)
+
+    // The owner's stuck conversation (2026-11-20): someone not in the workspace, then "leave him".
+    // Pimon must not keep asking for him — the busy time is proposed by the second message.
+    let conv2 = null, found = null
+    for (const msg of [`add busy meeting with Zorawar on ${label} at 5 pm for 2 hr`, 'leave Zorawar, just add the busy schedule']) {
+      const rr = await lead.req('POST', '/ai/chat', { message: msg, ...(conv2 ? { conversationId: conv2 } : {}) }, { raw: true })
+      const body = await rr.json().catch(() => ({}))
+      conv2 = body.conversationId
+      found = (await lead.get(`/approvals?conversationId=${conv2}`)).data.approvals?.find((a) => a.status === 'PENDING')
+      if (found) break
+    }
+    check('someone not in the workspace never blocks it: busy time 5–7 pm is proposed by the 2nd message', /5:00 PM – 7:00 PM/.test(found?.details?.[0] ?? ''), JSON.stringify(found?.details))
+    if (found) await lead.post(`/approvals/${found.id}/reject`, {})
   }
 
   const failed = results.filter((x) => !x.ok)

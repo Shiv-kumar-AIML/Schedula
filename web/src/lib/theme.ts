@@ -24,7 +24,7 @@ const apply = () => {
   const root = document.documentElement
   root.classList.toggle('dark', mode === 'dark')
   root.style.colorScheme = mode
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#17120f' : '#f6eee2')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#07080f' : '#f3f4fd')
   listeners.forEach((fn) => fn())
 }
 

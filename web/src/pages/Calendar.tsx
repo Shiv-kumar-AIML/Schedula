@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, CalendarCheck, CalendarClock, CalendarPlus, CalendarX, Clock, RefreshCw, Search, Sparkles, Users } from 'lucide-react'
+import { AlertTriangle, CalendarCheck, CalendarClock, CalendarPlus, CalendarX, Clock, RefreshCw, Search, Settings2, Sparkles, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
@@ -17,7 +17,7 @@ import MySchedule from '@/components/calendar/MySchedule'
 import EntryDialog from '@/components/calendar/EntryDialog'
 import { draftFrom, newDraft } from '@/components/calendar/entryDraft'
 import { zonedParts } from '@/lib/zonedDate'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
 const DAYS = [
   { n: 1, short: 'Mon' },
@@ -147,8 +147,8 @@ function WorkingHoursCard({ data, onSaved }: { data: MyCalendar; onSaved: (d: My
             aria-pressed={days.includes(d.n)}
             onClick={() => toggle(d.n)}
             className={cn(
-              'h-9 min-w-12 rounded-lg border-[1.5px] px-2 text-sm font-semibold transition-colors',
-              days.includes(d.n) ? 'border-ink-edge bg-brand text-primary-foreground shadow-[0_2px_0_var(--ink-pop)]' : 'border-edge bg-card text-muted-foreground hover:bg-muted',
+              'h-9 min-w-12 rounded-lg border px-2 text-sm font-semibold transition-colors',
+              days.includes(d.n) ? 'border-ink-edge bg-brand text-primary-foreground shadow-[var(--shadow-1)]' : 'border-edge bg-card text-muted-foreground hover:bg-muted',
             )}
           >
             {d.short}
@@ -171,7 +171,7 @@ function WorkingHoursCard({ data, onSaved }: { data: MyCalendar; onSaved: (d: My
           id="work-tz"
           value={timeZone}
           onChange={(e) => setTimeZone(e.target.value)}
-          className="h-11 w-full rounded-[10px] border-[1.5px] border-input bg-card px-3 text-sm outline-none focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/20"
+          className="h-11 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/20"
         >
           {zones.map((z) => (
             <option key={z} value={z}>
@@ -207,7 +207,7 @@ function DayTimeline({ dayStart, timeZone, people, slots }: { dayStart: string; 
             <span className="truncate text-sm font-semibold" title={p.name}>
               {p.name}
             </span>
-            <div className="relative h-7 overflow-hidden rounded-md border-[1.5px] border-edge bg-card">
+            <div className="relative h-7 overflow-hidden rounded-md border border-edge bg-card">
               {p.busy === null ? (
                 <div className="absolute inset-0 flex items-center bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--muted)_6px_12px)] px-2 text-[11px] font-semibold text-muted-foreground">
                   {p.status === 'reconnect' ? 'Needs to reconnect' : 'Calendar not connected'}
@@ -244,7 +244,7 @@ function DayTimeline({ dayStart, timeZone, people, slots }: { dayStart: string; 
           <span className="size-3 rounded-sm bg-rose/70" /> Busy
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-3 rounded-sm border-2 border-brand bg-brand/20" /> Suggested time
+          <span className="size-3 rounded-sm border border-brand bg-brand/20" /> Suggested time
         </span>
       </p>
     </div>
@@ -287,12 +287,12 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
   const askPimon = `Find a time for a ${duration}-minute meeting with ${names.join(', ') || 'my team'}`
 
   return (
-    <section className="panel p-5" aria-label="Find a time">
+    <section className="tile-4 bento p-4" aria-label="Find a time">
       <div className="flex items-center gap-2">
-        <CalendarClock className="size-5 text-brand-text" />
-        <h2 className="text-lg font-extrabold">Find a time</h2>
+        <CalendarClock className="size-4 text-brand-text" />
+        <h2 className="text-xs font-bold tracking-wider uppercase">Find a time</h2>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">Pick colleagues and Pimon’s scheduler finds the best times when everyone is free, in everyone’s working hours.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Pimon’s scheduler finds when everyone is free, in their working hours.</p>
 
       <form onSubmit={search} className="mt-4 space-y-4" noValidate>
         <div className="space-y-1.5">
@@ -306,14 +306,14 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
             emptyText="No colleagues here yet. Invite people from the People page to find a time together."
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 space-y-1.5">
             <Label htmlFor="find-duration">Length</Label>
             <select
               id="find-duration"
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value))}
-              className="h-11 w-full rounded-[10px] border-[1.5px] border-input bg-card px-3 text-sm outline-none focus-visible:border-brand"
+              className="h-11 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-brand"
             >
               {DURATIONS.map((d) => (
                 <option key={d} value={d}>
@@ -332,26 +332,26 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
           </div>
         </div>
         {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-        <Button type="submit" disabled={searching}>
+        <Button type="submit" disabled={searching} className="w-full">
           <Search /> {searching ? 'Checking calendars…' : 'Find times'}
         </Button>
       </form>
 
       {result && (
-        <div className="mt-6 border-t border-border pt-5">
+        <div className="mt-5 border-t border-edge/60 pt-4">
           {result.slots.slots.length > 0 ? (
             <>
               <h3 className="text-sm font-bold">Best times</h3>
-              <ul className="mt-3 grid gap-3 md:grid-cols-3">
+              <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
                 {result.slots.slots.map((slot, i) => {
                   const { day, time } = spanText(slot.start, slot.end, tz)
                   return (
-                    <li key={slot.start} className={cn('rounded-xl border-[1.5px] p-3.5', i === 0 ? 'border-ink-edge bg-brand-soft shadow-[0_3px_0_var(--ink-pop)]' : 'border-edge bg-card')}>
+                    <li key={slot.start} className={cn('rounded-xl border bg-card p-3', i === 0 ? 'border-mint shadow-[var(--shadow-1)]' : 'border-edge')}>
                       <p className="text-xs font-bold text-muted-foreground uppercase">
                         {day}
-                        {i === 0 && <span className="ml-2 rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-primary-foreground normal-case">Best</span>}
+                        {i === 0 && <span className="ml-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] text-mint normal-case">Best</span>}
                       </p>
-                      <p className="mt-1 font-heading text-lg font-extrabold tabular-nums">{time}</p>
+                      <p className="mt-0.5 font-heading text-base font-extrabold tabular-nums">{time}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{slot.reason}</p>
                       <Button
                         size="sm"
@@ -372,7 +372,7 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
               </ul>
             </>
           ) : (
-            <div className="rounded-xl border-[1.5px] border-edge bg-muted/50 p-4">
+            <div className="rounded-xl border border-edge bg-muted/50 p-4">
               <p className="font-bold">No time works for everyone in this range</p>
               {result.slots.closest ? (
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -398,7 +398,7 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
 
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
             <Clock className="size-4 text-muted-foreground" />
-            <p className="flex-1 text-sm text-muted-foreground">“Add to calendar” puts it on Skedula’s calendar for everyone picked. Email invites and Google/Outlook come with booking.</p>
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">“Add to calendar” puts it on Skedula’s calendar for everyone picked. Email invites and Google/Outlook come with booking.</p>
             <Button variant="outline" size="sm" nativeButton={false} render={<Link to={`/app/pimon?ask=${encodeURIComponent(askPimon)}`} />}>
               <Sparkles /> Ask Pimon
             </Button>
@@ -409,16 +409,13 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
   )
 }
 
-const TABS = ['schedule', 'find', 'settings'] as const
-type Tab = (typeof TABS)[number]
-
 export default function Calendar() {
   usePageTitle('Calendar')
   const [data, setData] = useState<MyCalendar | null>(null)
-  // The tab lives in the URL (?tab=find), so links and the back button work.
+  // Old links (?tab=find / ?tab=settings) still land on the right thing.
   const [params, setParams] = useSearchParams()
-  const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'schedule'
-  const setTab = (next: Tab) => setParams(next === 'schedule' ? {} : { tab: next }, { replace: true })
+  const [settingsOpen, setSettingsOpen] = useState(params.get('tab') === 'settings')
+  const findRef = useRef<HTMLDivElement>(null)
   // The add/edit dialog, and a counter that makes the calendar reload after a save.
   const [draft, setDraft] = useState<EntryDraft | null>(null)
   const [version, setVersion] = useState(0)
@@ -431,19 +428,27 @@ export default function Calendar() {
       .catch((err) => toast.error(apiErrorMessage(err, 'Couldn’t load your calendar settings.')))
   }, [])
 
+  const wantsFind = params.get('tab') === 'find'
+  useEffect(() => {
+    if (data && wantsFind) findRef.current?.scrollIntoView({ block: 'start' })
+  }, [data, wantsFind])
+
+  const openSettings = (open: boolean) => {
+    setSettingsOpen(open)
+    if (!open && params.get('tab')) setParams({}, { replace: true })
+  }
+
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-[96rem]">
       <PageHeader
         title="Calendar"
         subtitle="Your meetings, your working hours, and the best times to meet."
         actions={
           data && (
             <div className="flex gap-2">
-              {tab !== 'find' && (
-                <Button variant="outline" className="hidden sm:inline-flex" onClick={() => setTab('find')}>
-                  <CalendarClock /> Find a time
-                </Button>
-              )}
+              <Button variant="outline" onClick={() => openSettings(true)}>
+                <Settings2 /> <span className="hidden sm:inline">Calendar settings</span>
+              </Button>
               <Button onClick={() => create()}>
                 <CalendarPlus /> New event
               </Button>
@@ -452,35 +457,37 @@ export default function Calendar() {
         }
       />
       {!data ? (
-        <div className="space-y-4">
-          <Skeleton className="h-10 w-80 max-w-full rounded-xl" />
-          <Skeleton className="h-[28rem] rounded-xl" />
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <Skeleton className="h-[32rem] rounded-xl" />
+          <Skeleton className="h-80 rounded-xl" />
         </div>
       ) : (
-        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-5">
-          <TabsList className="w-full sm:w-fit">
-            <TabsTrigger value="schedule">My calendar</TabsTrigger>
-            <TabsTrigger value="find">Find a time</TabsTrigger>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
-          </TabsList>
-          <TabsContent value="schedule">
-            <MySchedule key={data.timeZone + data.workingHours.start + data.workingHours.end + data.workingHours.days.join()} me={data}
-              onOpenSettings={() => setTab('settings')}
-              onCreate={create}
-              onEdit={(event) => setDraft(draftFrom(event, data.timeZone))}
-              version={version}
-            />
-          </TabsContent>
-          <TabsContent value="find">
-            <FindATime me={data} onBook={create} />
-          </TabsContent>
-          <TabsContent value="settings">
-            <div className="grid items-start gap-5 lg:grid-cols-2">
-              <ConnectionCard data={data} />
-              <WorkingHoursCard key={data.timeZone + data.workingHours.start} data={data} onSaved={setData} />
+        // Find a time leads the calendar's side column (design 10): beside it on wide screens, below it otherwise.
+        <MySchedule
+          key={data.timeZone + data.workingHours.start + data.workingHours.end + data.workingHours.days.join()}
+          me={data}
+          onOpenSettings={() => openSettings(true)}
+          onCreate={create}
+          onEdit={(event) => setDraft(draftFrom(event, data.timeZone))}
+          version={version}
+          side={
+            <div ref={findRef} className="scroll-mt-6">
+              <FindATime me={data} onBook={create} />
             </div>
-          </TabsContent>
-        </Tabs>
+          }
+        />
+      )}
+      {data && (
+        <Sheet open={settingsOpen} onOpenChange={openSettings}>
+          <SheetContent side="right" className="w-[28rem] max-w-[94vw] overflow-y-auto p-5 sm:max-w-[28rem]">
+            <SheetHeader className="p-0">
+              <SheetTitle>Calendar settings</SheetTitle>
+              <SheetDescription>Your connected calendar and the hours Pimon may book you in.</SheetDescription>
+            </SheetHeader>
+            <ConnectionCard data={data} />
+            <WorkingHoursCard key={data.timeZone + data.workingHours.start} data={data} onSaved={setData} />
+          </SheetContent>
+        </Sheet>
       )}
       {data && (
         <EntryDialog
@@ -490,7 +497,6 @@ export default function Calendar() {
           onSaved={() => {
             setDraft(null)
             setVersion((v) => v + 1)
-            setTab('schedule')
           }}
         />
       )}

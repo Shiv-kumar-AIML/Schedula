@@ -10,6 +10,7 @@ is **Built** (in the code today) or **Planned**.
 
 | # | Document | Read it when you need to know… |
 |---|---|---|
+| 00 | [Master blueprint](00_BLUEPRINT.md) | the whole system on one page: requirements, business model, architecture, OOP design, DB schema & maintenance, Redis, every API, security, workflows, build plan, open decisions |
 | 01 | [Product scope](01_PRODUCT_SCOPE.md) | what Skedula is, who it's for, what is in and out of scope |
 | 02 | [User flows](02_USER_FLOWS.md) | step by step: sign-in, team, scheduling, interview, meeting room |
 | 03 | [Architecture](03_ARCHITECTURE.md) | the services, how they talk, realtime, video, storage |

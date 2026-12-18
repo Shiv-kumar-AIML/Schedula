@@ -20,15 +20,11 @@ export default function AuthShell({ title, subtitle, children }: { title: string
         </div>
       </div>
 
-      {/* The orb keeps the auth pages in the same world as the landing page. */}
-      <div className="relative hidden flex-col items-center justify-center gap-6 overflow-hidden border-l border-edge bg-block-1 p-10 lg:flex">
-        {/* A faint dot grid behind the orb: the bento "paper". */}
-        <div aria-hidden className="absolute inset-0 opacity-40 [background-image:radial-gradient(var(--edge)_1px,transparent_1px)] [background-size:22px_22px]" />
-        <LazyOrb mood="idle" ring className="relative aspect-[4/3] w-[min(90%,34rem)]" />
-        <div className="tile-4 bento relative max-w-sm bg-card p-5 text-center">
-          <p className="font-heading text-lg font-extrabold">“Kal AI team ke saath 30 min ki meeting set karo.”</p>
-          <p className="mt-2 text-sm text-muted-foreground">Pimon checks everyone’s calendar, finds the time and asks before sending the invite.</p>
-        </div>
+      {/* Design screen 02: the right half sells what's waiting inside — Pimon's orb and one request. */}
+      <div className="relative hidden flex-col items-center justify-center overflow-hidden border-l border-edge bg-[linear-gradient(180deg,var(--block-4),transparent_75%)] p-10 text-center lg:flex">
+        <LazyOrb mood="idle" className="aspect-square w-[min(40%,11rem)]" />
+        <p className="mt-7 max-w-sm text-2xl leading-snug font-bold tracking-[-0.02em]">“Kal AI team ke saath 30 min ki meeting set karo.”</p>
+        <p className="mt-3 max-w-sm text-muted-foreground">Pimon reads everyone’s calendar, stays inside working hours and asks before it books.</p>
       </div>
     </div>
   )

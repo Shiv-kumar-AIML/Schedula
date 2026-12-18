@@ -12,6 +12,8 @@ import { ensureCsrfCookie } from './middleware/csrf';
 import appRoutes from './routes/app';
 import { initRealtime } from './realtime/socket';
 import { typingRecipients } from './services/ChatService';
+import { startMaintenance, stopMaintenance } from './jobs/scheduler';
+import { closeRedis } from './lib/redis';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -90,8 +92,25 @@ if (require.main === module) {
   const server = http.createServer(app);
   initRealtime(server, allowedOrigins, typingRecipients);
   server.listen(port, () => {
-    console.log(`Skedula API listening on port ${port} (REST + realtime)`);
+    console.log(`Skedula API listening on port ${port} (REST + realtime${process.env.REDIS_URL ? ', Redis' : ''})`);
   });
+  startMaintenance().catch((error) => console.error('Maintenance jobs did not start:', error));
+
+  // Finish in-flight work on deploy/restart: stop taking jobs, then close connections.
+  let closing = false;
+  const shutdown = (signal: string) => {
+    if (closing) return;
+    closing = true;
+    console.log(`${signal} received, shutting down`);
+    const force = setTimeout(() => process.exit(1), 10_000);
+    force.unref();
+    server.close();
+    void stopMaintenance()
+      .then(closeRedis)
+      .finally(() => process.exit(0));
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 export default app;

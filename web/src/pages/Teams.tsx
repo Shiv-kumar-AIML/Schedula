@@ -81,6 +81,26 @@ function CreateTeamDialog({ open, onOpenChange, onCreated }: { open: boolean; on
 
 const TILES = ['tile-1', 'tile-2', 'tile-3'] as const
 
+// Teams you're not in: a compact list (design 07). Leads add people, so it opens the team.
+function OtherTeamRow({ team }: { team: TeamSummary }) {
+  return (
+    <li>
+      <Link to={`/app/teams/${team.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60">
+        <TeamGlyph seed={team.id} name={team.name} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{team.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {team.memberCount} {team.memberCount === 1 ? 'person' : 'people'}
+            {team.leads[0] && ` · Lead: ${team.leads.map((l) => l.name).join(', ')}`}
+          </span>
+        </span>
+        <span className="hidden max-w-xs truncate text-sm text-muted-foreground md:block">{team.description}</span>
+        <span className="shrink-0 rounded-[10px] border border-edge bg-card px-3 py-1 text-xs font-bold">View</span>
+      </Link>
+    </li>
+  )
+}
+
 function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
   const navigate = useNavigate()
   const openChannel = async (event: MouseEvent) => {
@@ -96,20 +116,24 @@ function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-bold">{team.name}</h2>
           <p className="text-xs text-muted-foreground">
-            {team.memberCount} {team.memberCount === 1 ? 'person' : 'people'}
-            {team.leads[0] && ` · ${team.myRole === 'LEAD' ? 'you lead' : `${team.leads[0].name.split(' ')[0]} leads`}`}
+            {team.myRole === 'LEAD' ? 'You lead it' : team.leads[0] ? `${team.leads[0].name.split(' ')[0]} leads` : 'No lead yet'}
           </p>
         </div>
         {team.myRole && (
-          <span className="shrink-0 rounded-full border-[1.5px] border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{team.myRole === 'LEAD' ? 'Lead' : 'Member'}</span>
+          <span className="shrink-0 rounded-full border border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{team.myRole === 'LEAD' ? 'Lead' : 'Member'}</span>
         )}
       </div>
       <p className="mt-3 line-clamp-2 min-h-10 text-sm text-muted-foreground">{team.description || 'No description yet.'}</p>
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-edge/40 pt-3">
-        <div className="flex -space-x-2">
-          {(team.preview ?? team.leads).slice(0, 4).map((person) => (
-            <PersonAvatar key={person.userId} person={person} className="size-7 ring-2 ring-card" />
-          ))}
+        <div className="flex items-center gap-2">
+          <div className="flex -space-x-2">
+            {(team.preview ?? team.leads).slice(0, 4).map((person) => (
+              <PersonAvatar key={person.userId} person={person} className="size-7 ring-2 ring-card" />
+            ))}
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {team.memberCount} {team.memberCount === 1 ? 'person' : 'people'}
+          </span>
         </div>
         {team.myRole && (
           <Button variant="outline" size="sm" onClick={openChannel}>
@@ -144,7 +168,7 @@ export default function Teams() {
   const others = teams?.filter((t) => !t.myRole) ?? []
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Teams"
         subtitle="Small groups inside your workspace. One person can be in many. Pimon uses them when you say “my team”."
@@ -185,11 +209,11 @@ export default function Teams() {
           {others.length > 0 && (
             <section>
               <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Other teams in the workspace</h2>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {others.map((team, i) => (
-                  <TeamCard key={team.id} team={team} index={i + mine.length} />
+              <ul className="panel divide-y divide-border overflow-hidden">
+                {others.map((team) => (
+                  <OtherTeamRow key={team.id} team={team} />
                 ))}
-              </div>
+              </ul>
             </section>
           )}
         </div>

@@ -44,7 +44,7 @@ export default function Composer({ value, onChange, onSubmit, disabled, placehol
       <form
         onSubmit={submit}
         className={cn(
-          'flex items-end gap-2 rounded-xl border-[1.5px] border-edge bg-card p-2 shadow-[0_3px_0_var(--pop)] transition-[box-shadow,border-color] focus-within:border-brand focus-within:shadow-[0_3px_0_var(--brand)]',
+          'flex items-end gap-2 rounded-xl border border-edge bg-card p-2 shadow-[var(--shadow-1)] transition-[box-shadow,border-color] focus-within:border-brand focus-within:shadow-[0_0_0_3px_var(--brand-soft)]',
           speech.listening && 'border-mint',
         )}
       >

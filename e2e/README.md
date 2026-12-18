@@ -16,9 +16,11 @@ npm run cleanup
 | `pimon.mjs [runs]` | Pimon's truthfulness with the real model, repeated: real teams via tools, follow-ups looked up (no invented names), exact name matching, never claims a booking, Hinglish, unknown people |
 | `ui.cjs` | Every page on desktop and phone (no sideways scroll, no JS errors), dev sign-in, teams, people, invite validation, team chat, Pimon chat with tool chips, phone menu, sign out |
 | `chat.mjs` | Company-domain lock (personal email, outside invites, forwarded links), team channels, live push over Socket.IO, unread/read, typing, replies, reactions, edit/delete rights, history paging, files (type by content, cross-company 404), direct messages, groups, losing access when removed from a team, socket refuses strangers and other websites |
+| `scale.mjs` | Two API instances behind one Redis (start `api-2` first: `docker compose -f docker-compose.local.yml --profile scale up -d api-2`): a session works on both, presence and live messages cross instances, one rate-limit budget, offline only when the last tab anywhere closes |
 
 Run them after each phase before moving on. `api.mjs` expects a clean slate (run cleanup first).
 
 The suites sign in many times. With the production default (`AUTH_RATE_LIMIT_MAX=20` per 15
 minutes) the sign-in limiter answers 429 part-way through. That's the limiter working. Local
-`api/.env` uses 100.
+`api/.env` uses 100. With Redis the counters are shared and survive an api restart; to reset
+them: `docker exec skedula_redis_local sh -c 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning --scan --pattern "rl:*" | xargs -r redis-cli -a "$REDIS_PASSWORD" --no-auth-warning del'`.

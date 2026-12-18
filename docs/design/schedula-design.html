@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schedula SaaS design</title>
+<style>
+:root{--brand:#5b5bf6;--brand-soft:rgba(91,91,246,.10);--brand-text:#4338ca;--violet:#9333ea;--cyan:#06b6d4;--wood:#f59e0b;--wood-text:#b45309;--mint:#059669;--danger:#dc2626;--ink:#0b1020;--muted:#5b6478;--bg:rgba(255,255,255,.30);--card:rgba(255,255,255,.62);--soft:rgba(255,255,255,.45);--side:rgba(255,255,255,.40);--line:rgba(15,23,42,.06);--edge:rgba(15,23,42,.09);--inkedge:rgba(15,23,42,.09);--pop:transparent;--b1:rgba(245,158,11,.10);--b2:rgba(16,185,129,.10);--b3:rgba(236,72,153,.09);--b4:rgba(124,58,237,.09);--stage:#eef0fb;--sh1:0 1px 2px rgba(15,23,42,.04),0 6px 20px -8px rgba(30,27,75,.12),inset 0 1px 0 rgba(255,255,255,.7);--sh2:0 40px 80px -24px rgba(49,46,129,.35),inset 0 1px 0 rgba(255,255,255,.6);--glow:rgba(91,91,246,.22);--aur:radial-gradient(60% 55% at 8% 0%,rgba(99,102,241,.32) 0,transparent 70%),radial-gradient(50% 50% at 100% 10%,rgba(168,85,247,.28) 0,transparent 70%),radial-gradient(55% 55% at 55% 110%,rgba(34,211,238,.24) 0,transparent 70%),radial-gradient(40% 40% at 30% 70%,rgba(236,72,153,.10) 0,transparent 70%),#f3f4fd}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--brand:#8b8cff;--brand-soft:rgba(139,140,255,.16);--brand-text:#b4b8ff;--violet:#c084fc;--cyan:#22d3ee;--wood:#fbbf24;--wood-text:#fcd34d;--mint:#34d399;--danger:#f87171;--ink:#eef0f7;--muted:#9aa3b8;--bg:rgba(255,255,255,.015);--card:rgba(255,255,255,.05);--soft:rgba(255,255,255,.035);--side:rgba(255,255,255,.025);--line:rgba(255,255,255,.06);--edge:rgba(255,255,255,.10);--inkedge:rgba(255,255,255,.10);--pop:transparent;--b1:rgba(251,191,36,.10);--b2:rgba(52,211,153,.10);--b3:rgba(244,114,182,.10);--b4:rgba(167,139,250,.12);--stage:#06070d;--sh1:0 1px 2px rgba(0,0,0,.4),0 10px 30px -12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);--sh2:0 50px 100px -30px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.07);--glow:rgba(139,140,255,.30);--aur:radial-gradient(60% 55% at 8% 0%,rgba(99,102,241,.38) 0,transparent 70%),radial-gradient(50% 50% at 100% 10%,rgba(168,85,247,.30) 0,transparent 70%),radial-gradient(55% 55% at 55% 110%,rgba(34,211,238,.18) 0,transparent 70%),radial-gradient(40% 40% at 30% 70%,rgba(236,72,153,.08) 0,transparent 70%),#07080f}}
+:root[data-theme="dark"]{--brand:#8b8cff;--brand-soft:rgba(139,140,255,.16);--brand-text:#b4b8ff;--violet:#c084fc;--cyan:#22d3ee;--wood:#fbbf24;--wood-text:#fcd34d;--mint:#34d399;--danger:#f87171;--ink:#eef0f7;--muted:#9aa3b8;--bg:rgba(255,255,255,.015);--card:rgba(255,255,255,.05);--soft:rgba(255,255,255,.035);--side:rgba(255,255,255,.025);--line:rgba(255,255,255,.06);--edge:rgba(255,255,255,.10);--inkedge:rgba(255,255,255,.10);--pop:transparent;--b1:rgba(251,191,36,.10);--b2:rgba(52,211,153,.10);--b3:rgba(244,114,182,.10);--b4:rgba(167,139,250,.12);--stage:#06070d;--sh1:0 1px 2px rgba(0,0,0,.4),0 10px 30px -12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);--sh2:0 50px 100px -30px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.07);--glow:rgba(139,140,255,.30);--aur:radial-gradient(60% 55% at 8% 0%,rgba(99,102,241,.38) 0,transparent 70%),radial-gradient(50% 50% at 100% 10%,rgba(168,85,247,.30) 0,transparent 70%),radial-gradient(55% 55% at 55% 110%,rgba(34,211,238,.18) 0,transparent 70%),radial-gradient(40% 40% at 30% 70%,rgba(236,72,153,.08) 0,transparent 70%),#07080f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--aur);background-attachment:fixed;color:var(--ink);font:14.5px/1.55 "Inter","InterVariable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01";overflow-x:hidden}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);border:1px solid var(--edge);border-radius:5px;padding:1px 5px}
+a{color:var(--brand-text)}
+</style>
+</head>
+<body>
+<header>
+<div style="max-width:1200px;margin:0 auto;padding:48px 16px 28px">
+<p style="margin:0 0 14px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--brand-text);background:var(--brand-soft);padding:5px 12px;border-radius:999px">Product design · 16 screens + system workflow · built from the repo's code and docs</p>
+<h1 style="margin:0;font-size:clamp(36px,7vw,64px);line-height:1.02;letter-spacing:-.03em;font-weight:700">Schedula, the <span style="background:linear-gradient(90deg,var(--brand),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent">full SaaS platform</span></h1>
+<p style="margin:16px 0 0;max-width:720px;font-size:clamp(16px,2.2vw,19px);color:var(--muted)">Every page of the app in a glass design system: frosted translucent panels over an indigo, violet and cyan aurora, the Inter typeface, hairline borders and a full dark mode. It covers the routes that exist in <code>App.tsx</code> today, plus the Meeting room, Meetings history, Meeting recap, Documents library, Settings and Pricing screens a full SaaS needs. The last page explains how the whole system works, with diagrams of which part talks to which.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px;font-weight:600"><span class="st b" style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:3px 9px;border:1px solid var(--mint);color:var(--mint);background:var(--b2)">Built</span><span style="color:var(--muted)">in the code today</span><span style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:3px 9px;border:1px solid var(--wood);color:var(--wood-text);background:var(--b1)">Planned</span><span style="color:var(--muted)">on the roadmap</span><span style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:3px 9px;border:1px solid var(--brand);color:var(--brand-text);background:var(--brand-soft)">New design</span><span style="color:var(--muted)">added for the full SaaS</span></div>
+<nav style="display:flex;flex-wrap:wrap;gap:8px;margin-top:24px">
+<a href="#s1" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">01 Landing</a>
+<a href="#s2" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">02 Sign in</a>
+<a href="#s3" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">03 Onboarding</a>
+<a href="#s4" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">04 Home</a>
+<a href="#s5" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">05 Pimon</a>
+<a href="#s6" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">06 Chat</a>
+<a href="#s7" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">07 Teams</a>
+<a href="#s8" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">08 Team detail</a>
+<a href="#s9" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">09 People</a>
+<a href="#s10" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">10 Calendar</a>
+<a href="#s11" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">11 Meeting room</a>
+<a href="#s12" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">12 Meetings &amp; history</a>
+<a href="#s13" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">13 Meeting recap</a>
+<a href="#s14" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">14 Documents</a>
+<a href="#s15" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">15 Settings</a>
+<a href="#s16" style="text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">16 Pricing</a>
+<a href="#s17" style="text-decoration:none;color:#ffffff;background:linear-gradient(135deg,var(--brand),var(--violet));border:1px solid var(--edge);box-shadow:0 8px 20px -8px var(--glow);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700">17 System workflow →</a>
+</nav>
+</div>
+</header>
+
+<style>
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+.screen{padding:28px 0 36px}
+.label{display:flex;align-items:baseline;gap:12px;margin:0 0 6px}
+.label .n{font:600 12px/1 ui-monospace,Menlo,monospace;color:var(--brand-text);background:var(--brand-soft);border-radius:6px;padding:4px 7px}
+.label h2{margin:0;font-size:clamp(22px,3.4vw,30px);letter-spacing:-.02em}
+.route{font:600 12px ui-monospace,Menlo,monospace;color:var(--muted);background:var(--soft);padding:2px 8px;border-radius:6px}
+.why{margin:0 0 16px;color:var(--muted);max-width:760px}
+.st{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:3px 9px;border:1px solid}
+.st.b{color:var(--mint);border-color:var(--mint);background:var(--b2)}
+.st.p{color:var(--wood-text);border-color:var(--wood);background:var(--b1)}
+.st.n{color:var(--brand-text);border-color:var(--brand);background:var(--brand-soft)}
+.scroller{overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+.frame{min-width:1000px;border:1px solid var(--edge);border-radius:14px;box-shadow:var(--sh2);background:var(--bg);overflow:hidden}
+.bar{display:flex;align-items:center;gap:7px;padding:10px 14px;background:var(--soft);border-bottom:1px solid var(--edge)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--edge)}
+.dot:nth-child(1){background:#ff5f57}.dot:nth-child(2){background:#febc2e}.dot:nth-child(3){background:#28c840}
+.url{margin:0 auto;flex:1;max-width:380px;text-align:center;background:var(--card);border:1px solid var(--edge);border-radius:7px;padding:3px 10px;font:12px ui-monospace,Menlo,monospace;color:var(--muted)}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:620px}
+.side{background:var(--side);border-right:1px solid var(--edge);padding:14px 12px;display:flex;flex-direction:column;gap:2px}
+.wm{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16.5px;letter-spacing:-.02em;padding:4px 8px 14px}
+.logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--brand),var(--violet));box-shadow:0 4px 12px -2px var(--glow),inset 0 1px 0 rgba(255,255,255,.3)}
+.ws{display:flex;align-items:center;gap:10px;border:1px solid var(--edge);background:var(--card);border-radius:10px;padding:7px 8px;margin-bottom:14px;box-shadow:var(--sh1)}
+.ws .sq{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--brand),var(--violet));color:#ffffff;display:grid;place-items:center;font-weight:700;font-size:11.5px}
+.ws b{display:block;font-size:13px;font-weight:600}.ws small{color:var(--muted);font-size:11.5px}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.nav i{font-style:normal;width:18px;display:grid;place-items:center;opacity:.85}
+.nav.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--sh1);outline:1px solid var(--edge)}
+.nav.on i{color:var(--brand);opacity:1}
+.nav .cnt{margin-left:auto;background:var(--brand-soft);color:var(--brand-text);border-radius:6px;font-size:11px;font-weight:700;padding:0 6px;line-height:18px}
+.sub{margin:16px 10px 4px;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.me{margin-top:auto;border-top:1px solid var(--edge);padding-top:12px;display:flex;align-items:center;gap:10px;font-size:13px}
+.me b{font-weight:600}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:11.5px;color:#ffffff;flex:none;box-shadow:0 0 0 2px var(--card)}
+.main{padding:26px 30px;min-width:0;background:var(--bg)}
+.bento{border:1px solid var(--edge);border-radius:12px;box-shadow:var(--sh1);background:var(--card)}
+.panel{border:1px solid var(--edge);border-radius:12px;background:var(--card);box-shadow:var(--sh1)}
+.t1,.t2,.t3,.t4{background:var(--card)}
+.t4.bento{background:linear-gradient(180deg,var(--b4),var(--card) 70%)}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--brand);color:#ffffff;border:1px solid transparent;box-shadow:0 1px 2px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.18);border-radius:8px;padding:7px 13px;font-weight:600;font-size:13px}
+.btn.o{background:var(--card);color:var(--ink);border:1px solid var(--edge);box-shadow:var(--sh1)}
+.btn.sm{padding:4px 10px;font-size:12px}
+.chip{display:inline-block;border:1px solid var(--edge);background:var(--card);border-radius:7px;padding:3px 10px;font-size:12.5px;font-weight:500}
+.ttl{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;margin:0 0 12px;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.mut{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px}
+.input{border:1px solid var(--edge);background:var(--card);border-radius:9px;padding:9px 12px;color:var(--muted);font-size:13.5px;box-shadow:var(--sh1)}
+.orb{border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.9) 0 6%,transparent 28%),radial-gradient(circle at 30% 40%,var(--brand) 0,transparent 62%),radial-gradient(circle at 72% 72%,var(--violet) 0,transparent 62%),radial-gradient(circle at 70% 25%,#22d3ee 0,transparent 45%),var(--brand-soft);box-shadow:0 18px 40px -12px var(--glow),inset 0 -8px 24px rgba(0,0,0,.15)}
+.badge{display:inline-block;font-size:11px;font-weight:600;border-radius:6px;padding:1px 7px}
+.bg-mint{background:var(--b2);color:var(--mint)}.bg-wood{background:var(--b1);color:var(--wood-text)}.bg-teal{background:var(--brand-soft);color:var(--brand-text)}
+h3{margin:0;font-weight:700}
+b{font-weight:600}
+/* Glass layer */
+.frame{background:var(--aur);position:relative}
+.bar{background:var(--soft);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%)}
+.side,.panel,.bento,.input,.chip,.btn.o,.ws,.nav.on,.url,.dg,.step,.ent,.tbl,.tag{backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%)}
+.main{background:transparent}
+.side{border-right-color:var(--edge)}
+.bento,.panel{border-color:var(--edge)}
+.btn{background:linear-gradient(135deg,var(--brand),var(--violet));box-shadow:0 8px 20px -8px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn.o{background:var(--card)}
+.nav.on{background:linear-gradient(90deg,var(--brand-soft),transparent);outline:1px solid var(--edge)}
+.glowtxt{background:linear-gradient(90deg,var(--brand),var(--violet),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi{padding:14px 16px}.kpi b{display:block;font-size:24px;letter-spacing:-.02em;margin-top:2px}.kpi small{color:var(--muted);font-size:12px}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--violet))}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 8px;border:1px solid var(--edge);background:var(--soft)}
+.ftype{width:34px;height:40px;border-radius:7px;display:grid;place-items:end center;padding-bottom:5px;font:700 9.5px/1 ui-monospace,Menlo,monospace;color:#fff;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+</style>
+<section class="screen" id="s1">
+<div class="wrap">
+<div class="label"><span class="n">01</span><h2>Landing page</h2><span class="route">/</span><span class="st b">Built</span></div>
+<p class="why">The public front door. One sentence in, a booked meeting out. The hero shows Pimon's confirm card so the promise is visible before sign up.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app</span></div>
+<div style="padding:18px 40px;display:flex;align-items:center;gap:28px;border-bottom:1px solid var(--line)">
+<div class="wm" style="padding:0"><span class="logo"></span>Schedula</div>
+<span class="mut" style="font-weight:600;font-size:14px">Product</span><span class="mut" style="font-weight:600;font-size:14px">How it works</span><span class="mut" style="font-weight:600;font-size:14px">Pricing</span><span class="mut" style="font-weight:600;font-size:14px">Docs</span>
+<span style="margin-left:auto" class="btn o">Sign in</span><span class="btn">Get started</span>
+</div>
+<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:40px;padding:54px 40px 40px;align-items:center">
+<div>
+<span class="badge bg-teal" style="font-size:12px;padding:4px 12px">Meet Pimon, your scheduling teammate</span>
+<h3 style="font-size:52px;line-height:1.02;letter-spacing:-.035em;margin:16px 0 0">From one sentence<br>to a <span style="background:linear-gradient(90deg,var(--brand),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent">booked meeting</span>.</h3>
+<p class="mut" style="font-size:17px;max-width:460px;margin:16px 0 22px">Ask in plain words. Pimon checks everyone's Google or Microsoft calendar, finds the time and hosts the call in Schedula's own video room.</p>
+<div class="row"><span class="btn" style="padding:12px 18px;font-size:15px">Create your workspace</span><span class="btn o" style="padding:11px 18px;font-size:15px">Watch the demo</span></div>
+<div class="row" style="gap:18px;margin-top:22px;font-size:13px;font-weight:600" ><span>✓ Google &amp; Microsoft calendars</span><span>✓ Only your domain can join</span><span>✓ Nothing sent without your OK</span></div>
+</div>
+<div class="bento t4" style="padding:22px">
+<div class="row" style="margin-bottom:14px"><div class="orb" style="width:42px;height:42px"></div><div><b>Pimon</b><div class="mut" style="font-size:12.5px">Checked 5 calendars · 2 seconds</div></div></div>
+<div class="panel" style="padding:12px 14px;margin-bottom:12px;font-size:14px">"Set up a design review with the Dev team kal 3 baje"</div>
+<div class="bento" style="background:var(--card);padding:16px">
+<div class="row" style="justify-content:space-between"><b>Design review with the Dev team</b><span class="badge bg-wood">Needs your OK</span></div>
+<div class="mut" style="font-size:13.5px;margin:6px 0 12px">Wed, 16 Dec · 3:00 to 3:45 PM · Schedula room</div>
+<div class="row" style="margin-bottom:14px"><span class="av" style="background:#4f46e5">AM</span><span class="av" style="background:#db2777;margin-left:-14px">PS</span><span class="av" style="background:#059669;margin-left:-14px">RV</span><span class="av" style="background:#0284c7;margin-left:-14px">NG</span><span class="mut" style="font-size:13px">5 people · all free</span></div>
+<div class="row"><span class="btn">Book it</span><span class="btn o">Try another time</span></div>
+</div>
+</div>
+</div>
+<div style="padding:10px 40px 44px">
+<p class="ttl mut" style="justify-content:center;margin-bottom:18px">Everything your team needs</p>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+<div class="bento t1" style="padding:18px"><b>Team chat</b><p class="mut" style="font-size:13.5px;margin:6px 0 0">Every team gets its own channel. DMs, groups and files.</p></div>
+<div class="bento t2" style="padding:18px"><b>Pimon scheduling</b><p class="mut" style="font-size:13.5px;margin:6px 0 0">Ask in plain words. Pimon finds the time.</p></div>
+<div class="bento t3" style="padding:18px"><b>Meeting room</b><p class="mut" style="font-size:13.5px;margin:6px 0 0">Video with the meeting's documents at hand.</p></div>
+<div class="bento t4" style="padding:18px"><b>Answers from your docs</b><p class="mut" style="font-size:13.5px;margin:6px 0 0">Pimon answers in the call, with the source.</p></div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s2">
+<div class="wrap">
+<div class="label"><span class="n">02</span><h2>Sign in</h2><span class="route">/sign-in</span><span class="st b">Built</span></div>
+<p class="why">Work Google or Microsoft account only, matching <code>ProviderButtons</code> and <code>AuthShell</code>. The right half sells what's waiting inside.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/sign-in</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;min-height:540px">
+<div style="padding:44px 64px;display:flex;flex-direction:column;justify-content:center">
+<div class="wm" style="padding:0 0 28px"><span class="logo"></span>Schedula</div>
+<h3 style="font-size:32px;letter-spacing:-.02em">Sign in to Schedula</h3>
+<p class="mut" style="margin:6px 0 26px">Use your work Google or Microsoft account.</p>
+<div class="btn o" style="justify-content:center;padding:12px;font-size:15px;margin-bottom:10px"><b style="color:#4285f4">G</b> Continue with Google</div>
+<div class="btn o" style="justify-content:center;padding:12px;font-size:15px"><b style="color:#00a4ef">▦</b> Continue with Microsoft</div>
+<p class="mut" style="font-size:12.5px;margin-top:22px">By continuing you agree to the Terms and Privacy Policy. Only people with your company's email domain can join your workspace.</p>
+</div>
+<div class="t4" style="border-left:2px solid var(--inkedge);padding:44px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+<div class="orb" style="width:150px;height:150px"></div>
+<h3 style="font-size:24px;margin-top:22px;max-width:340px">"Find 30 minutes with Priya and Rohan this week"</h3>
+<p class="mut" style="max-width:340px">Pimon reads both calendars, stays inside working hours and asks before it books.</p>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s3">
+<div class="wrap">
+<div class="label"><span class="n">03</span><h2>Onboarding</h2><span class="route">/onboarding</span><span class="st b">Built</span></div>
+<p class="why">Signed in, no workspace yet. Join the invite that's waiting, or start a new company workspace. Three short steps.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/onboarding</span></div>
+<div style="padding:40px;display:grid;place-items:center;min-height:540px">
+<div style="width:560px">
+<div class="row" style="gap:6px;margin-bottom:22px"><span style="flex:1;height:6px;border-radius:9px;background:var(--brand)"></span><span style="flex:1;height:6px;border-radius:9px;background:var(--edge)"></span><span style="flex:1;height:6px;border-radius:9px;background:var(--edge)"></span></div>
+<p class="mut" style="font-size:13px;font-weight:700;margin:0">Step 1 of 3 · Workspace</p>
+<h3 style="font-size:30px;letter-spacing:-.02em;margin:4px 0 20px">Start your company's workspace</h3>
+<div class="bento t2" style="padding:16px;margin-bottom:18px"><div class="row"><span class="ws" style="margin:0;border:0;padding:0"><span class="sq" style="background:var(--mint)">NL</span></span><div style="flex:1"><b>You've been invited</b><div class="mut" style="font-size:13px">Aarav invited you to Northwind Labs · Member</div></div><span class="btn">Join</span></div></div>
+<p class="mut" style="font-size:13px;font-weight:700;margin:0 0 8px">Or start a new workspace</p>
+<label style="font-size:13px;font-weight:700">Company or team name</label>
+<div class="input" style="margin:6px 0 14px;color:var(--ink)">Northwind Labs</div>
+<div class="row" style="gap:12px;margin-bottom:22px">
+<div class="panel" style="flex:1;padding:12px"><b style="font-size:13.5px">Your domain</b><div class="mut" style="font-size:12.5px">northwind.dev can join</div></div>
+<div class="panel" style="flex:1;padding:12px"><b style="font-size:13.5px">Timezone</b><div class="mut" style="font-size:12.5px">Asia/Kolkata (IST)</div></div>
+</div>
+<div class="row"><span class="btn" style="padding:11px 18px">Create workspace →</span><span class="mut" style="font-size:13px">Next: connect calendar, invite team</span></div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s4">
+<div class="wrap">
+<div class="label"><span class="n">04</span><h2>Home</h2><span class="route">/app</span><span class="st b">Built</span></div>
+<p class="why">Ask Pimon first, then today's meetings, unread chats and your teams, laid out as the bento tiles from <code>Dashboard.tsx</code>.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main">
+<p class="mut" style="margin:0;font-size:13.5px;font-weight:600">Tuesday, 15 December</p>
+<h3 style="font-size:34px;letter-spacing:-.025em;margin:2px 0 18px">Good afternoon, Shiv</h3>
+<div class="bento t4" style="padding:18px;display:grid;grid-template-columns:1fr 150px;gap:18px;align-items:center;margin-bottom:20px">
+<div><b style="font-size:14px">Tell Pimon what you need done</b><div class="input" style="margin:10px 0 12px;display:flex;justify-content:space-between">Set up a meeting, check who's free, ask about your team…<span class="btn sm">↑</span></div>
+<div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip">Find a time with my team</span><span class="chip">Who is on my team?</span><span class="chip">Move my 4 PM to tomorrow</span></div></div>
+<div class="orb" style="width:130px;height:130px"></div>
+</div>
+<div style="display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:18px">
+<div class="bento t1" style="padding:16px"><p class="ttl">▦ Today <span class="mut" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600">3 meetings</span></p>
+<div class="panel" style="padding:10px 12px;margin-bottom:8px"><div class="row"><b style="font-size:13.5px;flex:1">Sprint planning</b><span class="badge bg-mint">Now</span></div><div class="mut" style="font-size:12.5px">2:30 to 3:15 PM · Dev Team · 2 docs</div><span class="btn sm" style="margin-top:8px">Join room</span></div>
+<div class="panel" style="padding:10px 12px;margin-bottom:8px"><b style="font-size:13.5px">Design review</b><div class="mut" style="font-size:12.5px">4:00 to 4:45 PM · Design</div></div>
+<div class="panel" style="padding:10px 12px"><b style="font-size:13.5px">Interview: Backend engineer</b><div class="mut" style="font-size:12.5px">6:00 to 6:45 PM · Interview Panel</div></div>
+</div>
+<div class="bento t2" style="padding:16px"><p class="ttl">✉ Unread <span class="badge" style="background:var(--brand);color:#ffffff">7</span></p>
+<div class="row" style="padding:6px 0"><span class="av" style="background:#db2777">PS</span><div style="flex:1;min-width:0"><b style="font-size:13.5px">Priya Sharma</b><div class="mut" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sent the Figma link for review</div></div><span class="badge" style="background:var(--brand);color:#ffffff">2</span></div>
+<div class="row" style="padding:6px 0"><span class="av" style="background:#4f46e5;border-radius:8px">#</span><div style="flex:1"><b style="font-size:13.5px">Dev Team</b><div class="mut" style="font-size:12px">Rohan: build is green ✅</div></div><span class="badge" style="background:var(--brand);color:#ffffff">4</span></div>
+<div class="row" style="padding:6px 0"><span class="av" style="background:#059669">NG</span><div style="flex:1"><b style="font-size:13.5px">Neha Gupta</b><div class="mut" style="font-size:12px">Can we push to Thursday?</div></div><span class="badge" style="background:var(--brand);color:#ffffff">1</span></div>
+<span class="btn o sm" style="margin-top:8px">Open chat →</span></div>
+<div class="bento t3" style="padding:16px"><p class="ttl">☷ Your teams <span class="mut" style="margin-left:auto">3</span></p>
+<div class="row" style="padding:6px 0"><span class="av" style="background:#4f46e5;border-radius:8px">D</span><div><b style="font-size:13.5px">Dev Team</b><div class="mut" style="font-size:12px">8 people · you lead</div></div></div>
+<div class="row" style="padding:6px 0"><span class="av" style="background:#db2777;border-radius:8px">De</span><div><b style="font-size:13.5px">Design</b><div class="mut" style="font-size:12px">4 people</div></div></div>
+<div class="row" style="padding:6px 0"><span class="av" style="background:#0284c7;border-radius:8px">IP</span><div><b style="font-size:13.5px">Interview Panel</b><div class="mut" style="font-size:12px">5 people</div></div></div>
+<span class="btn o sm" style="margin-top:8px">All teams →</span></div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<style>
+.bubble{border-radius:14px;padding:10px 14px;font-size:14px;max-width:520px}
+.tool{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:3px 0}
+.tool .ok{color:var(--mint);font-weight:700}
+</style>
+<section class="screen" id="s5">
+<div class="wrap">
+<div class="label"><span class="n">05</span><h2>Pimon, the AI assistant</h2><span class="route">/app/pimon</span><span class="st b">Built</span><span class="st p">Booking: Phase 3</span></div>
+<p class="why">The heart of the product. You can watch Pimon's tool calls as it works, and every change waits on an approval card (<code>ApprovalCard.tsx</code>), which expires after 15 minutes.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/pimon</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div style="display:flex;flex-direction:column;min-width:0">
+<div class="row" style="height:56px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--card)"><b style="flex:1">Design review with the Dev team</b><span class="mut" style="font-size:12.5px;font-weight:700">● Checking calendars…</span><span class="btn o sm">History 12</span><span class="btn sm">+ New</span></div>
+<div style="flex:1;padding:22px 0">
+<div style="max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:16px">
+<div class="bubble" style="align-self:flex-end;background:var(--brand);color:#ffffff">Set up a design review with the Dev team kal 3 baje, 45 minutes. Attach the Q1 spec.</div>
+<div class="row" style="align-items:flex-start"><div class="orb" style="width:30px;height:30px;flex:none"></div>
+<div style="flex:1">
+<div class="panel" style="padding:10px 14px;margin-bottom:10px">
+<div class="tool"><span class="ok">✓</span>Found team <b style="color:var(--ink)">Dev Team</b> · 8 people</div>
+<div class="tool"><span class="ok">✓</span>Checked 8 calendars for Wed 16 Dec</div>
+<div class="tool"><span class="ok">✓</span>Found <b style="color:var(--ink)">Q1 product spec.pdf</b> in Files</div>
+<div class="tool"><span style="color:var(--wood-text)">●</span>Drafting the invite</div>
+</div>
+<p style="margin:0 0 10px;font-size:14.5px">Everyone's free at 3 PM tomorrow except Kabir, who has a 1:1 until 3:15. I can book 3:00 to 3:45 without him, or move it to <b>3:15 to 4:00</b> so all 8 can come. Here's the 3:15 version:</p>
+<div class="bento" style="background:var(--card);padding:16px">
+<div class="row"><span class="badge bg-wood">Needs your OK</span><span class="mut" style="font-size:12px;margin-left:auto">Expires in 14 min</span></div>
+<h3 style="font-size:18px;margin:8px 0 4px">Design review with the Dev team</h3>
+<div class="mut" style="font-size:13.5px">Wed, 16 Dec · 3:15 to 4:00 PM IST · Schedula room</div>
+<div class="row" style="margin:12px 0;flex-wrap:wrap;gap:6px"><span class="chip">8 people</span><span class="chip">Q1 product spec.pdf</span><span class="chip">Agenda drafted</span></div>
+<div class="row"><span class="btn">Confirm &amp; send invites</span><span class="btn o">Cancel</span><span class="mut" style="font-size:12px;margin-left:auto">Nothing is saved until you confirm</span></div>
+</div>
+</div></div>
+</div>
+</div>
+<div style="max-width:680px;margin:0 auto 14px;width:100%"><div class="input" style="display:flex;justify-content:space-between;align-items:center">Ask Pimon anything about your team…<span class="row" style="gap:8px"><span class="mut">🎙</span><span class="btn sm">↑</span></span></div>
+<p class="mut" style="text-align:center;font-size:11.5px;margin:8px 0 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="color:var(--mint);vertical-align:-1px"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg> Pimon only sees what you can see, and asks before it changes anything.</p></div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s6">
+<div class="wrap">
+<div class="label"><span class="n">06</span><h2>Team chat</h2><span class="route">/app/chat/:id</span><span class="st b">Built</span></div>
+<p class="why">Three panes from <code>ConversationList</code>, <code>MessageList</code> and <code>DetailsPanel</code>: channels and DMs, the thread, and files and people. There's a "Find a time" shortcut into Pimon.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/chat/dev-team</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div style="display:grid;grid-template-columns:250px 1fr 230px;min-width:0">
+<div style="border-right:1px solid var(--line);background:var(--card);padding:14px 10px">
+<div class="row" style="margin-bottom:10px"><b style="flex:1;font-size:16px">Chats</b><span class="btn sm">＋</span></div>
+<div class="input" style="padding:7px 10px;font-size:13px;margin-bottom:10px">Search chats</div>
+<p class="sub" style="margin:8px 4px 4px">Teams</p>
+<div class="row" style="padding:7px 8px;border-radius:10px;background:var(--brand-soft)"><span class="av" style="background:#4f46e5;border-radius:8px;width:28px;height:28px">D</span><b style="font-size:13.5px;flex:1">Dev Team</b></div>
+<div class="row" style="padding:7px 8px"><span class="av" style="background:#db2777;border-radius:8px;width:28px;height:28px">De</span><span style="font-size:13.5px;flex:1">Design</span><span class="badge" style="background:var(--wood);color:#ffffff">3</span></div>
+<p class="sub" style="margin:12px 4px 4px">Direct</p>
+<div class="row" style="padding:7px 8px"><span class="av" style="background:#db2777;width:28px;height:28px">PS</span><span style="font-size:13.5px;flex:1">Priya Sharma</span><span style="width:8px;height:8px;border-radius:50%;background:var(--mint)"></span></div>
+<div class="row" style="padding:7px 8px"><span class="av" style="background:#059669;width:28px;height:28px">NG</span><span style="font-size:13.5px;flex:1">Neha Gupta</span></div>
+<div class="row" style="padding:7px 8px"><span class="av" style="background:#0284c7;width:28px;height:28px">KS</span><span style="font-size:13.5px;flex:1">Kabir Singh</span></div>
+</div>
+<div style="display:flex;flex-direction:column;min-width:0">
+<div class="row" style="height:56px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--card)"><b style="flex:1"># Dev Team</b><span class="mut" style="font-size:12.5px">8 members</span><span class="btn o sm">✦ Find a time</span></div>
+<div style="flex:1;padding:16px;display:flex;flex-direction:column;gap:14px">
+<div class="row" style="align-items:flex-start"><span class="av" style="background:#db2777">RV</span><div><div style="font-size:13px"><b>Rohan Verma</b> <span class="mut">2:04 PM</span></div><div style="font-size:14px">Build is green ✅ Merged the calendar sync PR.</div></div></div>
+<div class="row" style="align-items:flex-start"><span class="av" style="background:#059669">NG</span><div><div style="font-size:13px"><b>Neha Gupta</b> <span class="mut">2:11 PM</span></div><div style="font-size:14px">Nice. Can someone review the approval card copy?</div>
+<div class="panel row" style="padding:8px 10px;margin-top:6px;width:260px"><span class="badge bg-wood" style="padding:6px 8px">PDF</span><div><b style="font-size:13px">approval-copy-v2.pdf</b><div class="mut" style="font-size:12px">240 KB</div></div></div></div></div>
+<div style="align-self:flex-end;max-width:380px"><div class="bubble" style="background:var(--brand);color:#ffffff">On it. Let's take it in tomorrow's design review.</div><div class="mut" style="font-size:11.5px;text-align:right;margin-top:3px">2:14 PM · Seen</div></div>
+<div class="mut" style="font-size:12.5px">Priya is typing…</div>
+</div>
+<div style="padding:12px 16px"><div class="input" style="display:flex;justify-content:space-between">Message Dev Team<span class="row" style="gap:8px"><span class="btn o sm">Attach</span><span class="btn sm">Send</span></span></div></div>
+</div>
+<div style="border-left:1px solid var(--line);background:var(--card);padding:16px">
+<b>Details</b>
+<p class="ttl mut" style="margin-top:16px">Files · 12</p>
+<div style="font-size:13px;display:grid;gap:6px"><span>approval-copy-v2.pdf</span><span>hero-mock.png</span><span>sprint-12.xlsx</span></div>
+<p class="ttl mut" style="margin-top:16px">Members · 8</p>
+<div style="display:grid;gap:8px;font-size:13px"><div class="row"><span class="av" style="background:#4f46e5;width:26px;height:26px;font-size:10px">SK</span>Shiv Kumar <span class="badge bg-teal">Lead</span></div><div class="row"><span class="av" style="background:#db2777;width:26px;height:26px;font-size:10px">RV</span>Rohan Verma</div><div class="row"><span class="av" style="background:#059669;width:26px;height:26px;font-size:10px">NG</span>Neha Gupta</div></div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s7">
+<div class="wrap">
+<div class="label"><span class="n">07</span><h2>Teams</h2><span class="route">/app/teams</span><span class="st b">Built</span></div>
+<p class="why">Small groups inside the workspace. Pimon uses them when you say "my team". Your teams come first as coloured cards, then the other teams in the workspace.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/teams</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main">
+<div class="row" style="align-items:flex-end;margin-bottom:20px"><div style="flex:1"><h3 style="font-size:30px;letter-spacing:-.02em">Teams</h3><p class="mut" style="margin:4px 0 0">Small groups inside your workspace. One person can be in many. Pimon uses them when you say "my team".</p></div><span class="btn">＋ New team</span></div>
+<p class="ttl">Your teams</p>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:26px">
+<div class="bento t4" style="padding:16px"><div class="row"><span class="av" style="background:#4f46e5;border-radius:9px">D</span><b style="flex:1">Dev Team</b><span class="badge bg-teal">You lead</span></div><p class="mut" style="font-size:13.5px;margin:10px 0">Builds the API, web app and Pimon's tools.</p><div class="row"><span class="av" style="background:#4f46e5;width:26px;height:26px;font-size:10px">SK</span><span class="av" style="background:#db2777;width:26px;height:26px;font-size:10px;margin-left:-12px">RV</span><span class="av" style="background:#059669;width:26px;height:26px;font-size:10px;margin-left:-12px">NG</span><span class="mut" style="font-size:12.5px">8 people</span><span class="btn o sm" style="margin-left:auto">Channel</span></div></div>
+<div class="bento t1" style="padding:16px"><div class="row"><span class="av" style="background:#db2777;border-radius:9px">De</span><b style="flex:1">Design</b></div><p class="mut" style="font-size:13.5px;margin:10px 0">Product design, brand and the landing page.</p><div class="row"><span class="av" style="background:#db2777;width:26px;height:26px;font-size:10px">PS</span><span class="av" style="background:#0284c7;width:26px;height:26px;font-size:10px;margin-left:-12px">AM</span><span class="mut" style="font-size:12.5px">4 people</span><span class="btn o sm" style="margin-left:auto">Channel</span></div></div>
+<div class="bento t3" style="padding:16px"><div class="row"><span class="av" style="background:#0284c7;border-radius:9px">IP</span><b style="flex:1">Interview Panel</b></div><p class="mut" style="font-size:13.5px;margin:10px 0">Runs hiring loops for engineering roles.</p><div class="row"><span class="av" style="background:#059669;width:26px;height:26px;font-size:10px">KS</span><span class="av" style="background:#4f46e5;width:26px;height:26px;font-size:10px;margin-left:-12px">SK</span><span class="mut" style="font-size:12.5px">5 people</span><span class="btn o sm" style="margin-left:auto">Channel</span></div></div>
+</div>
+<p class="ttl">Other teams in the workspace</p>
+<div class="panel">
+<div class="row" style="padding:12px 16px;border-bottom:1px solid var(--line)"><span class="av" style="background:#059669;border-radius:8px">S</span><div style="flex:1"><b style="font-size:14px">Sales</b><div class="mut" style="font-size:12.5px">6 people · Lead: Aarav Mehta</div></div><span class="btn o sm">Join</span></div>
+<div class="row" style="padding:12px 16px"><span class="av" style="background:#0284c7;border-radius:8px">O</span><div style="flex:1"><b style="font-size:14px">Operations</b><div class="mut" style="font-size:12.5px">3 people · Lead: Neha Gupta</div></div><span class="btn o sm">Join</span></div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s8">
+<div class="wrap">
+<div class="label"><span class="n">08</span><h2>Team detail</h2><span class="route">/app/teams/:id</span><span class="st b">Built</span></div>
+<p class="why">One team: its people and leads, the channel, and the team's upcoming meetings. Leads can add people and edit the team.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/teams/dev-team</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main">
+<p class="mut" style="margin:0 0 10px;font-size:13px;font-weight:600">← Back to teams</p>
+<div class="bento t4" style="padding:20px;display:flex;align-items:center;gap:16px;margin-bottom:20px"><span class="av" style="background:#4f46e5;border-radius:12px;width:56px;height:56px;font-size:20px">D</span><div style="flex:1"><h3 style="font-size:26px">Dev Team</h3><p class="mut" style="margin:2px 0 0">Builds the API, web app and Pimon's tools · 8 people</p></div><span class="btn o">Open channel</span><span class="btn o">Edit</span><span class="btn">＋ Add people</span></div>
+<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px">
+<div class="panel">
+<div class="row" style="padding:12px 16px;border-bottom:1px solid var(--line)"><b style="flex:1">People</b><span class="mut" style="font-size:12.5px">2 leads</span></div>
+<div class="row" style="padding:10px 16px;border-bottom:1px solid var(--line)"><span class="av" style="background:#4f46e5">SK</span><div style="flex:1"><b style="font-size:14px">Shiv Kumar</b><div class="mut" style="font-size:12.5px">AI/ML Engineer</div></div><span class="badge bg-teal">Lead</span><span class="mut">⋯</span></div>
+<div class="row" style="padding:10px 16px;border-bottom:1px solid var(--line)"><span class="av" style="background:#db2777">RV</span><div style="flex:1"><b style="font-size:14px">Rohan Verma</b><div class="mut" style="font-size:12.5px">Backend</div></div><span class="badge bg-teal">Lead</span><span class="mut">⋯</span></div>
+<div class="row" style="padding:10px 16px;border-bottom:1px solid var(--line)"><span class="av" style="background:#059669">NG</span><div style="flex:1"><b style="font-size:14px">Neha Gupta</b><div class="mut" style="font-size:12.5px">Frontend</div></div><span class="mut">⋯</span></div>
+<div class="row" style="padding:10px 16px"><span class="av" style="background:#0284c7">KS</span><div style="flex:1"><b style="font-size:14px">Kabir Singh</b><div class="mut" style="font-size:12.5px">DevOps</div></div><span class="mut">⋯</span></div>
+</div>
+<div>
+<div class="bento t2" style="padding:16px;margin-bottom:16px"><p class="ttl">▦ Coming up</p><div style="font-size:13.5px;display:grid;gap:8px"><div><b>Sprint planning</b><div class="mut">Today · 2:30 PM</div></div><div><b>Design review</b><div class="mut">Wed · 3:15 PM</div></div></div></div>
+<div class="bento t1" style="padding:16px"><p class="ttl">✦ Ask Pimon</p><div class="input" style="font-size:13px">Find a time for the Dev Team this week…</div></div>
+</div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s9">
+<div class="wrap">
+<div class="label"><span class="n">09</span><h2>People</h2><span class="route">/app/people</span><span class="st b">Built</span></div>
+<p class="why">Everyone in the workspace, with roles, calendar status and pending invites. Admins invite by work email or create a 7-day link.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/people</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main">
+<div class="row" style="align-items:flex-end;margin-bottom:18px"><div style="flex:1"><h3 style="font-size:30px;letter-spacing:-.02em">People</h3><p class="mut" style="margin:4px 0 0">24 people in Northwind Labs</p></div><span class="btn">＋ Invite people</span></div>
+<div class="row" style="margin-bottom:14px"><div class="input" style="flex:1;padding:8px 12px">Search by name or email</div><span class="chip" style="background:var(--brand-soft)">All 24</span><span class="chip">Owner 1</span><span class="chip">Admins 2</span><span class="chip">Managers 3</span><span class="chip">Members 18</span></div>
+<div class="panel" style="margin-bottom:18px">
+<div style="display:grid;grid-template-columns:2fr 1.4fr 1fr 1.2fr 40px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase" class="mut"><span>Name</span><span>Teams</span><span>Role</span><span>Calendar</span><span></span></div>
+<div style="display:grid;grid-template-columns:2fr 1.4fr 1fr 1.2fr 40px;padding:10px 16px;border-bottom:1px solid var(--line);align-items:center;font-size:13.5px"><span class="row"><span class="av" style="background:#4f46e5">SK</span><span><b>Shiv Kumar</b><br><span class="mut" style="font-size:12px">shiv@northwind.dev</span></span></span><span>Dev Team, Interview Panel</span><span><span class="badge bg-teal">Owner</span></span><span class="row" style="gap:6px"><span style="color:var(--mint)">●</span>Google</span><span class="mut">⋯</span></div>
+<div style="display:grid;grid-template-columns:2fr 1.4fr 1fr 1.2fr 40px;padding:10px 16px;border-bottom:1px solid var(--line);align-items:center;font-size:13.5px"><span class="row"><span class="av" style="background:#db2777">PS</span><span><b>Priya Sharma</b><br><span class="mut" style="font-size:12px">priya@northwind.dev</span></span></span><span>Design</span><span>Member</span><span class="row" style="gap:6px"><span style="color:var(--mint)">●</span>Microsoft</span><span class="mut">⋯</span></div>
+<div style="display:grid;grid-template-columns:2fr 1.4fr 1fr 1.2fr 40px;padding:10px 16px;border-bottom:1px solid var(--line);align-items:center;font-size:13.5px"><span class="row"><span class="av" style="background:#059669">NG</span><span><b>Neha Gupta</b><br><span class="mut" style="font-size:12px">neha@northwind.dev</span></span></span><span>Dev Team, Operations</span><span>Member</span><span class="row" style="gap:6px"><span style="color:var(--wood)">●</span>Needs reconnect</span><span class="mut">⋯</span></div>
+<div style="display:grid;grid-template-columns:2fr 1.4fr 1fr 1.2fr 40px;padding:10px 16px;align-items:center;font-size:13.5px"><span class="row"><span class="av" style="background:#0284c7">KS</span><span><b>Kabir Singh</b><br><span class="mut" style="font-size:12px">kabir@northwind.dev</span></span></span><span>Dev Team</span><span>Member</span><span class="row mut" style="gap:6px">○ Not connected</span><span class="mut">⋯</span></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+<div class="panel" style="padding:14px 16px"><p class="ttl">Pending invites · 2</p><div class="row" style="font-size:13.5px;padding:4px 0"><span style="flex:1">aarav@northwind.dev · Member</span><span class="btn o sm">Revoke</span></div><div class="row" style="font-size:13.5px;padding:4px 0"><span style="flex:1">Invite link (anyone) · 6 days left</span><span class="btn o sm">Copy</span></div></div>
+<div class="bento t1" style="padding:14px 16px"><p class="ttl">Invite people</p><div class="row"><div class="input" style="flex:1;padding:8px 10px;font-size:13px">name@northwind.dev</div><span class="chip">Member ▾</span><span class="btn sm">Create invite</span></div><p class="mut" style="font-size:12px;margin:8px 0 0">Anyone with a link can join for 7 days.</p></div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<style>
+.cal{display:grid;grid-template-columns:50px repeat(5,1fr);border:1px solid var(--edge);border-radius:12px;background:var(--card);overflow:hidden;font-size:12px}
+.cal .h{padding:8px;border-bottom:1px solid var(--line);font-weight:700;text-align:center}
+.cal .t{color:var(--muted);text-align:right;padding:4px 6px 0;height:52px;border-top:1px solid var(--line)}
+.cal .c{border-left:1px solid var(--line);border-top:1px solid var(--line);height:52px;position:relative}
+.ev{position:absolute;left:4px;right:4px;border-radius:7px;padding:4px 6px;font-weight:700;font-size:11.5px;line-height:1.25;z-index:1}
+.ev.v{background:var(--brand-soft);border-left:3px solid var(--brand);color:var(--brand-text)}
+.ev.p{background:var(--b1);border-left:3px solid var(--wood);color:var(--wood-text)}
+.ev.b{background:var(--soft);border-left:3px solid var(--edge);color:var(--muted)}
+.ev.g{background:var(--b2);border:2px dashed var(--mint);color:var(--mint)}
+</style>
+<section class="screen" id="s10">
+<div class="wrap">
+<div class="label"><span class="n">10</span><h2>Calendar and Find a time</h2><span class="route">/app/calendar</span><span class="st b">Built</span></div>
+<p class="why">A week view coloured by event kind (video call, in person, busy). The Find a time panel ranks the best slots inside everyone's working hours.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/calendar</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main" style="display:grid;grid-template-columns:1fr 290px;gap:18px">
+<div style="min-width:0">
+<div class="row" style="margin-bottom:12px"><h3 style="font-size:24px;flex:1">14 to 18 December</h3><span class="btn o sm">‹</span><span class="btn o sm">Today</span><span class="btn o sm">›</span><span class="chip" style="background:var(--brand-soft)">Week</span><span class="chip">Agenda</span></div>
+<div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap"><span class="chip" style="background:var(--brand-soft)">All events</span><span class="chip">Video calls</span><span class="chip">In person</span><span class="chip">Busy time</span><span class="chip">Needs your reply · 2</span></div>
+<div class="cal">
+<div class="h"></div><div class="h">Mon 14</div><div class="h" style="background:var(--brand-soft);color:var(--brand-text)">Tue 15</div><div class="h">Wed 16</div><div class="h">Thu 17</div><div class="h">Fri 18</div>
+<div class="t">10</div><div class="c"><div class="ev v" style="top:4px;height:44px">Standup<br><span style="font-weight:500">Video</span></div></div><div class="c"><div class="ev v" style="top:4px;height:44px">Standup</div></div><div class="c"><div class="ev v" style="top:4px;height:44px">Standup</div></div><div class="c"><div class="ev v" style="top:4px;height:44px">Standup</div></div><div class="c"><div class="ev v" style="top:4px;height:44px">Standup</div></div>
+<div class="t">12</div><div class="c"><div class="ev b" style="top:4px;height:96px">Focus time</div></div><div class="c"></div><div class="c"><div class="ev p" style="top:20px;height:70px">Client visit<br><span style="font-weight:500">In person</span></div></div><div class="c"></div><div class="c"><div class="ev b" style="top:4px;height:44px">Lunch</div></div>
+<div class="t">2</div><div class="c"></div><div class="c"><div class="ev v" style="top:24px;height:66px">Sprint planning<br><span style="font-weight:500">Dev Team</span></div></div><div class="c"></div><div class="c"><div class="ev b" style="top:4px;height:44px">1:1 Kabir</div></div><div class="c"></div>
+<div class="t">3</div><div class="c"></div><div class="c"></div><div class="c"><div class="ev g" style="top:12px;height:66px">✦ Suggested<br>Design review</div></div><div class="c"></div><div class="c"></div>
+<div class="t">4</div><div class="c"></div><div class="c"><div class="ev v" style="top:4px;height:44px">Design review</div></div><div class="c"></div><div class="c"></div><div class="c"></div>
+<div class="t">6</div><div class="c"></div><div class="c"><div class="ev p" style="top:4px;height:44px">Interview</div></div><div class="c"></div><div class="c"></div><div class="c"></div>
+</div>
+</div>
+<div>
+<div class="bento t4" style="padding:16px;margin-bottom:14px">
+<p class="ttl">✦ Find a time</p>
+<p class="mut" style="font-size:12.5px;margin:-4px 0 10px">Pimon's scheduler finds when everyone is free, in their working hours.</p>
+<div class="input" style="padding:8px 10px;font-size:13px;margin-bottom:8px;color:var(--ink)">Dev Team (8) ✕</div>
+<div class="row" style="gap:6px;margin-bottom:10px"><span class="chip" style="background:var(--brand-soft)">45 min</span><span class="chip">This week</span></div>
+<span class="btn sm" style="width:100%;justify-content:center">Find times</span>
+</div>
+<p class="ttl">Best times</p>
+<div class="panel" style="padding:10px 12px;margin-bottom:8px;border-color:var(--mint)"><div class="row"><b style="font-size:13.5px;flex:1">Wed 16 · 3:15 PM</b><span class="badge bg-mint">Best</span></div><div class="mut" style="font-size:12px">All 8 free</div><span class="btn sm" style="margin-top:6px">Add to calendar</span></div>
+<div class="panel" style="padding:10px 12px;margin-bottom:8px"><b style="font-size:13.5px">Thu 17 · 11:30 AM</b><div class="mut" style="font-size:12px">All 8 free</div></div>
+<div class="panel" style="padding:10px 12px"><b style="font-size:13.5px">Wed 16 · 3:00 PM</b><div class="mut" style="font-size:12px">7 of 8 · Kabir busy</div></div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<style>
+.tile{border-radius:12px;position:relative;display:grid;place-items:center;font-weight:700;color:#ffffff;font-size:26px;border:1px solid var(--edge)}
+.tile span{position:absolute;left:10px;bottom:8px;font-size:12px;font-weight:700;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:6px}
+.ctl{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#1c2130;color:#ffffff;font-size:13px;font-weight:600;border:1px solid #2a3142}
+</style>
+<section class="screen" id="s11">
+<div class="wrap">
+<div class="label"><span class="n">11</span><h2>Meeting room</h2><span class="route">/app/meetings/:id</span><span class="st p">Planned · Phase 5</span></div>
+<p class="why">This is "Coming next" in the nav today. Video tiles sit on a dark stage, and the side panel holds the meeting's documents and Pimon's answers with sources. The chat can be shared with the room or kept private with Pimon.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/meetings/design-review</span></div>
+<div style="display:grid;grid-template-columns:1fr 330px;min-height:600px;background:#0b0d12">
+<div style="padding:18px;display:flex;flex-direction:column;gap:14px">
+<div class="row" style="color:#e6e8ee"><b style="flex:1">Design review with the Dev team</b><span class="badge" style="background:rgba(220,38,38,.15);color:#f87171">● REC</span><span style="font-size:13px;color:#94a3b8">32:14</span></div>
+<div style="flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:10px">
+<div class="tile" style="background:linear-gradient(135deg,#4f46e5,#312e81);grid-column:span 2;grid-row:span 2;font-size:56px;border-color:var(--mint)">PS<span>Priya Sharma · presenting</span></div>
+<div class="tile" style="background:linear-gradient(135deg,#db2777,#0284c7)">SK<span>Shiv Kumar (you)</span></div>
+<div class="tile" style="background:linear-gradient(135deg,#059669,#064e3b)">RV<span>Rohan Verma</span></div>
+</div>
+<div class="row" style="justify-content:center;gap:12px"><span class="ctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="ctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></span><span class="ctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="ctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></span><span class="ctl" style="background:linear-gradient(135deg,var(--brand),var(--violet));border-color:transparent;width:auto;padding:0 14px">Ask Pimon</span><span class="ctl" style="background:#dc2626;border-color:transparent;width:auto;padding:0 16px">Leave</span></div>
+</div>
+<div style="background:var(--card);border-left:2px solid var(--inkedge);display:flex;flex-direction:column">
+<div class="row" style="padding:10px;gap:6px;border-bottom:1px solid var(--line)"><span class="chip" style="background:var(--brand-soft)">✦ Pimon</span><span class="chip">Room chat</span><span class="chip">Docs 2</span><span class="chip">People 8</span></div>
+<div style="padding:14px;flex:1;display:flex;flex-direction:column;gap:12px">
+<p class="ttl mut" style="margin:0">Documents in this meeting</p>
+<div class="panel row" style="padding:8px 10px"><span class="badge bg-wood" style="padding:6px">PDF</span><div style="flex:1"><b style="font-size:13px">Q1 product spec.pdf</b><div class="mut" style="font-size:11.5px">Ready for Pimon · 18 pages</div></div><span class="badge bg-teal">Team only</span></div>
+<div class="panel row" style="padding:8px 10px"><span class="badge bg-teal" style="padding:6px">PPT</span><div style="flex:1"><b style="font-size:13px">Review deck.pptx</b><div class="mut" style="font-size:11.5px">Ready for Pimon · 12 slides</div></div><span class="badge bg-mint">All attendees</span></div>
+<div class="bubble" style="background:var(--brand);color:#ffffff;align-self:flex-end;font-size:13px">What's the deadline for the approval flow?</div>
+<div class="row" style="align-items:flex-start"><div class="orb" style="width:26px;height:26px;flex:none"></div><div class="panel" style="padding:10px;font-size:13px">The spec sets the approval flow for <b>end of January</b>, after calendar sync ships.<div class="chip" style="margin-top:8px;font-size:11.5px">Source: Q1 product spec · p. 7</div></div></div>
+<p class="mut" style="font-size:11.5px;margin:auto 0 0">🔒 Only you see this conversation with Pimon.</p>
+</div>
+<div style="padding:10px"><div class="input" style="font-size:13px;padding:8px 10px">Ask about this meeting's documents…</div></div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s12">
+<div class="wrap">
+<div class="label"><span class="n">12</span><h2>Meetings: upcoming and past history</h2><span class="route">/app/meetings</span><span class="st p">Planned · Phase 4</span></div>
+<p class="why">Every meeting lives here once it is booked. Upcoming ones have a Join button, and past ones keep their recap, documents, recording and open action items, so the history is searchable. Pimon can answer questions across all past meetings.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/meetings?tab=past</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings<span class="cnt">3</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main">
+<div class="row" style="margin-bottom:16px"><div style="flex:1"><h3 style="font-size:26px;letter-spacing:-.02em">Meetings</h3><p class="mut" style="margin:2px 0 0">Everything you've booked, joined or been invited to.</p></div><span class="btn o sm">Export</span><span class="btn sm">✦ Book with Pimon</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+<div class="panel kpi"><small>This week</small><b>9 meetings</b><small>3 still to come</small></div>
+<div class="panel kpi"><small>Time in meetings</small><b>6.5 h</b><small>1.2 h less than last week</small></div>
+<div class="panel kpi"><small>Open action items</small><b style="color:var(--wood-text)">7</b><small>from 4 meetings</small></div>
+<div class="panel kpi"><small>Documents shared</small><b>23</b><small>all searchable by Pimon</small></div>
+</div>
+<div class="row" style="gap:8px;margin-bottom:14px;flex-wrap:wrap">
+<span class="chip">Upcoming 3</span><span class="chip" style="background:var(--brand-soft);color:var(--brand-text);font-weight:700">Past 42</span><span class="chip">Recordings 18</span>
+<div class="input" style="flex:1;min-width:220px;font-size:13px;padding:7px 12px">⌕ Search titles, people, decisions, documents…</div>
+<span class="chip">Team: All</span><span class="chip">Has action items</span><span class="chip">Has recording</span>
+</div>
+<div style="display:grid;grid-template-columns:1fr 300px;gap:16px">
+<div>
+<div class="panel" style="padding:12px 14px;margin-bottom:14px;background:linear-gradient(90deg,var(--brand-soft),var(--card))"><div class="row"><span class="badge" style="background:var(--danger);color:#fff">Next · in 25 min</span><b style="flex:1">Sprint planning · Dev team</b><span class="mut" style="font-size:13px">Today 4:00 to 4:45 PM</span><div class="row" style="gap:0"><span class="av" style="background:#db2777;width:26px;height:26px">PS</span><span class="av" style="background:#059669;width:26px;height:26px;margin-left:-6px">RV</span><span class="av" style="background:#0284c7;width:26px;height:26px;margin-left:-6px">+4</span></div><span class="btn sm">Join room</span></div><div class="mut" style="font-size:12.5px;margin-top:6px">2 documents attached · Pimon has read them and can brief you before you join</div></div>
+<p class="ttl mut" style="margin:4px 0 8px">This week</p>
+<div class="panel" style="padding:0;overflow:hidden">
+<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><div style="width:52px;text-align:center"><b style="display:block;font-size:18px">15</b><span class="mut" style="font-size:11px">TUE</span></div><div style="flex:1"><b>Design review with the Dev team</b><div class="mut" style="font-size:12.5px">11:00 to 11:45 AM · 45 min · 6 people · Priya presented</div><div class="row" style="gap:6px;margin-top:6px"><span class="tag" style="color:var(--mint)">● Recap ready</span><span class="tag">2 docs</span><span class="tag">4 action items</span><span class="tag">Recording 45:02</span></div></div><span class="btn o sm">Open recap</span></div>
+<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><div style="width:52px;text-align:center"><b style="display:block;font-size:18px">14</b><span class="mut" style="font-size:11px">MON</span></div><div style="flex:1"><b>Client sync · Acme onboarding</b><div class="mut" style="font-size:12.5px">3:30 to 4:00 PM · 30 min · 4 people · 1 guest</div><div class="row" style="gap:6px;margin-top:6px"><span class="tag" style="color:var(--mint)">● Recap ready</span><span class="tag">1 doc</span><span class="tag" style="color:var(--wood-text)">2 items open</span></div></div><span class="btn o sm">Open recap</span></div>
+<div class="row" style="padding:12px 14px"><div style="width:52px;text-align:center"><b style="display:block;font-size:18px">14</b><span class="mut" style="font-size:11px">MON</span></div><div style="flex:1"><b>1:1 Shiv and Neha</b><div class="mut" style="font-size:12.5px">10:00 to 10:20 AM · 20 min · private</div><div class="row" style="gap:6px;margin-top:6px"><span class="tag">Notes only</span><span class="tag">No recording</span></div></div><span class="btn o sm">Open notes</span></div>
+</div>
+<p class="ttl mut" style="margin:16px 0 8px">Last week</p>
+<div class="panel" style="padding:0;overflow:hidden">
+<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><div style="width:52px;text-align:center"><b style="display:block;font-size:18px">11</b><span class="mut" style="font-size:11px">FRI</span></div><div style="flex:1"><b>Q1 roadmap kickoff · All hands</b><div class="mut" style="font-size:12.5px">5:00 to 6:00 PM · 60 min · 24 people</div><div class="row" style="gap:6px;margin-top:6px"><span class="tag" style="color:var(--mint)">● Recap ready</span><span class="tag">5 docs</span><span class="tag">9 action items</span><span class="tag">Recording 58:40</span></div></div><span class="btn o sm">Open recap</span></div>
+<div class="row" style="padding:12px 14px"><div style="width:52px;text-align:center"><b style="display:block;font-size:18px">09</b><span class="mut" style="font-size:11px">WED</span></div><div style="flex:1"><b>Hiring panel · Backend engineer</b><div class="mut" style="font-size:12.5px">2:00 to 2:45 PM · 45 min · 3 people</div><div class="row" style="gap:6px;margin-top:6px"><span class="tag" style="color:var(--wood-text)">◌ Recap preparing</span><span class="tag">1 doc</span></div></div><span class="btn o sm">Open</span></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div class="bento t4" style="padding:14px"><div class="row" style="margin-bottom:8px"><div class="orb" style="width:24px;height:24px"></div><b style="flex:1">Ask about past meetings</b></div>
+<div class="bubble" style="background:var(--brand);color:#fff;font-size:12.5px;margin-left:auto;max-width:90%">What did we decide about the approval flow?</div>
+<div class="panel" style="padding:10px;font-size:12.5px;margin-top:8px">In <b>Design review (15 Dec)</b> the team agreed approvals expire after 15 minutes and Rohan owns the fix.<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><span class="chip" style="font-size:11px">Recap · 15 Dec</span><span class="chip" style="font-size:11px">Q1 product spec · p. 7</span></div></div>
+<div class="input" style="font-size:12.5px;padding:7px 10px;margin-top:10px">Ask Pimon…</div></div>
+<div class="panel" style="padding:14px"><p class="ttl">Your open action items</p>
+<div class="row" style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)"><span style="width:14px;height:14px;border:1.5px solid var(--edge);border-radius:4px"></span><span style="flex:1">Share revised wireframes</span><span class="mut" style="font-size:11.5px">Fri</span></div>
+<div class="row" style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)"><span style="width:14px;height:14px;border:1.5px solid var(--edge);border-radius:4px"></span><span style="flex:1">Send Acme the SSO doc</span><span class="mut" style="font-size:11.5px" >Today</span></div>
+<div class="row" style="font-size:13px;padding:6px 0"><span style="width:14px;height:14px;border-radius:4px;background:var(--mint)"></span><span style="flex:1;text-decoration:line-through" class="mut">Book follow-up with design</span><span class="mut" style="font-size:11.5px">Done</span></div></div>
+</div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s13">
+<div class="wrap">
+<div class="label"><span class="n">13</span><h2>Meeting recap: what happened, decided and is owed</h2><span class="route">/app/meetings/:id (after it ends)</span><span class="st p">Planned · Phase 5</span></div>
+<p class="why">When the call ends, the same meeting page turns into its recap. Pimon reads the transcript, the room chat and the attached documents, then writes the summary, decisions and action items with owners. Everything stays on this page as the permanent record.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/meetings/design-review/recap</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings<span class="cnt">3</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main">
+<div class="mut" style="font-size:12.5px;margin-bottom:6px">Meetings / Past / Design review</div>
+<div class="row" style="margin-bottom:6px;align-items:flex-start"><div style="flex:1"><h3 style="font-size:26px;letter-spacing:-.02em">Design review with the Dev team</h3><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;font-size:13px"><span class="tag">Tue 15 Dec · 11:00 to 11:45 AM</span><span class="tag">45 min</span><span class="tag">6 attendees</span><span class="tag" style="color:var(--mint)">● Ended · recap ready</span></div></div><span class="btn o sm">Share recap</span><span class="btn sm">Book follow-up</span></div>
+<div class="row" style="gap:4px;margin:14px 0 16px;border-bottom:1px solid var(--edge);font-size:13.5px;font-weight:600"><span style="padding:8px 12px;border-bottom:2px solid var(--brand);color:var(--brand-text)">Recap</span><span class="mut" style="padding:8px 12px">Transcript</span><span class="mut" style="padding:8px 12px">Room chat 14</span><span class="mut" style="padding:8px 12px">Documents 2</span><span class="mut" style="padding:8px 12px">Notes</span></div>
+<div style="display:grid;grid-template-columns:1fr 300px;gap:16px">
+<div style="display:flex;flex-direction:column;gap:14px">
+<div class="bento t4" style="padding:16px"><div class="row" style="margin-bottom:8px"><div class="orb" style="width:24px;height:24px"></div><b style="flex:1">Summary by Pimon</b><span class="mut" style="font-size:11.5px">From transcript, chat and 2 documents</span></div>
+<p style="margin:0;font-size:14px;line-height:1.6">Priya walked through the new booking flow. The team agreed to ship approvals before calendar sync, kept the 15-minute expiry, and asked for a clearer "nothing saved yet" message on the approval card. The Outlook integration moves to February.</p></div>
+<div class="panel" style="padding:16px"><p class="ttl">Decisions · 3</p>
+<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px;align-items:flex-start"><span style="color:var(--mint);font-weight:700">✓</span><span style="flex:1">Approvals ship before calendar sync, target end of January.</span><span class="chip" style="font-size:11px">at 08:12</span></div>
+<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px;align-items:flex-start"><span style="color:var(--mint);font-weight:700">✓</span><span style="flex:1">Pending approvals expire after 15 minutes, nothing changes on expiry.</span><span class="chip" style="font-size:11px">at 19:40</span></div>
+<div class="row" style="padding:7px 0;font-size:13.5px;align-items:flex-start"><span style="color:var(--mint);font-weight:700">✓</span><span style="flex:1">Outlook calendar moves to the February release.</span><span class="chip" style="font-size:11px">at 31:05</span></div></div>
+<div class="panel" style="padding:16px"><div class="row" style="margin-bottom:6px"><p class="ttl" style="flex:1;margin:0">Action items · 4</p><span class="btn o sm">Add all to tasks</span></div>
+<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span style="width:15px;height:15px;border:1.5px solid var(--edge);border-radius:4px"></span><span style="flex:1">Rewrite the approval card copy</span><span class="av" style="background:#db2777;width:24px;height:24px;font-size:10px">PS</span><span class="tag">Fri 18 Dec</span></div>
+<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span style="width:15px;height:15px;border:1.5px solid var(--edge);border-radius:4px"></span><span style="flex:1">Fix expiry job for pending approvals</span><span class="av" style="background:#059669;width:24px;height:24px;font-size:10px">RV</span><span class="tag">Mon 21 Dec</span></div>
+<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span style="width:15px;height:15px;border:1.5px solid var(--edge);border-radius:4px"></span><span style="flex:1">Share revised wireframes with the team</span><span class="av" style="background:#4f46e5;width:24px;height:24px;font-size:10px">SK</span><span class="tag">Fri 18 Dec</span></div>
+<div class="row" style="padding:8px 0;font-size:13.5px"><span style="width:15px;height:15px;border-radius:4px;background:var(--mint)"></span><span style="flex:1;text-decoration:line-through" class="mut">Book follow-up review</span><span class="av" style="background:#0284c7;width:24px;height:24px;font-size:10px">NG</span><span class="tag" style="color:var(--mint)">Done</span></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div class="panel" style="padding:0;overflow:hidden"><div style="height:130px;background:linear-gradient(135deg,#312e81,#6d28d9 55%,#0891b2);display:grid;place-items:center;color:#fff;position:relative"><span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);display:grid;place-items:center;font-size:16px">▶</span><span style="position:absolute;right:10px;bottom:8px;font-size:11.5px;background:rgba(0,0,0,.35);padding:2px 7px;border-radius:5px">45:02</span></div><div style="padding:10px 12px"><b style="font-size:13px">Recording</b><div class="prog" style="margin:8px 0 4px"><i style="width:34%"></i></div><div class="mut" style="font-size:11.5px">Chapters: Intro · Booking flow · Approvals · Q&amp;A</div></div></div>
+<div class="panel" style="padding:14px"><p class="ttl">Documents · 2</p>
+<div class="row" style="padding:6px 0"><span class="ftype" style="background:linear-gradient(160deg,#ef4444,#b91c1c)">PDF</span><div style="flex:1"><b style="font-size:13px">Q1 product spec.pdf</b><div class="mut" style="font-size:11.5px">Team only · 18 pages</div></div></div>
+<div class="row" style="padding:6px 0"><span class="ftype" style="background:linear-gradient(160deg,#f97316,#c2410c)">PPT</span><div style="flex:1"><b style="font-size:13px">Review deck.pptx</b><div class="mut" style="font-size:11.5px">All attendees · 12 slides</div></div></div></div>
+<div class="panel" style="padding:14px"><p class="ttl">Attendees · 6</p>
+<div class="row" style="gap:0;margin-bottom:8px"><span class="av" style="background:#db2777">PS</span><span class="av" style="background:#4f46e5;margin-left:-6px">SK</span><span class="av" style="background:#059669;margin-left:-6px">RV</span><span class="av" style="background:#0284c7;margin-left:-6px">NG</span><span class="av" style="background:#9333ea;margin-left:-6px">KS</span><span class="av" style="background:#64748b;margin-left:-6px">AM</span></div><div class="mut" style="font-size:12px">5 joined · Aarav missed it and got the recap</div></div>
+<div class="bento t4" style="padding:14px"><b style="font-size:13px">Ask about this meeting</b><div class="input" style="font-size:12.5px;padding:7px 10px;margin-top:8px">Why did Outlook move to February?</div></div>
+</div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s14">
+<div class="wrap">
+<div class="label"><span class="n">14</span><h2>Documents library</h2><span class="route">/app/documents</span><span class="st p">Planned · Phase 4</span></div>
+<p class="why">Every file attached to any meeting, in one place. Each row shows which meeting it belongs to, who can see it (Team only or All attendees) and whether Pimon has finished reading it. Files you can't see never show up here or in Pimon's answers.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/documents</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings<span class="cnt">3</span></div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main">
+<div class="row" style="margin-bottom:16px"><div style="flex:1"><h3 style="font-size:26px;letter-spacing:-.02em">Documents</h3><p class="mut" style="margin:2px 0 0">23 files from 14 meetings · Pimon can answer from all of them</p></div><span class="btn sm">Upload</span></div>
+<div style="display:grid;grid-template-columns:190px 1fr;gap:18px">
+<div style="display:flex;flex-direction:column;gap:2px;font-size:13.5px;font-weight:600">
+<span style="padding:7px 10px;background:var(--brand-soft);border-radius:8px;color:var(--brand-text)">All documents · 23</span><span class="mut" style="padding:7px 10px">Uploaded by me · 6</span><span class="mut" style="padding:7px 10px">Shared with me · 17</span>
+<p class="ttl mut" style="margin:14px 10px 4px">Visibility</p><span class="mut" style="padding:7px 10px">Team only · 15</span><span class="mut" style="padding:7px 10px">All attendees · 8</span>
+<p class="ttl mut" style="margin:14px 10px 4px">Status</p><span class="mut" style="padding:7px 10px">Ready for Pimon · 21</span><span class="mut" style="padding:7px 10px">Preparing · 1</span><span style="padding:7px 10px;color:var(--danger)">Failed · 1</span>
+<div class="panel" style="margin-top:14px;padding:14px;text-align:center;border-style:dashed"><div style="font-size:20px;color:var(--brand)">⇪</div><div style="font-size:12.5px;margin-top:4px">Drop PDF, DOCX, PPTX or TXT</div><div class="mut" style="font-size:11px">Up to 25 MB</div></div>
+</div>
+<div>
+<div class="row" style="gap:8px;margin-bottom:12px"><div class="input" style="flex:1;font-size:13px;padding:7px 12px">⌕ Search names and the text inside files…</div><span class="chip">Meeting: Any</span><span class="chip">Type: Any</span></div>
+<div class="panel" style="padding:0;overflow:hidden;font-size:13px">
+<div class="row" style="padding:9px 14px;border-bottom:1px solid var(--edge);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)"><span style="flex:1">Name</span><span style="width:170px">Meeting</span><span style="width:110px">Visibility</span><span style="width:130px">Status</span><span style="width:70px">Added</span></div>
+<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><span class="ftype" style="background:linear-gradient(160deg,#ef4444,#b91c1c)">PDF</span><div style="flex:1"><b>Q1 product spec.pdf</b><div class="mut" style="font-size:11.5px">18 pages · Priya Sharma</div></div><span style="width:170px">Design review · 15 Dec</span><span style="width:110px"><span class="badge bg-teal">Team only</span></span><span style="width:130px;color:var(--mint);font-weight:600">● Ready for Pimon</span><span class="mut" style="width:70px">Today</span></div>
+<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><span class="ftype" style="background:linear-gradient(160deg,#f97316,#c2410c)">PPT</span><div style="flex:1"><b>Review deck.pptx</b><div class="mut" style="font-size:11.5px">12 slides · Priya Sharma</div></div><span style="width:170px">Design review · 15 Dec</span><span style="width:110px"><span class="badge bg-mint">All attendees</span></span><span style="width:130px;color:var(--mint);font-weight:600">● Ready for Pimon</span><span class="mut" style="width:70px">Today</span></div>
+<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><span class="ftype" style="background:linear-gradient(160deg,#3b82f6,#1d4ed8)">DOC</span><div style="flex:1"><b>Acme SSO requirements.docx</b><div class="mut" style="font-size:11.5px">6 pages · Shiv Kumar</div></div><span style="width:170px">Client sync · 14 Dec</span><span style="width:110px"><span class="badge bg-mint">All attendees</span></span><span style="width:130px"><span style="color:var(--wood-text);font-weight:600">◌ Preparing</span><div class="prog" style="margin-top:5px;width:100px"><i style="width:62%"></i></div></span><span class="mut" style="width:70px">Mon</span></div>
+<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><span class="ftype" style="background:linear-gradient(160deg,#ef4444,#b91c1c)">PDF</span><div style="flex:1"><b>Q1 roadmap.pdf</b><div class="mut" style="font-size:11.5px">24 pages · Neha Gupta</div></div><span style="width:170px">Q1 roadmap kickoff · 11 Dec</span><span style="width:110px"><span class="badge bg-teal">Team only</span></span><span style="width:130px;color:var(--mint);font-weight:600">● Ready for Pimon</span><span class="mut" style="width:70px">11 Dec</span></div>
+<div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><span class="ftype" style="background:linear-gradient(160deg,#64748b,#334155)">TXT</span><div style="flex:1"><b>Interview rubric.txt</b><div class="mut" style="font-size:11.5px">2 pages · Kabir Singh</div></div><span style="width:170px">Hiring panel · 9 Dec</span><span style="width:110px"><span class="badge bg-teal">Team only</span></span><span style="width:130px;color:var(--mint);font-weight:600">● Ready for Pimon</span><span class="mut" style="width:70px">9 Dec</span></div>
+<div class="row" style="padding:10px 14px"><span class="ftype" style="background:linear-gradient(160deg,#ef4444,#b91c1c)">PDF</span><div style="flex:1"><b>Scanned contract.pdf</b><div class="mut" style="font-size:11.5px">No readable text found</div></div><span style="width:170px">Client sync · 14 Dec</span><span style="width:110px"><span class="badge bg-teal">Team only</span></span><span style="width:130px"><span style="color:var(--danger);font-weight:600">✕ Failed</span> <span style="color:var(--brand-text);font-weight:600;font-size:12px">Retry</span></span><span class="mut" style="width:70px">Mon</span></div>
+</div>
+<div class="bento t4" style="padding:14px;margin-top:14px"><div class="row"><div class="orb" style="width:24px;height:24px"></div><b style="flex:1">Ask across all documents</b><span class="mut" style="font-size:11.5px">Only files you're allowed to see</span></div><div class="input" style="font-size:13px;padding:8px 12px;margin-top:10px">What does the SSO doc say about SAML?</div></div>
+</div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s15">
+<div class="wrap">
+<div class="label"><span class="n">15</span><h2>Settings: workspace, integrations, billing</h2><span class="route">/app/settings</span><span class="st n">New design</span></div>
+<p class="why">The SaaS admin side: connected calendars, working hours, Pimon's permissions, seats and plan. Working hours come from the Calendar page in the code. The other sections are new for the full platform.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/app/settings/integrations</span></div>
+<div class="app">
+<aside class="side">
+<div class="wm"><span class="logo"></span>Schedula</div>
+<div class="ws"><span class="sq">NL</span><div><b>Northwind Labs</b><small>Admin</small></div></div>
+<div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></i>Home</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M1 14h2M21 14h2"/></svg></i>Pimon</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></i>Chat<span class="cnt">7</span></div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg></i>Teams</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M7 20c1-3 3-4 5-4s4 1 5 4"/></svg></i>People</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>Calendar</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></i>Meetings</div><div class="nav"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></i>Documents</div><div class="nav on"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>Settings</div>
+<div class="me"><span class="av" style="background:#4f46e5">SK</span><div><b>Shiv Kumar</b><div class="mut" style="font-size:12px">shiv@northwind.dev</div></div></div>
+</aside>
+<div class="main" style="display:grid;grid-template-columns:180px 1fr;gap:24px">
+<div style="display:grid;gap:2px;align-content:start;font-size:14px;font-weight:600">
+<span class="mut" style="padding:7px 10px">Profile</span><span class="mut" style="padding:7px 10px">Workspace</span><span style="padding:7px 10px;background:var(--brand-soft);border-radius:8px">Integrations</span><span class="mut" style="padding:7px 10px">Working hours</span><span class="mut" style="padding:7px 10px">Pimon &amp; AI</span><span class="mut" style="padding:7px 10px">Security</span><span class="mut" style="padding:7px 10px">Billing</span>
+</div>
+<div>
+<h3 style="font-size:26px;margin-bottom:4px">Integrations</h3><p class="mut" style="margin:0 0 18px">Connect calendars so Pimon can see when people are free.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+<div class="panel" style="padding:16px"><div class="row"><b style="font-size:22px;color:#4285f4">G</b><b style="flex:1">Google Calendar</b><span class="badge bg-mint">Connected</span></div><p class="mut" style="font-size:13px;margin:8px 0">shiv@northwind.dev · synced 2 min ago</p><span class="btn o sm">Manage</span></div>
+<div class="panel" style="padding:16px"><div class="row"><b style="font-size:22px;color:#00a4ef">▦</b><b style="flex:1">Outlook Calendar</b><span class="badge" style="background:var(--soft);color:var(--muted)">Off</span></div><p class="mut" style="font-size:13px;margin:8px 0">Microsoft 365 work accounts</p><span class="btn sm">Connect</span></div>
+<div class="panel" style="padding:16px"><div class="row"><b style="font-size:20px">▶</b><b style="flex:1">LiveKit video</b><span class="badge bg-mint">Active</span></div><p class="mut" style="font-size:13px;margin:8px 0">Powers the meeting room</p><span class="btn o sm">Settings</span></div>
+<div class="panel" style="padding:16px"><div class="row"><b style="font-size:20px">✦</b><b style="flex:1">AI model</b><span class="badge bg-teal">NVIDIA NIM</span></div><p class="mut" style="font-size:13px;margin:8px 0">Model used for Pimon's replies</p><span class="btn o sm">Change</span></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+<div class="bento t4" style="padding:16px"><p class="ttl">Pimon permissions</p>
+<div class="row" style="font-size:13.5px;padding:5px 0"><span style="flex:1">Ask before booking meetings</span><span style="width:36px;height:20px;border-radius:99px;background:var(--brand);position:relative"><span style="position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ffffff"></span></span></div>
+<div class="row" style="font-size:13.5px;padding:5px 0"><span style="flex:1">Read team chat for context</span><span style="width:36px;height:20px;border-radius:99px;background:var(--edge);position:relative"><span style="position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ffffff"></span></span></div>
+<div class="row" style="font-size:13.5px;padding:5px 0"><span style="flex:1">Answer from meeting docs</span><span style="width:36px;height:20px;border-radius:99px;background:var(--brand);position:relative"><span style="position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ffffff"></span></span></div>
+</div>
+<div class="bento t1" style="padding:16px"><p class="ttl">Plan · Team</p>
+<div class="row" style="align-items:baseline"><b style="font-size:26px">24</b><span class="mut">of 30 seats used</span></div>
+<div style="height:10px;border-radius:99px;background:var(--card);border:1px solid var(--edge);margin:8px 0 10px;overflow:hidden"><div style="width:80%;height:100%;background:var(--brand)"></div></div>
+<div class="mut" style="font-size:12.5px;margin-bottom:10px">Pimon requests this month: 1,840</div>
+<div class="row"><span class="btn sm">Upgrade</span><span class="btn o sm">Invoices</span></div></div>
+</div>
+</div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<section class="screen" id="s16">
+<div class="wrap">
+<div class="label"><span class="n">16</span><h2>Pricing</h2><span class="route">/pricing</span><span class="st n">New design</span></div>
+<p class="why">The marketing page a SaaS needs. <b>The prices are placeholders</b> for you to set. Plans are split by seats and Pimon usage.</p>
+<div class="scroller"><div class="frame">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">schedula.app/pricing</span></div>
+<div style="padding:44px 40px;text-align:center">
+<h3 style="font-size:40px;letter-spacing:-.03em">Simple pricing for every team</h3>
+<p class="mut" style="margin:8px 0 18px">Start free. Upgrade when Pimon becomes part of how your team works.</p>
+<div class="row" style="justify-content:center;margin-bottom:28px"><span class="chip" style="background:var(--brand-soft)">Monthly</span><span class="chip">Yearly · save 20%</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;text-align:left">
+<div class="bento" style="background:var(--card);padding:22px"><b style="font-size:18px">Starter</b><div style="margin:10px 0"><b style="font-size:34px">₹0</b><span class="mut"> / forever</span></div><p class="mut" style="font-size:13.5px">For trying Pimon with a small team.</p><div style="display:grid;gap:7px;font-size:13.5px;margin:14px 0 18px"><span>✓ Up to 5 people</span><span>✓ Team chat and teams</span><span>✓ 100 Pimon requests / month</span><span>✓ Google calendar</span></div><span class="btn o" style="width:100%;justify-content:center">Start free</span></div>
+<div class="bento t4" style="padding:22px;transform:translateY(-8px)"><div class="row"><b style="font-size:18px;flex:1">Team</b><span class="badge" style="background:var(--brand);color:#ffffff">Most popular</span></div><div style="margin:10px 0"><b style="font-size:34px">₹[price]</b><span class="mut"> / seat / month</span></div><p class="mut" style="font-size:13.5px">For teams that meet every day.</p><div style="display:grid;gap:7px;font-size:13.5px;margin:14px 0 18px"><span>✓ Unlimited people</span><span>✓ Google and Microsoft calendars</span><span>✓ Meeting room with recording</span><span>✓ Answers from meeting docs</span><span>✓ 5,000 Pimon requests / month</span></div><span class="btn" style="width:100%;justify-content:center">Start 14-day trial</span></div>
+<div class="bento t1" style="padding:22px"><b style="font-size:18px">Enterprise</b><div style="margin:10px 0"><b style="font-size:34px">Custom</b></div><p class="mut" style="font-size:13.5px">For companies with security needs.</p><div style="display:grid;gap:7px;font-size:13.5px;margin:14px 0 18px"><span>✓ SSO and domain controls</span><span>✓ Data retention rules</span><span>✓ Choose your AI model</span><span>✓ Dedicated support</span></div><span class="btn o" style="width:100%;justify-content:center">Talk to sales</span></div>
+</div>
+</div>
+</div></div>
+</div>
+</section>
+
+<style>
+.wf{padding:44px 0 20px;border-top:1px solid var(--edge);margin-top:20px;background:var(--bg)}
+.wf h3.sec{font-size:clamp(20px,3vw,25px);letter-spacing:-.02em;margin:38px 0 4px;display:flex;align-items:center;gap:10px}
+.wf h3.sec .k{font:700 12px/1 ui-monospace,Menlo,monospace;color:#ffffff;background:linear-gradient(135deg,var(--brand),var(--violet));border-radius:7px;padding:6px 8px}
+.wf .sp{margin:0 0 16px;color:var(--muted);max-width:780px}
+.dg{min-width:900px;background:var(--card);border:1px solid var(--edge);border-radius:14px;box-shadow:var(--sh1);padding:12px}
+.dg svg{display:block;width:100%;height:auto}
+.dg text{font-family:inherit;fill:var(--ink)}
+.dg .m{fill:var(--muted)}
+.dg .bx{fill:var(--card);stroke:var(--edge);stroke-width:1.3}
+.dg .bt{fill:var(--brand-soft);stroke:var(--edge);stroke-width:1.3}
+.dg .bw{fill:var(--b1);stroke:var(--edge);stroke-width:1.3}
+.dg .bg2{fill:var(--b2);stroke:var(--edge);stroke-width:1.3}
+.dg .br{fill:var(--b3);stroke:var(--edge);stroke-width:1.3}
+.dg .bs{fill:var(--soft);stroke:var(--edge);stroke-width:1.5;stroke-dasharray:5 4}
+.dg .ln{stroke:var(--brand);stroke-width:2;fill:none}
+.dg .lw{stroke:var(--wood);stroke-width:2;fill:none}
+.dg .ld{stroke:var(--muted);stroke-width:1.6;fill:none;stroke-dasharray:6 5}
+.dg .life{stroke:var(--edge);stroke-width:1.5;stroke-dasharray:4 5}
+.dg .pill{fill:var(--card);stroke:var(--edge);stroke-width:1.2}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.step{flex:1 1 160px;background:var(--card);border:1px solid var(--edge);border-radius:12px;box-shadow:var(--sh1);padding:12px 14px;position:relative}
+.step .no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--brand);color:#ffffff;font-weight:700;font-size:12px;border:1px solid var(--edge)}
+.step b{display:block;margin:8px 0 3px;font-size:14.5px}
+.step p{margin:0;font-size:13px;color:var(--muted)}
+.step .st{position:absolute;top:12px;right:10px;font-size:9.5px;padding:2px 7px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.ent{background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:12px 14px;box-shadow:var(--sh1)}
+.ent h4{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.ent div{font:13px/1.7 ui-monospace,Menlo,monospace}
+.ent div span{color:var(--muted);font-family:inherit}
+.tbl{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--edge);border-radius:12px;overflow:hidden;font-size:13.5px}
+.tbl th,.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--soft)}
+.tbl tr:last-child td{border-bottom:0}
+.yes{color:var(--mint);font-weight:700}.no{color:var(--danger);font-weight:700}
+</style>
+<section class="wf" id="s17">
+<div class="wrap">
+<div class="label"><span class="n">17</span><h2>System workflow: how Schedula works end to end</h2><span class="st n">Reference</span></div>
+<p class="why">Taken from the repo's docs (architecture, user flows, Pimon's agent, documents, data model, roadmap). Each diagram answers one question: who talks to whom, in what order, and with whose permission.</p>
+
+<h3 class="sec"><span class="k">A</span>System map: which part connects to which</h3>
+<p class="sp">The browser only ever talks to the API. Pimon (ai-service) has no data of its own: every tool call goes back through the API as the person who asked, so the same permission checks run every time.</p>
+<div class="scroller"><div class="dg">
+<svg viewBox="0 0 1000 560" role="img" aria-label="Schedula system architecture">
+<defs>
+<marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--brand)"/></marker>
+<marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--wood)"/></marker>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker>
+</defs>
+<rect x="40" y="30" width="200" height="84" rx="12" class="bw"/>
+<text x="140" y="64" text-anchor="middle" font-weight="800" font-size="16">People</text>
+<text x="140" y="86" text-anchor="middle" class="m" font-size="12.5">Members · admins · guests</text>
+<rect x="40" y="190" width="200" height="124" rx="12" class="bt"/>
+<text x="140" y="222" text-anchor="middle" font-weight="800" font-size="16">Web app</text>
+<text x="140" y="242" text-anchor="middle" class="m" font-size="12" font-family="ui-monospace,Menlo,monospace">web/</text>
+<text x="140" y="266" text-anchor="middle" font-size="12.5">React 19 · Vite · Tailwind 4</text>
+<text x="140" y="286" text-anchor="middle" font-size="12.5">Pages · Pimon chat · room</text>
+<rect x="390" y="160" width="240" height="184" rx="12" class="bx" style="stroke:var(--brand);stroke-width:1.6"/>
+<text x="510" y="192" text-anchor="middle" font-weight="800" font-size="17">API gateway</text>
+<text x="510" y="212" text-anchor="middle" class="m" font-size="12" font-family="ui-monospace,Menlo,monospace">api/ · Express 5 · Prisma</text>
+<text x="510" y="240" text-anchor="middle" font-size="12.5">Auth · workspaces · teams</text>
+<text x="510" y="260" text-anchor="middle" font-size="12.5">Chat · calendar · approvals</text>
+<text x="510" y="280" text-anchor="middle" font-size="12.5">Documents · audit log</text>
+<text x="510" y="300" text-anchor="middle" font-size="12.5">Socket.IO realtime</text>
+<text x="510" y="326" text-anchor="middle" font-size="11.5" style="fill:var(--brand-text)" font-weight="700">Owns all business data</text>
+<rect x="760" y="30" width="210" height="104" rx="12" class="bg2"/>
+<text x="865" y="62" text-anchor="middle" font-weight="800" font-size="16">Pimon</text>
+<text x="865" y="82" text-anchor="middle" class="m" font-size="12" font-family="ui-monospace,Menlo,monospace">ai-service/ · FastAPI</text>
+<text x="865" y="106" text-anchor="middle" font-size="12.5">Agent loop · tools · indexing</text>
+<rect x="760" y="170" width="210" height="64" rx="12" class="bx"/>
+<text x="865" y="198" text-anchor="middle" font-weight="800" font-size="14.5">LLM</text>
+<text x="865" y="218" text-anchor="middle" class="m" font-size="12">NVIDIA NIM (Nemotron)</text>
+<rect x="760" y="270" width="210" height="80" rx="12" class="bw"/>
+<text x="865" y="300" text-anchor="middle" font-weight="800" font-size="14.5">Calendars</text>
+<text x="865" y="320" text-anchor="middle" font-size="12.5">Google · Microsoft Graph</text>
+<text x="865" y="338" text-anchor="middle" class="m" font-size="11.5">user's own OAuth token</text>
+<rect x="760" y="390" width="210" height="80" rx="12" class="br"/>
+<text x="865" y="422" text-anchor="middle" font-weight="800" font-size="14.5">LiveKit</text>
+<text x="865" y="442" text-anchor="middle" font-size="12.5">Video and audio (SFU)</text>
+<rect x="330" y="400" width="180" height="80" rx="12" class="bt"/>
+<text x="420" y="430" text-anchor="middle" font-weight="800" font-size="14.5">PostgreSQL</text>
+<text x="420" y="450" text-anchor="middle" font-size="12">+ pgvector for doc search</text>
+<rect x="530" y="400" width="180" height="80" rx="12" class="bx"/>
+<text x="620" y="430" text-anchor="middle" font-weight="800" font-size="14.5">File storage</text>
+<text x="620" y="450" text-anchor="middle" font-size="12">Disk → S3, never public</text>
+<line x1="140" y1="114" x2="140" y2="186" class="lw" marker-end="url(#aw)"/>
+<text x="150" y="155" class="m" font-size="12">uses</text>
+<line x1="240" y1="232" x2="386" y2="232" class="ln" marker-end="url(#ab)"/>
+<text x="313" y="222" text-anchor="middle" font-size="11.5" font-weight="700">HTTPS · JWT cookie + CSRF</text>
+<line x1="242" y1="278" x2="386" y2="278" class="ln" marker-start="url(#ab)" marker-end="url(#ab)"/>
+<text x="313" y="298" text-anchor="middle" font-size="11.5" font-weight="700">Socket.IO live events</text>
+<path d="M630 200 C 690 200, 700 80, 756 80" class="ln" marker-end="url(#ab)"/>
+<text x="664" y="110" font-size="11" font-weight="700">/internal/*</text>
+<text x="652" y="126" font-size="10.5" class="m">key + acting user</text>
+<path d="M760 112 C 715 112, 700 236, 634 236" class="ld" marker-end="url(#am)"/>
+<text x="690" y="176" font-size="10.5" class="m">tool calls</text>
+<text x="690" y="190" font-size="10.5" class="m">as that user</text>
+<line x1="865" y1="134" x2="865" y2="166" class="ln" marker-end="url(#ab)"/>
+<line x1="630" y1="300" x2="756" y2="308" class="lw" marker-end="url(#aw)"/>
+<text x="690" y="292" text-anchor="middle" font-size="11" font-weight="700">busy · events</text>
+<line x1="630" y1="330" x2="756" y2="418" class="lw" marker-end="url(#aw)"/>
+<text x="700" y="384" font-size="11" font-weight="700">room tokens</text>
+<line x1="450" y1="344" x2="430" y2="396" class="ln" marker-end="url(#ab)"/>
+<line x1="570" y1="344" x2="600" y2="396" class="ln" marker-end="url(#ab)"/>
+<text x="510" y="376" text-anchor="middle" font-size="11" class="m">owns schema</text>
+<path d="M140 314 L140 515 L865 515 L865 474" class="ld" marker-end="url(#am)"/>
+<text x="500" y="535" text-anchor="middle" font-size="11.5" font-weight="700" class="m">WebRTC media straight to LiveKit (token minted by the API)</text>
+</svg>
+</div></div>
+<div class="grid2" style="margin-top:16px">
+<table class="tbl"><tr><th>From → To</th><th>How</th><th>Acts as</th></tr>
+<tr><td>Web → API</td><td>HTTPS <code>/api/app/*</code>, cookie JWT + CSRF</td><td>Signed-in user</td></tr>
+<tr><td>Web ⇄ API</td><td>Socket.IO (cookie, or guest token)</td><td>User or guest</td></tr>
+<tr><td>API → Pimon</td><td><code>/internal/*</code> + service key</td><td>X-User-Id, X-Organization-Id</td></tr>
+<tr><td>Pimon → API</td><td>BusinessClient → <code>/api/app/*</code></td><td>Same user, re-checked</td></tr>
+<tr><td>API → Calendars</td><td>Provider REST with OAuth</td><td>Connected account</td></tr>
+<tr><td>Web → LiveKit</td><td>WebRTC, short-lived token</td><td>User or guest</td></tr>
+</table>
+<div class="bento t2" style="padding:16px"><p class="ttl">The rule that matters most</p><p style="margin:0;font-size:14.5px">Pimon has no data of its own and no shortcut around permissions. It reads and writes only its own <code>ai_conversations</code> and <code>ai_messages</code> tables. Everything else goes through the API as the person who asked, so a guest's question can only reach what a guest may see.</p></div>
+</div>
+
+<h3 class="sec"><span class="k">B</span>User journey: from sign-in to after the meeting</h3>
+<p class="sp">The ten steps a company goes through, and where each one stands in the code.</p>
+<div class="flow">
+<div class="step"><span class="no">1</span><span class="st b">Built</span><b>Sign in</b><p>Google or Microsoft work account. Calendar consent asked at the same time.</p></div>
+<div class="step"><span class="no">2</span><span class="st b">Built</span><b>Create workspace</b><p>Name and timezone. Locked to the company email domain. You become Owner.</p></div>
+<div class="step"><span class="no">3</span><span class="st b">Built</span><b>Invite the team</b><p>Single-use email invite or a 7-day link. Only the domain can join.</p></div>
+<div class="step"><span class="no">4</span><span class="st b">Built</span><b>Make teams</b><p>Dev Team, Design… Each gets a chat channel. Pimon resolves "my team".</p></div>
+<div class="step"><span class="no">5</span><span class="st b">Built</span><b>Connect calendar</b><p>Set working hours so Pimon only suggests times inside them.</p></div>
+<div class="step"><span class="no">6</span><span class="st b">Built</span><b>Ask Pimon</b><p>"Set up 30 min with Suraj and Raj tomorrow." Pimon finds people and free slots.</p></div>
+<div class="step"><span class="no">7</span><span class="st p">Phase 3</span><b>Confirm &amp; book</b><p>Approval card → API re-checks → event on the calendar, invites go out.</p></div>
+<div class="step"><span class="no">8</span><span class="st p">Phase 4</span><b>Attach documents</b><p>Team only or All attendees. Indexed, then "Ready for Pimon".</p></div>
+<div class="step"><span class="no">9</span><span class="st p">Phase 5</span><b>Meet in the room</b><p>Video, shared chat, private Pimon panel, answers with sources.</p></div>
+<div class="step"><span class="no">10</span><span class="st p">Phase 6+</span><b>After the meeting</b><p>Notes turned into decisions and action items, as a draft.</p></div>
+</div>
+
+<h3 class="sec"><span class="k">C</span>Booking a meeting: the full sequence</h3>
+<p class="sp">Flow 4 from the docs, message by message. Solid arrows are requests, dashed arrows are replies. The API checks availability again at the moment you confirm, so a slot taken in between is never double-booked.</p>
+<div class="scroller"><div class="dg">
+<svg viewBox="0 0 960 690" role="img" aria-label="Meeting booking sequence diagram">
+<defs>
+<marker id="sb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--brand)"/></marker>
+<marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker>
+</defs>
+<rect x="30" y="14" width="120" height="40" rx="10" class="bw"/><text x="90" y="39" text-anchor="middle" font-weight="800" font-size="14">Organiser</text>
+<rect x="220" y="14" width="120" height="40" rx="10" class="bt"/><text x="280" y="39" text-anchor="middle" font-weight="800" font-size="14">Web app</text>
+<rect x="410" y="14" width="120" height="40" rx="10" class="bx"/><text x="470" y="39" text-anchor="middle" font-weight="800" font-size="14">API</text>
+<rect x="600" y="14" width="120" height="40" rx="10" class="bg2"/><text x="660" y="39" text-anchor="middle" font-weight="800" font-size="14">Pimon</text>
+<rect x="790" y="14" width="140" height="40" rx="10" class="br"/><text x="860" y="39" text-anchor="middle" font-weight="800" font-size="14">Google / MS</text>
+<line x1="90" y1="54" x2="90" y2="676" class="life"/><line x1="280" y1="54" x2="280" y2="676" class="life"/><line x1="470" y1="54" x2="470" y2="676" class="life"/><line x1="660" y1="54" x2="660" y2="676" class="life"/><line x1="860" y1="54" x2="860" y2="676" class="life"/>
+<rect x="455" y="370" width="30" height="60" rx="4" style="fill:var(--b1);stroke:var(--wood)"/>
+<line x1="90" y1="96" x2="276" y2="96" class="ln" marker-end="url(#sb)"/><text x="185" y="88" text-anchor="middle" font-size="11.5">1 · "30 min with Suraj &amp; Raj tomorrow"</text>
+<line x1="280" y1="136" x2="466" y2="136" class="ln" marker-end="url(#sb)"/><text x="375" y="128" text-anchor="middle" font-size="11.5">2 · POST /ai/chat/stream</text>
+<line x1="470" y1="176" x2="656" y2="176" class="ln" marker-end="url(#sb)"/><text x="565" y="168" text-anchor="middle" font-size="11.5">3 · /internal/generate + user id</text>
+<line x1="660" y1="216" x2="474" y2="216" class="ln" marker-end="url(#sb)"/><text x="565" y="208" text-anchor="middle" font-size="11.5">4 · find_people(Suraj, Raj)</text>
+<line x1="660" y1="256" x2="474" y2="256" class="ln" marker-end="url(#sb)"/><text x="565" y="248" text-anchor="middle" font-size="11.5">5 · find_meeting_slots(30 min)</text>
+<line x1="470" y1="296" x2="856" y2="296" class="ln" marker-end="url(#sb)"/><text x="665" y="288" text-anchor="middle" font-size="11.5">6 · getBusy() for each person</text>
+<line x1="860" y1="336" x2="474" y2="336" class="ld" marker-end="url(#sm)"/><text x="665" y="328" text-anchor="middle" font-size="11.5" class="m">7 · busy intervals</text>
+<text x="495" y="396" font-size="11" font-weight="700" style="fill:var(--wood-text)">8 · code ranks free slots</text>
+<text x="495" y="412" font-size="11" class="m">inside working hours</text>
+<line x1="474" y1="446" x2="656" y2="446" class="ld" marker-end="url(#sm)"/><text x="565" y="438" text-anchor="middle" font-size="11.5" class="m">9 · ranked slots</text>
+<line x1="660" y1="486" x2="284" y2="486" class="ld" marker-end="url(#sm)"/><text x="470" y="478" text-anchor="middle" font-size="11.5" class="m">10 · streamed reply + approval card (SSE, via API)</text>
+<line x1="90" y1="526" x2="276" y2="526" class="ln" marker-end="url(#sb)"/><text x="185" y="518" text-anchor="middle" font-size="11.5" font-weight="700">11 · presses Confirm</text>
+<line x1="280" y1="566" x2="466" y2="566" class="ln" marker-end="url(#sb)"/><text x="375" y="558" text-anchor="middle" font-size="11.5">12 · confirm approval</text>
+<line x1="470" y1="606" x2="856" y2="606" class="ln" marker-end="url(#sb)"/><text x="665" y="598" text-anchor="middle" font-size="11.5">13 · re-check, createEvent(idempotency key)</text>
+<line x1="860" y1="646" x2="474" y2="646" class="ld" marker-end="url(#sm)"/><text x="665" y="638" text-anchor="middle" font-size="11.5" class="m">14 · event created, invites emailed</text>
+<line x1="470" y1="672" x2="94" y2="672" class="ld" marker-end="url(#sm)"/><text x="280" y="664" text-anchor="middle" font-size="11.5" class="m">15 · card shows "Booked"</text>
+</svg>
+</div></div>
+
+<h3 class="sec"><span class="k">D</span>Inside Pimon: one turn, step by step</h3>
+<p class="sp">What happens in ai-service for every message. Model output is treated as untrusted, so every tool argument is checked before anything runs.</p>
+<div class="flow">
+<div class="step"><span class="no">1</span><b>Receive</b><p>API forwards the message with user and workspace ids.</p></div>
+<div class="step"><span class="no">2</span><b>Know the user</b><p>Loads /auth/me and builds the prompt: name, role, timezone, local time.</p></div>
+<div class="step"><span class="no">3</span><b>Plan tools</b><p>Tool planner picks only the categories this message needs.</p></div>
+<div class="step"><span class="no">4</span><b>Force a lookup</b><p>People or scheduling words ("team", "kaun", "meeting") make the first round call a tool, so names are never invented.</p></div>
+<div class="step" style="border:1px solid var(--edge);background:var(--b4)"><span class="no">5</span><b>Agent loop ↻</b><p>Validate args (Pydantic) → check action level → READ tools in parallel, writes one at a time → results back to the model.</p></div>
+<div class="step"><span class="no">6</span><b>Stream</b><p>Answer streams to the browser, each tool shown live ("Checking calendars…").</p></div>
+<div class="step"><span class="no">7</span><b>Save</b><p>Message, tool calls and reply stored in ai_messages.</p></div>
+</div>
+<div class="grid2" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+<div class="bento t4" style="padding:14px"><span class="st b">READ</span><p style="margin:8px 0 0;font-size:13.5px">Looks things up. Runs freely, in parallel. <span class="mut">find_people, check_availability</span></p></div>
+<div class="bento t2" style="padding:14px"><span class="st n">DRAFT</span><p style="margin:8px 0 0;font-size:13.5px">Prepares, changes nothing. <span class="mut">draft_meeting, interview questions</span></p></div>
+<div class="bento t1" style="padding:14px"><span class="st p">CHANGE</span><p style="margin:8px 0 0;font-size:13.5px">Changes data or notifies people. Only after approval. <span class="mut">add_to_calendar, create_meeting</span></p></div>
+<div class="bento t3" style="padding:14px"><span class="st" style="color:var(--danger);border-color:var(--danger);background:var(--b3)">SENSITIVE</span><p style="margin:8px 0 0;font-size:13.5px">Hard to undo. Approval with stronger wording. <span class="mut">cancel_meeting</span></p></div>
+</div>
+
+<h3 class="sec"><span class="k">E</span>Approval lifecycle: nothing changes without your OK</h3>
+<p class="sp">A CHANGE tool never runs directly. The API stores the exact operation with a hash, and it runs once, only from the person's own session.</p>
+<div class="scroller"><div class="dg">
+<svg viewBox="0 0 960 250" role="img" aria-label="Approval state machine">
+<defs><marker id="eb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--brand)"/></marker>
+<marker id="ew" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--wood)"/></marker></defs>
+<rect x="20" y="90" width="150" height="64" rx="12" class="bg2"/><text x="95" y="118" text-anchor="middle" font-weight="800" font-size="14">Pimon proposes</text><text x="95" y="138" text-anchor="middle" class="m" font-size="11.5">CHANGE tool called</text>
+<rect x="240" y="90" width="150" height="64" rx="12" class="bw"/><text x="315" y="118" text-anchor="middle" font-weight="800" font-size="14">PENDING</text><text x="315" y="138" text-anchor="middle" class="m" font-size="11.5">card in chat · hash stored</text>
+<rect x="470" y="90" width="150" height="64" rx="12" class="bt"/><text x="545" y="118" text-anchor="middle" font-weight="800" font-size="14">EXECUTING</text><text x="545" y="138" text-anchor="middle" class="m" font-size="11.5">re-validated, runs once</text>
+<rect x="720" y="40" width="210" height="56" rx="12" class="bg2"/><text x="825" y="66" text-anchor="middle" font-weight="800" font-size="14">DONE</text><text x="825" y="84" text-anchor="middle" class="m" font-size="11.5">card shows what really happened</text>
+<rect x="720" y="148" width="210" height="56" rx="12" class="br"/><text x="825" y="174" text-anchor="middle" font-weight="800" font-size="14">FAILED</text><text x="825" y="192" text-anchor="middle" class="m" font-size="11.5">"Nothing was changed"</text>
+<rect x="240" y="196" width="150" height="46" rx="12" class="bs"/><text x="315" y="224" text-anchor="middle" font-weight="700" font-size="12.5">CANCELLED / EXPIRED</text>
+<line x1="170" y1="122" x2="236" y2="122" class="ln" marker-end="url(#eb)"/><text x="203" y="112" text-anchor="middle" font-size="10.5" class="m">POST /approvals</text>
+<line x1="390" y1="122" x2="466" y2="122" class="ln" marker-end="url(#eb)"/><text x="428" y="112" text-anchor="middle" font-size="11" font-weight="700">Confirm</text>
+<line x1="620" y1="112" x2="716" y2="72" class="ln" marker-end="url(#eb)"/><line x1="620" y1="134" x2="716" y2="172" class="lw" marker-end="url(#ew)"/>
+<line x1="315" y1="154" x2="315" y2="192" class="lw" marker-end="url(#ew)"/><text x="325" y="180" font-size="10.5" class="m">Cancel or 15 min</text>
+<text x="545" y="40" text-anchor="middle" font-size="11" class="m">Second click returns the same result</text>
+<text x="545" y="56" text-anchor="middle" font-size="11" class="m">Internal service key gets 403 here</text>
+</svg>
+</div></div>
+
+<h3 class="sec"><span class="k">F</span>Documents and answers (RAG)</h3>
+<p class="sp">How a file attached to a meeting becomes something Pimon can answer from, with the page it came from.</p>
+<div class="flow">
+<div class="step"><span class="no">1</span><b>Upload</b><p>PDF, DOCX, PPTX, TXT, MD. Up to 20 MB. Type checked from the bytes.</p></div>
+<div class="step"><span class="no">2</span><b>Extract</b><p>ai-service pulls text and keeps page numbers.</p></div>
+<div class="step"><span class="no">3</span><b>Chunk</b><p>About 800 tokens each with 100 overlap, split by paragraph.</p></div>
+<div class="step"><span class="no">4</span><b>Embed &amp; store</b><p>Chunks sent back; the API saves them in pgvector. Status → Ready.</p></div>
+<div class="step"><span class="no">5</span><b>Hybrid search</b><p>Vector + keyword search over allowed docs only, top 6 chunks.</p></div>
+<div class="step"><span class="no">6</span><b>Answer with source</b><p>"Project_Plan.pdf, p. 3". If nothing fits: "The documents don't say."</p></div>
+</div>
+<table class="tbl" style="margin-top:14px">
+<tr><th>Document visibility</th><th>Member · private panel</th><th>Member · shared chat</th><th>Guest · private panel</th><th>Guest · shared chat</th></tr>
+<tr><td><b>All attendees</b></td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+<tr><td><b>Team only</b> (default)</td><td class="yes">Yes</td><td>Only if no guest is in the room</td><td class="no">No</td><td class="no">No</td></tr>
+</table>
+
+<h3 class="sec"><span class="k">G</span>Pages and who can reach them</h3>
+<p class="sp">The route guards in <code>App.tsx</code> decide where each person lands.</p>
+<div class="scroller"><div class="dg">
+<svg viewBox="0 0 960 300" role="img" aria-label="Route guards">
+<defs><marker id="gb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--brand)"/></marker></defs>
+<rect x="20" y="120" width="140" height="60" rx="12" class="bw"/><text x="90" y="146" text-anchor="middle" font-weight="800" font-size="14">Visitor</text><text x="90" y="166" text-anchor="middle" class="m" font-size="11.5">/ landing</text>
+<rect x="230" y="120" width="150" height="60" rx="12" class="bx"/><text x="305" y="146" text-anchor="middle" font-weight="800" font-size="14">/sign-in</text><text x="305" y="166" text-anchor="middle" class="m" font-size="11.5">PublicOnly</text>
+<rect x="460" y="40" width="190" height="60" rx="12" class="bx"/><text x="555" y="66" text-anchor="middle" font-weight="800" font-size="14">/onboarding</text><text x="555" y="86" text-anchor="middle" class="m" font-size="11.5">signed in, no workspace</text>
+<rect x="460" y="200" width="190" height="60" rx="12" class="bx"/><text x="555" y="226" text-anchor="middle" font-weight="800" font-size="14">/invite/:token</text><text x="555" y="246" text-anchor="middle" class="m" font-size="11.5">join a workspace</text>
+<rect x="730" y="80" width="210" height="140" rx="12" class="bt" style="stroke:var(--brand);stroke-width:1.6"/><text x="835" y="108" text-anchor="middle" font-weight="800" font-size="15">/app · RequireWorkspace</text>
+<text x="835" y="134" text-anchor="middle" font-size="12">Home · Pimon · Chat</text><text x="835" y="154" text-anchor="middle" font-size="12">Teams · People · Calendar</text><text x="835" y="174" text-anchor="middle" font-size="12">Meetings (coming next)</text><text x="835" y="200" text-anchor="middle" font-size="11" class="m">Sidebar and routes from one list</text>
+<line x1="160" y1="150" x2="226" y2="150" class="ln" marker-end="url(#gb)"/>
+<path d="M380 140 C 420 140, 420 70, 456 70" class="ln" marker-end="url(#gb)"/><text x="400" y="92" font-size="10.5" class="m">new</text>
+<path d="M380 160 C 420 160, 420 230, 456 230" class="ln" marker-end="url(#gb)"/><text x="396" y="212" font-size="10.5" class="m">invited</text>
+<path d="M650 70 C 690 70, 690 120, 726 120" class="ln" marker-end="url(#gb)"/><text x="660" y="88" font-size="10.5" class="m">creates</text>
+<path d="M650 230 C 690 230, 690 180, 726 180" class="ln" marker-end="url(#gb)"/><text x="664" y="220" font-size="10.5" class="m">joins</text>
+<path d="M305 120 C 305 20, 760 10, 800 76" class="ld" marker-end="url(#gb)"/><text x="540" y="24" text-anchor="middle" font-size="10.5" class="m">already in a workspace → straight to /app</text>
+</svg>
+</div></div>
+
+<h3 class="sec"><span class="k">H</span>Data model at a glance</h3>
+<p class="sp">Tables in <code>api/prisma/schema.prisma</code>, grouped by what they're for. Arrows show "has many".</p>
+<div class="grid2">
+<div class="ent"><h4 style="color:var(--brand-text)">Identity &amp; workspace</h4><div>Organization <span>→ memberships, teams</span><br>User <span>→ sessions, accounts</span><br>OrganizationMembership <span>role: owner · admin · manager · member</span><br>UserSession <span>token hash only</span><br>ConnectedAccount <span>OAuth, AES-256 encrypted</span><br>Invitation <span>email or 7-day link</span></div></div>
+<div class="ent"><h4 style="color:var(--wood-text)">Teams &amp; chat</h4><div>Team <span>→ TeamMembership (lead/member)</span><br>Conversation <span>team · direct · group</span><br>ConversationMember <span>read state, unread</span><br>Message <span>→ attachments, reactions</span><br>MessageAttachment <span>type from bytes</span><br>MessageReaction</div></div>
+<div class="ent"><h4 style="color:var(--mint)">Calendar &amp; Pimon</h4><div>CalendarEntry <span>→ attendees</span><br>UserPreference <span>working hours</span><br>ApprovalRequest <span>payload + hash + status</span><br>IdempotencyKey <span>10-min replay</span><br>AuditEvent <span>manual or pimon</span><br>ai_conversations <span>→ ai_messages</span></div></div>
+<div class="ent" style="border-style:dashed"><h4 class="mut">Planned</h4><div>Meeting <span>→ attendees, RSVPs</span><br>MeetingDocument <span>visibility, status</span><br>DocumentChunk <span>pgvector embeddings</span><br>Meeting chat <span>shared + private</span></div></div>
+</div>
+
+<h3 class="sec"><span class="k">I</span>Roadmap</h3>
+<p class="sp">Where the build stands, from the repo's roadmap.</p>
+<div class="flow">
+<div class="step"><span class="st b">Done</span><b>Phase 0 · 0.5</b><p>Three services, auth, workspaces, teams, Pimon chat, design and 3D orb.</p></div>
+<div class="step"><span class="st b">Built</span><b>Phase 1 · 1.5</b><p>Google/Microsoft sign-in, invites, domain lock, team chat.</p></div>
+<div class="step"><span class="st b">Built</span><b>Phase 2</b><p>Calendar connection, availability, slot finding.</p></div>
+<div class="step"><span class="st p">In progress</span><b>Phase 3</b><p>Approvals built. Booking with real invites next.</p></div>
+<div class="step"><span class="st p">Next</span><b>Phase 4 · 5</b><p>Meetings page, documents, video room, Pimon in the meeting.</p></div>
+<div class="step"><span class="st p">Later</span><b>Phase 6 · 7</b><p>Interview mode, guests, voice and transcription.</p></div>
+</div>
+<div class="bento t1" style="padding:14px 16px;margin-top:16px"><b>Blocking real-world testing:</b> a Google OAuth client, a Microsoft app registration and a LiveKit project are needed in <code>api/.env</code> before sign-in, calendars and video can be tested with real accounts.</div>
+
+<h3 class="sec"><span class="k">J</span>A meeting's life: before, during, after</h3>
+<p class="sp">One Meeting record carries everything. Each stage adds to it, and each screen shows a different moment of the same record. This is where past meetings, history and documents end up.</p>
+<div class="scroller"><div class="dg"><svg viewBox="0 0 1100 300" width="100%" role="img" aria-label="Meeting lifecycle from booking to recap and history">
+<defs><marker id="jA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--brand)"/></marker></defs>
+<rect x="20" y="30" width="320" height="170" rx="14" class="bx"/><text x="40" y="60" style="font-weight:700;font-size:18px">1 · Before</text>
+<text x="40" y="88" style="font-size:14.5px">Pimon books it after your approval</text><text x="40" y="112" style="font-size:14.5px">Invites go out, calendar updated</text><text x="40" y="136" style="font-size:14.5px">Documents attached, chunked, embedded</text><text x="40" y="160" style="font-size:14.5px">Pimon can brief you before you join</text>
+<text x="40" y="186" class="m" style="font-size:13px;font-weight:600">Screens: Pimon · Calendar · Meetings (upcoming)</text>
+<rect x="390" y="30" width="320" height="170" rx="14" class="bt"/><text x="410" y="60" style="font-weight:700;font-size:18px">2 · During</text>
+<text x="410" y="88" style="font-size:14.5px">Video room on LiveKit, recording on</text><text x="410" y="112" style="font-size:14.5px">Room chat shared with everyone</text><text x="410" y="136" style="font-size:14.5px">Private Pimon answers from the docs</text><text x="410" y="160" style="font-size:14.5px">Transcript captured as people talk</text>
+<text x="410" y="186" class="m" style="font-size:13px;font-weight:600">Screen: Meeting room</text>
+<rect x="760" y="30" width="320" height="170" rx="14" class="bg2"/><text x="780" y="60" style="font-weight:700;font-size:18px">3 · After</text>
+<text x="780" y="88" style="font-size:14.5px">Pimon writes summary and decisions</text><text x="780" y="112" style="font-size:14.5px">Action items get owners and due dates</text><text x="780" y="136" style="font-size:14.5px">Recording, chat, notes kept on the page</text><text x="780" y="160" style="font-size:14.5px">Docs stay searchable in the library</text>
+<text x="780" y="186" class="m" style="font-size:13px;font-weight:600">Screens: Meeting recap · Meetings (past) · Documents</text>
+<path d="M340 115H388" stroke="var(--brand)" stroke-width="2" fill="none" marker-end="url(#jA)"/><path d="M710 115H758" stroke="var(--brand)" stroke-width="2" fill="none" marker-end="url(#jA)"/>
+<path d="M920 200V250H180V202" stroke="var(--violet)" stroke-width="1.6" stroke-dasharray="5 5" fill="none" marker-end="url(#jA)"/>
+<text x="550" y="272" text-anchor="middle" class="m" style="font-size:14px">History feeds the next booking: Pimon reads past recaps and open action items when it plans a follow-up</text>
+</svg></div></div>
+<div class="tbl" style="margin-top:14px"><table style="width:100%;border-collapse:collapse;font-size:14px">
+<tr><th style="text-align:left;padding:8px 10px">You want to…</th><th style="text-align:left;padding:8px 10px">Go to</th><th style="text-align:left;padding:8px 10px">Comes from</th></tr>
+<tr><td style="padding:8px 10px">See what's coming and join</td><td style="padding:8px 10px"><a href="#s12" style="color:var(--brand-text)">12 Meetings · Upcoming</a></td><td style="padding:8px 10px">Meeting, CalendarEntry</td></tr>
+<tr><td style="padding:8px 10px">Find an old meeting</td><td style="padding:8px 10px"><a href="#s12" style="color:var(--brand-text)">12 Meetings · Past</a></td><td style="padding:8px 10px">Meeting history, search</td></tr>
+<tr><td style="padding:8px 10px">Read what was decided and who owes what</td><td style="padding:8px 10px"><a href="#s13" style="color:var(--brand-text)">13 Meeting recap</a></td><td style="padding:8px 10px">Transcript, chat, docs → Pimon</td></tr>
+<tr><td style="padding:8px 10px">Find a file from any meeting</td><td style="padding:8px 10px"><a href="#s14" style="color:var(--brand-text)">14 Documents</a></td><td style="padding:8px 10px">MeetingDocument, DocumentChunk</td></tr>
+<tr><td style="padding:8px 10px">Ask a question across all of it</td><td style="padding:8px 10px"><a href="#s5" style="color:var(--brand-text)">05 Pimon</a></td><td style="padding:8px 10px">Hybrid search, visibility checked</td></tr>
+</table></div>
+</div>
+</section>
+
+<style>
+.foot{max-width:1200px;margin:0 auto;padding:20px 16px 48px;color:var(--muted);font-size:13.5px;border-top:1px solid var(--edge)}
+</style>
+<footer class="foot">
+<p style="margin:0">Design system: glass panels (translucent surfaces with 22px backdrop blur) over an indigo, violet and cyan aurora, Inter type, an indigo #5B5BF6 to violet #9333EA brand gradient, hairline borders with a light inner edge, 8 to 14px radii, and a matching dark glass mode. People and numbers in the screens are sample data. Source: <a href="https://github.com/Shiv-kumar-AIML/Schedula">Shiv-kumar-AIML/Schedula</a>.</p>
+</footer>
+</body>
+</html>

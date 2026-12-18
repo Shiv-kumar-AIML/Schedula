@@ -68,8 +68,11 @@ Browser ──REST (cookie + CSRF)──▶ api ──▶ PostgreSQL
   closed. An expired access cookie makes the client refresh its session and reconnect.
 - **After a reconnect** the browser reloads the list and the open conversation, so nothing
   missed while offline is lost.
-- **One API process** holds presence in memory. Running more than one API instance needs the
-  Socket.IO Redis adapter (see [03](03_ARCHITECTURE.md#realtime-planned)).
+- **Presence** is read from the open sockets themselves (`fetchSockets()`), across every API
+  instance via the Socket.IO Redis adapter when `REDIS_URL` is set. "Online" is announced on
+  every connect; "offline" only when the person's last socket on any instance closes. Nothing
+  is counted, so a crashed instance can't leave someone stuck online. `e2e/scale.mjs` proves it
+  with two instances.
 
 ### Realtime events (server → browser)
 

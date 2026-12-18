@@ -34,7 +34,7 @@ function Files({ conversationId }: { conversationId: string }) {
   if (!files) return <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
   if (!files.length)
     return (
-      <div className="rounded-xl border-2 border-dashed border-edge/50 p-6 text-center">
+      <div className="rounded-xl border border-dashed border-edge/50 p-6 text-center">
         <FolderOpen className="mx-auto size-6 text-muted-foreground" />
         <p className="mt-2 text-sm font-medium">No files yet</p>
         <p className="mt-1 text-xs text-muted-foreground">Files shared here — drag them into the chat — will be collected in this tab.</p>
@@ -190,7 +190,7 @@ export default function DetailsPanel({ conversation, className }: { conversation
                         <span className="flex items-center gap-1.5 truncate text-sm font-medium">
                           {m.name}
                           {m.userId === myId && <span className="text-xs font-normal text-muted-foreground">(you)</span>}
-                          {m.role === 'LEAD' && <span className="rounded-full border-[1.5px] border-edge bg-brand-soft px-1.5 text-[10px] font-bold text-brand-text">Lead</span>}
+                          {m.role === 'LEAD' && <span className="rounded-full border border-edge bg-brand-soft px-1.5 text-[10px] font-bold text-brand-text">Lead</span>}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">{m.isActive === false ? 'No longer in the workspace' : m.email}</span>
                       </span>

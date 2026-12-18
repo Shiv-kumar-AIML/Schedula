@@ -95,6 +95,7 @@ uniform vec3 uCore;
 uniform vec3 uMid;
 uniform vec3 uRim;
 uniform vec3 uEmber;
+uniform vec3 uCyan;
 uniform float uWarm;   // 0..1 — how much the warm rim light shows
 uniform float uGlow;
 varying vec3 vNormal;
@@ -104,27 +105,35 @@ varying float vNoise;
 void main() {
   vec3 n = normalize(vNormal);
   float facing = clamp(dot(n, vViewDir), 0.0, 1.0);
-  float fresnel = pow(1.0 - facing, 1.9);
+  float fresnel = pow(1.0 - facing, 2.2);
 
-  // Body: core → mid by noise, with an inner light so it reads as glowing, not solid.
-  float band = smoothstep(-0.7, 0.8, vNoise);
-  vec3 body = mix(uCore, uMid, band);
-  body = body * (0.75 + 0.35 * facing) + uMid * 0.18 * pow(facing, 3.0);
+  // Glass sphere (D30, the design's orb): an indigo body lit by three coloured lights —
+  // indigo from the upper left, violet from the lower right, cyan from the upper right —
+  // plus a soft white highlight. Noise only shifts the shading a little, so it still breathes.
+  float band = smoothstep(-0.8, 0.9, vNoise);
+  vec3 body = mix(uCore, uMid, 0.25 + 0.3 * band) * (0.22 + 0.28 * facing);
 
-  // Cool rim everywhere, warm rim from a low-left key light.
-  vec3 warmDir = normalize(vec3(-0.75, -0.45, 0.5));
-  float warm = pow(max(dot(n, warmDir), 0.0), 3.0) * fresnel * uWarm;
-  vec3 color = body + uRim * fresnel * (1.25 + uGlow) + uEmber * warm * 1.8;
+  float indigo = pow(max(dot(n, normalize(vec3(-0.55, 0.35, 0.75))), 0.0), 1.6);
+  float violet = pow(max(dot(n, normalize(vec3(0.7, -0.6, 0.4))), 0.0), 2.2);
+  float cyan = pow(max(dot(n, normalize(vec3(0.62, 0.62, 0.4))), 0.0), 3.0);
+  vec3 color = body + uMid * indigo * 0.42 + uEmber * violet * (0.6 + 0.4 * uWarm) + uCyan * cyan * 0.6;
+  // Shade the underside, like the design's inset shadow.
+  color *= 0.6 + 0.4 * smoothstep(-1.0, 0.35, n.y);
 
-  // Specular glint from the top-right.
-  vec3 keyDir = normalize(vec3(0.6, 0.8, 0.6));
-  float spec = pow(max(dot(reflect(-keyDir, n), vViewDir), 0.0), 40.0);
-  color += vec3(1.0) * spec * 0.35;
+  // Rim light in the mood's colour (cyan when searching, green when done...).
+  color += uRim * fresnel * (0.22 + 0.7 * uGlow);
 
-  // Hue-preserving soft clip: bright rims glow instead of washing out to white.
+  // Hue-preserving soft clip: only bright values are compressed, so lights glow instead of
+  // washing out and the dark body stays dark.
   float peak = max(max(color.r, color.g), color.b);
-  color *= (1.0 - exp(-peak * 1.35)) / max(peak, 1e-4);
-  gl_FragColor = vec4(color, 1.0);
+  if (peak > 0.7) color *= (0.7 + 0.3 * (1.0 - exp(-(peak - 0.7) / 0.3))) / peak;
+
+  // The glossy highlight sits on top, after the clip, so it stays white.
+  float hl = max(dot(n, normalize(vec3(-0.42, 0.5, 0.76))), 0.0);
+  color += vec3(1.0) * (pow(hl, 18.0) * 0.8 + pow(hl, 5.0) * 0.08);
+  gl_FragColor = vec4(min(color, vec3(1.0)), 1.0);
+  // THREE.Color stores hex in linear space; convert back so the sphere is as light as the design's.
+  gl_FragColor = linearToOutputTexel(gl_FragColor);
 }
 `
 

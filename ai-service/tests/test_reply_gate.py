@@ -1,0 +1,115 @@
+import json
+
+from app.agent.reply_gate import DONE_NUDGE, LEAK_NUDGE, PROMISE_NUDGE, check_reply
+from app.services.agent_service import AgentService
+from app.services.business_client import BusinessClient
+from app.services.llm_client import LLMResult, ToolCall
+from tests.test_agent_service import ScriptedLLM, approvals_api, collect
+
+OFFERED = {"find_people", "add_to_calendar"}
+
+
+def test_a_promise_without_the_tool_is_sent_back():
+    assert check_reply("I'll add a busy block for you at 5 pm.", OFFERED, {"find_people"}) == PROMISE_NUDGE
+    assert check_reply("Let me set up that meeting now.", OFFERED, set()) == PROMISE_NUDGE
+
+
+def test_a_promise_after_the_tool_ran_or_without_the_tool_offered_is_fine():
+    assert check_reply("I'll add it as soon as you confirm the card.", OFFERED, {"add_to_calendar"}) is None
+    assert check_reply("I'll add it.", {"find_people"}, set()) is None
+
+
+def test_a_question_is_not_a_promise():
+    assert check_reply("What time should the busy block start?", OFFERED, set()) is None
+
+
+def test_quoting_an_internal_note_is_sent_back():
+    leaked = "Not in this workspace: <person>. Say so ONCE, briefly, and never look them up again."
+    assert check_reply(leaked, OFFERED, {"find_people"}) == LEAK_NUDGE
+
+
+async def test_the_loop_gives_one_more_round_and_the_draft_is_discarded(actor):
+    requests, http = approvals_api()
+    args = {"kind": "busy", "title": "<title>", "day": "2026-11-20", "start": "17:00", "end": "19:00"}
+    llm = ScriptedLLM(
+        LLMResult(content="I'll add a busy block for you at 5 pm.", model="m"),
+        LLMResult(
+            content="", tool_calls=[ToolCall(id="c1", name="add_to_calendar", arguments=json.dumps(args))]
+        ),
+        LLMResult(content="Ready for your OK — press Confirm.", model="m"),
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+
+    events = await collect(agent.run(actor, "conv-1", [], "add busy time today 5 pm for 2 hours"))
+
+    types = [e["type"] for e in events]
+    assert types[:2] == ["content", "reset"]  # the promise was streamed, then discarded
+    assert "approval_required" in types
+    assert events[-1]["content"] == "Ready for your OK — press Confirm."
+    # The model saw the nudge after its draft, and the draft isn't in what gets saved.
+    second_round = llm.calls[1][0]
+    assert second_round[-1] == {"role": "user", "content": PROMISE_NUDGE}
+    assert all(m.get("content") != "I'll add a busy block for you at 5 pm." for m in events[-1]["trace"])
+
+
+async def test_the_gate_runs_once_per_turn(actor):
+    requests, http = approvals_api()
+    llm = ScriptedLLM(
+        LLMResult(content="I'll add it.", model="m"),
+        LLMResult(content="I'll add it, promise.", model="m"),
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+    events = await collect(agent.run(actor, "conv-1", [], "add busy time today 5 pm for 2 hours"))
+    assert events[-1]["type"] == "done" and len(llm.calls) == 2  # no loop
+
+
+def test_saying_it_is_added_while_it_waits_for_confirm_is_sent_back():
+    for text in [
+        "The block is now on your calendar for today.",
+        "✅ Busy time added to your calendar for 6 PM.",
+        "The busy time is set for today, 5 PM – 7 PM.",
+    ]:
+        assert check_reply(text, OFFERED, {"add_to_calendar"}) == DONE_NUDGE, text
+
+
+def test_claiming_it_is_done_without_proposing_anything_makes_it_act():
+    assert (
+        check_reply("I've set up a 2-hour slot at 5 pm, please confirm.", OFFERED, {"find_people"})
+        == PROMISE_NUDGE
+    )
+
+
+def test_the_honest_reply_goes_out():
+    assert (
+        check_reply(
+            "Ready for your OK: Gym, today 6–7 PM. Press Confirm on the card.", OFFERED, {"add_to_calendar"}
+        )
+        is None
+    )
+
+
+async def test_a_second_untrue_draft_is_replaced_by_the_code_written_summary(actor):
+    requests, http = approvals_api()
+    args = {"kind": "busy", "title": "<title>", "day": "2026-11-20", "start": "17:00", "end": "19:00"}
+    llm = ScriptedLLM(
+        LLMResult(
+            content="", tool_calls=[ToolCall(id="c1", name="add_to_calendar", arguments=json.dumps(args))]
+        ),
+        LLMResult(content="It has been added to your calendar.", model="m"),
+        LLMResult(content="Done — it is now on your calendar.", model="m"),
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+    events = await collect(agent.run(actor, "conv-1", [], "add busy time today 5 pm for 2 hours"))
+    final = events[-1]["content"]
+    assert final.startswith("Ready for your OK: Add busy time “<title>”") and "Confirm" in final
+    assert "added to your calendar" not in final
+
+
+def test_more_ways_of_saying_it_is_saved_and_thinking_out_loud():
+    assert (
+        check_reply("Suraj isn't here, so I added a busy block.", OFFERED, {"add_to_calendar"}) == DONE_NUDGE
+    )
+    assert check_reply("Your calendar now shows a 2-hour slot.", OFFERED, {"add_to_calendar"}) == DONE_NUDGE
+    assert (
+        check_reply("The user's request was to add a busy block.", OFFERED, {"add_to_calendar"}) == LEAK_NUDGE
+    )

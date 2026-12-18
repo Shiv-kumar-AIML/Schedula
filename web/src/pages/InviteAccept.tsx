@@ -82,12 +82,12 @@ export default function InviteAccept() {
           </p>
         )
       )}
-      {joinError && <p className="mb-5 rounded-lg border-2 border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{joinError}</p>}
+      {joinError && <p className="mb-5 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{joinError}</p>}
       {me ? (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Signed in as {me.user.email}.</p>
           {wrongDomain && (
-            <p className="rounded-lg border-2 border-rose/50 bg-rose/10 px-3 py-2 text-sm font-medium">
+            <p className="rounded-lg border border-rose/50 bg-rose/10 px-3 py-2 text-sm font-medium">
               {preview.organizationName} only admits @{preview.emailDomain} accounts. Sign out, then continue with your work account.
             </p>
           )}

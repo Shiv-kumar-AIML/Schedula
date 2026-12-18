@@ -38,5 +38,7 @@ APPROVAL_NOT_AVAILABLE = (
 
 WAITING_FOR_APPROVAL = (
     "Nothing has been saved yet. A confirmation card with exactly this is now shown to the user. "
-    "Tell them in one short sentence to check it and press Confirm. Never say it is added or done."
+    "Reply in one or two short sentences, like: "
+    "'Ready for your OK: <title>, <when>. Press Confirm on the card.' "
+    "Never say it is added or done, 'is set', 'on your calendar' or 'I've set up' — it isn't saved yet."
 )

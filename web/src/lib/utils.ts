@@ -22,5 +22,5 @@ export const apiErrorMessage = (error: unknown, fallback: string): string => {
 }
 
 // A person without a photo gets a steady colour from the brand palette (same name → same colour).
-const AVATAR_COLORS = ['var(--brand)', 'var(--rose)', 'var(--mint)', 'var(--wood-dark)'] as const
+const AVATAR_COLORS = ['var(--avatar-1)', 'var(--avatar-2)', 'var(--avatar-3)', 'var(--avatar-4)'] as const
 export const avatarColor = (seed: string) => AVATAR_COLORS[[...seed].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 11) % AVATAR_COLORS.length]!

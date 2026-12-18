@@ -64,7 +64,7 @@ export default function ApprovalCard({ approval }: { approval: PimonApproval }) 
       {status === 'EXECUTING' && <p className="mt-4 text-sm font-semibold text-muted-foreground">Saving…</p>}
       {status === 'APPROVED' && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <p className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-edge bg-mint/10 px-3 py-1 text-sm font-bold text-mint">
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-mint/10 px-3 py-1 text-sm font-bold text-mint">
             <Check className="size-4" /> {approval.resultText ?? 'Done.'}
           </p>
           <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/app/calendar" />}>

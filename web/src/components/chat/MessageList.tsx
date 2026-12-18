@@ -20,7 +20,7 @@ const continues = (prev: ChatMessage | undefined, message: ChatMessage) =>
 function DaySeparator({ iso }: { iso: string }) {
   return (
     <div className="sticky top-2 z-[5] my-4 flex justify-center" role="separator">
-      <span className="rounded-full border-[1.5px] border-edge bg-card px-3 py-0.5 text-xs font-bold text-muted-foreground shadow-[0_2px_0_var(--pop)]">
+      <span className="rounded-full border border-edge bg-card px-3 py-0.5 text-xs font-bold text-muted-foreground shadow-[var(--shadow-1)]">
         {dayLabel(iso)}
       </span>
     </div>
@@ -209,7 +209,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
           type="button"
           onClick={() => scrollToBottom(true)}
           className={cn(
-            'absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border-[1.5px] border-edge px-3.5 py-1.5 text-xs font-bold shadow-[0_3px_0_var(--pop)]',
+            'absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-edge px-3.5 py-1.5 text-xs font-bold shadow-[var(--shadow-1)]',
             newBelow > 0 ? 'bg-brand text-primary-foreground' : 'bg-card text-foreground hover:bg-muted',
           )}
         >

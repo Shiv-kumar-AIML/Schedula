@@ -4,11 +4,14 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { requireRole } from '../../middleware/auth';
 import { recordAuditEvent } from '../../services/AuditEventService';
-import { listOrganizationMembers } from '../../services/TeamService';
+import { listOrganizationMembers, teamsByMember } from '../../services/TeamService';
 
 const router = express.Router();
 
-const listQuerySchema = z.object({ q: z.string().max(100).optional() });
+const listQuerySchema = z.object({
+  q: z.string().max(100).optional(),
+  withTeams: z.enum(['true', 'false']).optional(),
+});
 const userParams = z.object({ userId: z.string().uuid('Invalid user ID format') });
 const updateSchema = z
   .object({
@@ -32,6 +35,10 @@ const canManage = (actor: OrganizationRole, target: OrganizationRole) =>
  *       - in: query
  *         name: q
  *         schema: { type: string, maxLength: 100 }
+ *       - in: query
+ *         name: withTeams
+ *         description: Also return each person's teams in this workspace ({ id, name }[])
+ *         schema: { type: string, enum: ['true', 'false'] }
  *     responses:
  *       200: { description: Members }
  *       401: { description: Unauthorized }
@@ -40,7 +47,11 @@ router.get('/', async (req, res) => {
   const parsed = listQuerySchema.safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
   try {
-    return res.json({ members: await listOrganizationMembers(req.user!.organizationId, parsed.data.q) });
+    const organizationId = req.user!.organizationId;
+    const members = await listOrganizationMembers(organizationId, parsed.data.q);
+    if (parsed.data.withTeams !== 'true') return res.json({ members });
+    const teams = await teamsByMember(organizationId, members.map((m) => m.userId));
+    return res.json({ members: members.map((m) => ({ ...m, teams: teams.get(m.userId) ?? [] })) });
   } catch (error) {
     console.error('Error in GET /api/app/members:', error);
     return res.status(500).json({ message: 'Failed to load members' });

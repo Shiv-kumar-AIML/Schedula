@@ -5,6 +5,7 @@ All READ: they never create or change anything. Slot finding is deterministic co
 user's own timezone, so the model never does time arithmetic.
 """
 
+import re
 from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -13,7 +14,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.agent.policies import ActionLevel
-from app.tools.base import Tool, ToolContext
+from app.tools.base import ALREADY_LOOKED_UP, NOT_IN_WORKSPACE, Tool, ToolContext
 
 MAX_RANGE_DAYS = 14
 
@@ -168,7 +169,15 @@ def _unknown_text(person: dict[str, Any], user_id: str) -> str:
 
 async def _find_people(ctx: ToolContext, args: FindPeopleArgs) -> Any:
     names = [n.strip() for n in args.names if n.strip()][:10]
-    return await ctx.client.resolve_people(names)
+    key = "find_people:" + "|".join(sorted(n.lower() for n in names))
+    if key in ctx.seen:
+        return {**ctx.seen[key], "note": ALREADY_LOOKED_UP}
+    data = await ctx.client.resolve_people(names)
+    missing = [r.get("query") for r in data.get("results", []) if r.get("match") == "none"]
+    if missing:
+        data = {**data, "next_step": NOT_IN_WORKSPACE.format(names=", ".join(str(m) for m in missing))}
+    ctx.seen[key] = data
+    return data
 
 
 async def _my_agenda(ctx: ToolContext, args: MyAgendaArgs) -> Any:
@@ -203,9 +212,33 @@ async def _my_agenda(ctx: ToolContext, args: MyAgendaArgs) -> Any:
     }
 
 
+# A clock time or a whole-day phrase, in English or Hinglish: "5 pm", "17:00", "at 5", "6 baje",
+# "noon", "all day", "pura din".
+_TIME_GIVEN = re.compile(
+    r"\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.|baje|bje|o'?clock|hrs?|hours?)\b"
+    r"|\b\d{1,2}:\d{2}\b|\bat \d{1,2}\b"
+    r"|\b(noon|midday|midnight|all[- ]day|whole day|full day|pura din|poora din|subah|shaam|dopahar)\b",
+    re.IGNORECASE,
+)
+NO_TIME_GIVEN = (
+    "The user hasn't given or picked a time, so this was not proposed. For a meeting with colleagues, "
+    "call find_meeting_slots and show the slots so they can pick; for their own busy time, ask what "
+    "time (one short question)."
+)
+
+
+def time_was_given(user_message: str, last_reply: str) -> bool:
+    """True when this turn's message names a time, or the user is answering a reply of Pimon's that
+    offered times ("the first one", "pehla wala"). Measured: asked "kal <person> ke saath meeting",
+    the model once proposed a time nobody picked."""
+    return bool(_TIME_GIVEN.search(user_message) or (_TIME_GIVEN.search(last_reply) and user_message.strip()))
+
+
 async def _propose_entry(ctx: ToolContext, args: AddToCalendarArgs) -> dict[str, Any]:
     """Builds the exact operation (the API's POST /calendar/entries body). Saves nothing: the loop
     proposes it for approval and the person confirms it in the app."""
+    if not args.all_day and not time_was_given(ctx.user_message, ctx.last_reply):
+        return {"error": NO_TIME_GIVEN}
     payload: dict[str, Any] = {
         "kind": "BUSY" if args.kind == "busy" else "MEETING",
         "title": args.title.strip(),
@@ -287,9 +320,9 @@ CALENDAR_TOOLS: list[Tool] = [
     Tool(
         name="find_people",
         description=(
-            "Resolve the names the user mentioned to people in their organization, before checking "
-            "calendars. Each name returns match='exact' (use it), 'partial' with candidates (ask which "
-            "one if more than one), or 'none' (ask the user who they mean)."
+            "Resolve the names the user mentioned to people in their organization. Each name returns "
+            "match='exact' (use it), 'partial' with candidates (ask which one if more than one), or 'none' "
+            "(not in the workspace: follow next_step — carry on without them). Look a name up once."
         ),
         args_model=FindPeopleArgs,
         handler=_find_people,

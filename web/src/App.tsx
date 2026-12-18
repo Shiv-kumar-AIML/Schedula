@@ -76,7 +76,7 @@ export default function App() {
               <Route path="chat" element={<Chat />} />
               <Route path="chat/:conversationId" element={<Chat />} />
               {NAV_ITEMS.filter((item) => item.comingSoon).map((item) => (
-                <Route key={item.path} path={item.path.replace('/app/', '')} element={<ComingSoon title={item.label} />} />
+                <Route key={item.path} path={item.path.replace('/app/', '')} element={<ComingSoon title={item.label} promise={item.promise} />} />
               ))}
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

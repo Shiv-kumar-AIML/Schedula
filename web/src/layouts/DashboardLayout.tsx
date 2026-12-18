@@ -26,7 +26,7 @@ function UnreadBadge() {
   const unread = useChatStore((s) => totalUnread(s.conversations))
   if (!unread) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-primary-foreground tabular-nums" aria-label={`${unread} unread`}>
+    <span className="flex h-[18px] min-w-5 items-center justify-center rounded-md bg-brand-soft px-1.5 text-[11px] font-bold text-brand-text tabular-nums" aria-label={`${unread} unread`}>
       {unread > 99 ? '99+' : unread}
     </span>
   )
@@ -40,15 +40,17 @@ function NavItemLink({ item, onNavigate }: { item: (typeof NAV_ITEMS)[number]; o
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-3 rounded-[10px] border-2 border-transparent px-3 py-2 text-sm font-semibold transition-colors hover:bg-muted hover:text-foreground',
+          'flex items-center gap-3 rounded-lg border border-transparent px-2.5 py-2 text-[13.5px] font-medium transition-colors hover:bg-muted hover:text-foreground [&>svg]:opacity-85',
           item.comingSoon ? 'text-sidebar-foreground/60' : 'text-sidebar-foreground',
-          isActive && 'border-edge bg-sidebar-accent text-sidebar-accent-foreground shadow-[0_2px_0_var(--pop)] hover:bg-sidebar-accent',
+          // Active: a brand wash fading right, a hairline, and a brand-coloured icon (design 04).
+          isActive && 'border-edge bg-[linear-gradient(90deg,var(--brand-soft),transparent)] font-semibold text-foreground shadow-[var(--shadow-1)] hover:bg-[linear-gradient(90deg,var(--brand-soft),transparent)] [&>svg]:text-brand [&>svg]:opacity-100',
         )
       }
     >
       <item.icon className="size-4" />
       <span className="flex-1">{item.label}</span>
       {item.path === '/app/chat' && <UnreadBadge />}
+      {item.comingSoon && <span className="rounded-full border border-edge px-1.5 text-[10px] leading-4 font-bold tracking-wide text-muted-foreground uppercase">Soon</span>}
     </NavLink>
   )
 }
@@ -60,7 +62,7 @@ function WorkspaceBlock() {
   if (!me?.organization) return null
   const label = (
     <span className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand font-heading text-sm font-bold text-primary-foreground">
+      <span className="bg-brand-gradient flex size-7 shrink-0 items-center justify-center rounded-[7px] font-heading text-[11.5px] font-bold text-white">
         {initials(me.organization.name)}
       </span>
       <span className="min-w-0">
@@ -69,11 +71,11 @@ function WorkspaceBlock() {
       </span>
     </span>
   )
-  if (me.organizations.length < 2) return <div className="flex items-center rounded-xl border-[1.5px] border-edge p-2">{label}</div>
+  if (me.organizations.length < 2) return <div className="panel flex items-center rounded-[10px] p-2">{label}</div>
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<button className="flex w-full items-center gap-1 rounded-xl border-[1.5px] border-edge p-2 hover:bg-muted" />}>
+      <DropdownMenuTrigger render={<button className="panel flex w-full items-center gap-1 rounded-[10px] p-2 hover:bg-muted" />}>
         {label}
         <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
@@ -146,8 +148,6 @@ function UserBlock({ onLogout }: { onLogout: () => void }) {
 }
 
 function Sidebar({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
-  const main = NAV_ITEMS.filter((i) => !i.comingSoon)
-  const next = NAV_ITEMS.filter((i) => i.comingSoon)
   return (
     <nav className="flex h-full flex-col gap-1 p-3" aria-label="Main">
       <div className="mb-4 px-2 py-1.5">
@@ -156,17 +156,10 @@ function Sidebar({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: 
       <div className="mb-4">
         <WorkspaceBlock />
       </div>
-      {main.map((item) => (
+      {/* One list, in the order people use it (design 04); unbuilt modules carry a "Soon" tag. */}
+      {NAV_ITEMS.map((item) => (
         <NavItemLink key={item.path} item={item} onNavigate={onNavigate} />
       ))}
-      {next.length > 0 && (
-        <>
-          <p className="mt-5 mb-1 px-3 text-[11px] font-bold tracking-wider text-muted-foreground/80 uppercase">Coming next</p>
-          {next.map((item) => (
-            <NavItemLink key={item.path} item={item} onNavigate={onNavigate} />
-          ))}
-        </>
-      )}
       <div className="mt-auto">
         <UserBlock onLogout={onLogout} />
       </div>
@@ -193,14 +186,14 @@ export default function DashboardLayout() {
   return (
     <div className="flex min-h-dvh">
       <ChatRealtime />
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-sidebar-border bg-sidebar md:block">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-sidebar-border bg-sidebar backdrop-blur-2xl backdrop-saturate-150 md:block">
         <Sidebar onLogout={handleLogout} />
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="absolute inset-0 bg-scrim/70" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-sidebar-border bg-sidebar">
+          <aside className="absolute inset-y-0 left-0 w-72 border-r border-sidebar-border bg-popover backdrop-blur-2xl">
             <Button variant="ghost" size="icon" className="absolute top-3 right-3" onClick={() => setMobileOpen(false)} aria-label="Close menu">
               <X />
             </Button>
@@ -211,7 +204,7 @@ export default function DashboardLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone only: the sidebar is behind this bar's menu button. */}
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 md:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-sidebar-border bg-popover/80 px-3 backdrop-blur-2xl md:hidden">
           <Button variant="ghost" size="icon" className="relative" onClick={() => setMobileOpen(true)} aria-label={mobileUnread ? `Open menu, ${mobileUnread} unread messages` : 'Open menu'}>
             <Menu />
             {mobileUnread > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-brand ring-2 ring-sidebar" />}

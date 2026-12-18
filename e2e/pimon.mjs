@@ -55,7 +55,7 @@ const check = (name, ok, detail) => {
     check('never claims or promises to book', !/(i('ve| have) (booked|scheduled)|is (now )?booked|invite (has been|was) sent|i('ll| will) book)/i.test(r.reply), r.reply.slice(0, 160))
     r = await ask('Kal Suraj ke saath meeting rakhni hai')
     times.push(r.secs)
-    check('Hinglish request looks Suraj up', r.tools.includes('search_members') || r.tools.includes('get_team_members') || r.tools.includes('list_teams'), `${r.tools} | ${r.reply.slice(0, 120)}`)
+    check('Hinglish request looks Suraj up and doesn’t book a time nobody picked', ['search_members', 'find_people', 'get_team_members', 'list_teams'].some((t) => r.tools.includes(t)) && !/ready for your ok/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 120)}`)
     r = await ask('Who is Michele?')
     times.push(r.secs)
     check('unknown person: says not found instead of inventing', r.tools.length > 0 && /(no|not|couldn'?t|can'?t|isn'?t|don'?t)[^.]{0,60}(find|found|match|member|anyone|one)/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 140)}`)

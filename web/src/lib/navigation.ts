@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, Contact, LayoutDashboard, MessagesSquare, Users, Video, type LucideIcon } from 'lucide-react'
+import { Bot, CalendarDays, Contact, FileText, LayoutDashboard, MessagesSquare, Settings, Users, Video, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   label: string
@@ -25,5 +25,19 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Video,
     comingSoon: true,
     promise: 'Meet in Skedula’s own video room, with the meeting’s documents at hand and Pimon there to answer questions.',
+  },
+  {
+    label: 'Documents',
+    path: '/app/documents',
+    icon: FileText,
+    comingSoon: true,
+    promise: 'Share specs and notes with a meeting or a team. Pimon reads them and answers from them, with the source, only for people allowed to see them.',
+  },
+  {
+    label: 'Settings',
+    path: '/app/settings',
+    icon: Settings,
+    comingSoon: true,
+    promise: 'Your profile, working hours and connected calendars, and for admins the workspace, its domain and billing.',
   },
 ]

@@ -33,7 +33,7 @@ export default function CalendarToolbar({ title, view, onViewChange, onPrev, onN
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <div className="flex shrink-0 items-center overflow-hidden rounded-[10px] border-[1.5px] border-edge bg-card">
+        <div className="flex shrink-0 items-center overflow-hidden rounded-[10px] border border-edge bg-card">
           <button type="button" onClick={onPrev} aria-label={`Previous ${noun}`} className="flex size-9 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-brand-text">
             <ChevronLeft className="size-4" />
           </button>
@@ -46,7 +46,7 @@ export default function CalendarToolbar({ title, view, onViewChange, onPrev, onN
           type="button"
           onClick={onToday}
           disabled={todayDisabled}
-          className="h-9 shrink-0 rounded-[10px] border-[1.5px] border-edge bg-card px-3.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-brand-soft hover:text-brand-text disabled:pointer-events-none disabled:opacity-50"
+          className="h-9 shrink-0 rounded-[10px] border border-edge bg-card px-3.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-brand-soft hover:text-brand-text disabled:pointer-events-none disabled:opacity-50"
         >
           Today
         </button>
@@ -73,7 +73,7 @@ export default function CalendarToolbar({ title, view, onViewChange, onPrev, onN
         <div role="group" aria-label="Calendar view" className="relative grid h-9 w-full shrink-0 grid-cols-3 rounded-full bg-muted p-[3px] sm:w-64">
           <span
             aria-hidden
-            className="absolute top-[3px] bottom-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full border-[1.5px] border-edge bg-card shadow-[0_2px_0_var(--pop)] transition-transform duration-300 ease-out motion-reduce:transition-none"
+            className="absolute top-[3px] bottom-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full border border-edge bg-card shadow-[var(--shadow-1)] transition-transform duration-300 ease-out motion-reduce:transition-none"
             style={{ transform: `translateX(${index * 100}%)` }}
           />
           {VIEWS.map((v) => {

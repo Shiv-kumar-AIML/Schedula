@@ -22,6 +22,25 @@ services:
     networks:
       - skedula-network
 
+  # Cache, job queues, rate limits and the Socket.IO adapter (docs/00_BLUEPRINT.md §9).
+  # Holds no business data: losing it loses nothing that matters.
+  redis:
+    image: redis:7-alpine
+    container_name: skedula_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+    networks:
+      - skedula-network
+
   api:
     build:
       context: ./api
@@ -37,11 +56,14 @@ services:
       - NODE_ENV=production
       - PORT=5010
       - AI_SERVICE_URL=http://ai-service:8000
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
     volumes:
       # Files shared in chat (services/StorageService.ts) survive rebuilds.
       - api_uploads:/app/uploads
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - skedula-network
@@ -98,6 +120,7 @@ services:
       - skedula-network
 
 volumes:
+  redis_data:
   api_uploads:
   postgres_data:
 

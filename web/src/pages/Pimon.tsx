@@ -49,7 +49,7 @@ function Welcome({ name, mood, onPick }: { name: string; mood: PimonMood; onPick
               onClick={() => onPick(s.prompt)}
               className={cn(s.tile, 'bento bento-press flex items-center gap-2.5 p-3 text-left sm:gap-3 sm:p-4', '[@media(max-height:760px)]:py-2.5')}
             >
-              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg border-[1.5px] border-edge bg-card sm:size-10', '[@media(max-height:760px)]:size-8')}>
+              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg border border-edge bg-card sm:size-10', '[@media(max-height:760px)]:size-8')}>
                 <s.icon className="size-5 text-brand-text" />
               </span>
               <span className="min-w-0">
@@ -219,7 +219,7 @@ export default function Pimon() {
               {unplaced.map((a) => (
                 <ApprovalCard key={a.id} approval={a} />
               ))}
-              {error && <p className="rounded-lg border-[1.5px] border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{error}</p>}
+              {error && <p className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{error}</p>}
               <div ref={bottomRef} />
             </div>
           </div>

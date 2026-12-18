@@ -1,7 +1,9 @@
 import type http from 'http';
 import { parse as parseCookie } from 'cookie';
 import { Server, type Socket } from 'socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { prisma } from '../lib/prisma';
+import { newRedisConnection, redisEnabled } from '../lib/redis';
 import { ACCESS_COOKIE, verifyAccessToken } from '../utils/sessionToken';
 
 // Realtime push for chat (docs/14_TEAM_CHAT.md). Socket.IO runs on the API's own HTTP server.
@@ -28,22 +30,13 @@ let io: Server | null = null;
 const userRoom = (organizationId: string, userId: string) => `user:${organizationId}:${userId}`;
 const orgRoom = (organizationId: string) => `org:${organizationId}`;
 
-// Presence: open sockets per user, per workspace. One process today — with several API
-// instances this moves to the Socket.IO Redis adapter (docs/03_ARCHITECTURE.md).
-const online = new Map<string, Map<string, number>>();
+// Presence is read from the sockets themselves: fetchSockets() asks every API instance (through
+// the Redis adapter when REDIS_URL is set, else just this process). No counters to drift, and
+// when an instance dies its sockets simply stop being listed.
+const socketsIn = async (room: string) => (io ? io.in(room).fetchSockets() : []);
 
-const setOnline = (organizationId: string, userId: string, delta: 1 | -1): boolean => {
-  const org = online.get(organizationId) ?? new Map<string, number>();
-  online.set(organizationId, org);
-  const before = org.get(userId) ?? 0;
-  const after = Math.max(0, before + delta);
-  if (after === 0) org.delete(userId);
-  else org.set(userId, after);
-  // True when the user went online or offline (not when a second tab opened).
-  return (before === 0) !== (after === 0);
-};
-
-export const onlineUserIds = (organizationId: string) => [...(online.get(organizationId)?.keys() ?? [])];
+export const onlineUserIds = async (organizationId: string) =>
+  [...new Set((await socketsIn(orgRoom(organizationId))).map((s) => (s.data as SocketData).userId))];
 
 /** Push an event to these users' sockets in one workspace. No-op when realtime isn't running (tests). */
 export const emitToUsers = (organizationId: string, userIds: Iterable<string>, event: string, payload: unknown) => {
@@ -79,6 +72,11 @@ export const initRealtime = (
     maxHttpBufferSize: 16 * 1024,
   });
 
+  // Several API instances share rooms (and so emitToUsers and presence) over Redis pub/sub.
+  if (redisEnabled()) {
+    io.adapter(createAdapter(newRedisConnection('socket-pub'), newRedisConnection('socket-sub')));
+  }
+
   io.use(async (socket, next) => {
     try {
       // WebSockets aren't covered by CORS: without this check any site could open a socket with
@@ -108,8 +106,12 @@ export const initRealtime = (
     const { userId, organizationId, name } = socket.data;
     void socket.join([userRoom(organizationId, userId), orgRoom(organizationId)]);
 
-    if (setOnline(organizationId, userId, 1)) socket.to(orgRoom(organizationId)).emit('presence:update', { userId, online: true });
-    socket.emit('presence:snapshot', { userIds: onlineUserIds(organizationId) });
+    // Announcing "online" on every connect is harmless (clients set a flag) and avoids a race
+    // between two tabs opening at once.
+    socket.to(orgRoom(organizationId)).emit('presence:update', { userId, online: true });
+    void onlineUserIds(organizationId)
+      .then((userIds) => socket.emit('presence:snapshot', { userIds }))
+      .catch((error) => console.error('Presence snapshot failed:', error));
 
     // Deactivation or removal ends the socket within REVALIDATE_MS, like the next REST call would.
     const revalidate = setInterval(async () => {
@@ -140,9 +142,16 @@ export const initRealtime = (
       if (lastTyping.size > 200) lastTyping.clear();
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', async () => {
       clearInterval(revalidate);
-      if (setOnline(organizationId, userId, -1)) io?.to(orgRoom(organizationId)).emit('presence:update', { userId, online: false });
+      // Offline only when no other tab or device of theirs is still connected, on any instance.
+      try {
+        if ((await socketsIn(userRoom(organizationId, userId))).length === 0) {
+          io?.to(orgRoom(organizationId)).emit('presence:update', { userId, online: false });
+        }
+      } catch (error) {
+        console.error('Presence update failed:', error);
+      }
     });
   });
 

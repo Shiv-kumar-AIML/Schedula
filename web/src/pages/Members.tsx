@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Check, ChevronDown, Copy, Link2, MessageSquare, UserPlus, X } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Check, ChevronDown, Copy, Link2, MessageSquare, Search, UserPlus, X } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { apiErrorMessage } from '@/lib/utils'
@@ -13,7 +13,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import PageHeader from '@/components/shared/PageHeader'
 import FormField from '@/components/shared/FormField'
-import PersonRow from '@/components/people/PersonRow'
+import { CalendarStatus, PersonAvatar } from '@/components/people/PersonRow'
+import { Input } from '@/components/ui/input'
 import { openDirectChat } from '@/lib/openChat'
 
 interface PendingInvite {
@@ -26,19 +27,18 @@ interface PendingInvite {
 const ROLE_OPTIONS: OrganizationRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function InviteDialog({
-  open,
-  onOpenChange,
+// The invite form: used inline at the bottom of the page and in the header's dialog.
+function InviteForm({
   onCreated,
   isOwner,
   domain,
+  compact = false,
 }: {
-  open: boolean
-  onOpenChange: (o: boolean) => void
   onCreated: () => void
   isOwner: boolean
   // The company domain everyone must be on (null = legacy workspace, any email).
   domain: string | null
+  compact?: boolean
 }) {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<OrganizationRole>('MEMBER')
@@ -80,74 +80,86 @@ function InviteDialog({
 
   const roles = (isOwner ? ['ADMIN', 'MANAGER', 'MEMBER'] : ['MANAGER', 'MEMBER']) as OrganizationRole[]
 
+  if (link) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          {link.email
+            ? `Send this link to ${link.email}. It only works for that address.`
+            : domain
+              ? `Anyone with an @${domain} email can use this link for 7 days.`
+              : 'Anyone with this link can join for 7 days.'}{' '}
+          It’s shown only once.
+        </p>
+        <div className="flex items-center gap-2 rounded-lg border border-edge bg-muted p-2">
+          <code className="min-w-0 flex-1 truncate text-xs">{link.url}</code>
+          <Button size="sm" variant={copied ? 'secondary' : 'default'} onClick={copy}>
+            {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy'}
+          </Button>
+        </div>
+        <Button variant="outline" className="w-full" onClick={reset}>
+          Invite someone else
+        </Button>
+      </div>
+    )
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        onOpenChange(o)
-        if (!o) reset()
-      }}
-    >
+    <form onSubmit={create} className={compact ? 'space-y-3' : 'space-y-4'} noValidate>
+      <FormField
+        id={compact ? 'invite-email-inline' : 'invite-email'}
+        label="Work email"
+        type="email"
+        placeholder={domain ? `name@${domain}` : 'name@company.com'}
+        value={email}
+        error={error}
+        onChange={(e) => {
+          setEmail(e.target.value)
+          setError('')
+        }}
+      />
+      <div className="space-y-1.5">
+        {!compact && <p className="text-sm font-medium">Role</p>}
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Role">
+          {roles.map((r) => (
+            <Button key={r} type="button" size="sm" variant={role === r ? 'default' : 'outline'} role="radio" aria-checked={role === r} onClick={() => setRole(r)}>
+              {ROLE_LABELS[r]}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <Button type="button" variant="ghost" onClick={() => create(undefined, true)} disabled={saving}>
+          <Link2 /> Create a link instead
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? 'Creating…' : 'Create invite'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function InviteDialog({
+  open,
+  onOpenChange,
+  ...form
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  onCreated: () => void
+  isOwner: boolean
+  domain: string | null
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Invite people</DialogTitle>
-          {domain && <p className="text-sm text-muted-foreground">Only people with an @{domain} email can join.</p>}
+          {form.domain && <p className="text-sm text-muted-foreground">Only people with an @{form.domain} email can join.</p>}
         </DialogHeader>
-        {link ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              {link.email
-                ? `Send this link to ${link.email}. It only works for that address.`
-                : domain
-                  ? `Anyone with an @${domain} email can use this link for 7 days.`
-                  : 'Anyone with this link can join for 7 days.'}{' '}
-              It’s shown
-              only once.
-            </p>
-            <div className="flex items-center gap-2 rounded-lg border-[1.5px] border-edge bg-muted p-2">
-              <code className="min-w-0 flex-1 truncate text-xs">{link.url}</code>
-              <Button size="sm" variant={copied ? 'secondary' : 'default'} onClick={copy}>
-                {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy'}
-              </Button>
-            </div>
-            <Button variant="outline" className="w-full" onClick={reset}>
-              Invite someone else
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={create} className="space-y-4" noValidate>
-            <FormField
-              id="invite-email"
-              label="Work email"
-              type="email"
-              placeholder={domain ? `name@${domain}` : 'suraj@mindroots.com'}
-              value={email}
-              error={error}
-              onChange={(e) => {
-                setEmail(e.target.value)
-                setError('')
-              }}
-            />
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium">Role</p>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Role">
-                {roles.map((r) => (
-                  <Button key={r} type="button" size="sm" variant={role === r ? 'default' : 'outline'} role="radio" aria-checked={role === r} onClick={() => setRole(r)}>
-                    {ROLE_LABELS[r]}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <Button type="button" variant="ghost" onClick={() => create(undefined, true)} disabled={saving}>
-                <Link2 /> Create a link instead
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Creating…' : 'Create invite'}
-              </Button>
-            </div>
-          </form>
-        )}
+        {/* Remounts on every open, so it always starts empty. */}
+        {open && <InviteForm {...form} />}
       </DialogContent>
     </Dialog>
   )
@@ -169,17 +181,23 @@ function MessageButton({ person }: { person: Person }) {
   )
 }
 
+type Member = Person & { teams?: { id: string; name: string }[] }
+type RoleFilter = 'ALL' | OrganizationRole
+
 export default function Members() {
   const { me } = useAuth()
-  const [members, setMembers] = useState<Person[] | null>(null)
+  const [members, setMembers] = useState<Member[] | null>(null)
   const [invites, setInvites] = useState<PendingInvite[]>([])
   const [inviting, setInviting] = useState(false)
+  const [query, setQuery] = useState('')
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL')
   const isAdmin = !!me?.role && ADMIN_ROLES.includes(me.role)
   const isOwner = me?.role === 'OWNER'
+  const domain = me?.organization?.emailDomain ?? null
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get<{ members: Person[] }>('/members')
+      const { data } = await api.get<{ members: Member[] }>('/members', { params: { withTeams: 'true' } })
       setMembers(data.members)
       if (isAdmin) setInvites((await api.get<{ invitations: PendingInvite[] }>('/invitations')).data.invitations)
     } catch (err) {
@@ -214,11 +232,60 @@ export default function Members() {
     }
   }
 
+  const counts = useMemo(() => {
+    const c: Record<RoleFilter, number> = { ALL: 0, OWNER: 0, ADMIN: 0, MANAGER: 0, MEMBER: 0 }
+    for (const m of members ?? []) {
+      c.ALL += 1
+      c[m.role as OrganizationRole] += 1
+    }
+    return c
+  }, [members])
+
+  const q = query.trim().toLowerCase()
+  const shown = (members ?? []).filter(
+    (m) => (roleFilter === 'ALL' || m.role === roleFilter) && (!q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q)),
+  )
+  const filters: RoleFilter[] = ['ALL', ...ROLE_OPTIONS.filter((r) => counts[r] > 0)]
+
+  const roleCell = (person: Member) => {
+    const role = person.role as OrganizationRole
+    const you = person.userId === me?.user.id
+    if (isAdmin && !you && canChange(role)) {
+      return (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+            {ROLE_LABELS[role]} <ChevronDown />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            {ROLE_OPTIONS.filter((r) => r !== role && canChange(r)).map((r) => (
+              <DropdownMenuItem key={r} onClick={() => update(person, { role: r }, `${person.name} is now ${ROLE_LABELS[r]}`)}>
+                Make {ROLE_LABELS[r]}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => update(person, { isActive: false }, `${person.name} was removed`)}>
+              Remove from workspace
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    }
+    return role === 'OWNER' || role === 'ADMIN' ? (
+      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand-text">{ROLE_LABELS[role]}</span>
+    ) : (
+      <span className="text-sm">{ROLE_LABELS[role]}</span>
+    )
+  }
+
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader
         title="People"
-        subtitle={`Everyone in ${me?.organization?.name ?? 'your workspace'}. Pimon can only schedule with people who are here.`}
+        subtitle={
+          members
+            ? `${members.length} ${members.length === 1 ? 'person' : 'people'} in ${me?.organization?.name ?? 'your workspace'}. Pimon can only schedule with people who are here.`
+            : `Everyone in ${me?.organization?.name ?? 'your workspace'}.`
+        }
         actions={
           isAdmin && (
             <Button size="lg" onClick={() => setInviting(true)}>
@@ -228,6 +295,21 @@ export default function Members() {
         }
       />
 
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center">
+        <label className="relative min-w-0 flex-1">
+          <span className="sr-only">Search people</span>
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" className="h-10 pl-9" />
+        </label>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Filter by role">
+          {filters.map((f) => (
+            <Button key={f} size="sm" variant={roleFilter === f ? 'default' : 'outline'} role="radio" aria-checked={roleFilter === f} onClick={() => setRoleFilter(f)}>
+              {f === 'ALL' ? 'All' : ROLE_LABELS[f]} <span className="tabular-nums opacity-70">{counts[f]}</span>
+            </Button>
+          ))}
+        </div>
+      </div>
+
       {members === null ? (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
@@ -235,67 +317,95 @@ export default function Members() {
           ))}
         </div>
       ) : (
-        <ul className="panel divide-y divide-border px-4">
-          {members.map((person) => {
-            const role = person.role as OrganizationRole
-            const you = person.userId === me?.user.id
-            const editable = isAdmin && !you && canChange(role)
-            return (
-              <PersonRow
-                key={person.userId}
-                person={person}
-                you={you}
-                badge={you ? null : <MessageButton person={person} />}
-                actions={
-                  editable ? (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-                        {ROLE_LABELS[role]} <ChevronDown />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44">
-                        {ROLE_OPTIONS.filter((r) => r !== role && canChange(r)).map((r) => (
-                          <DropdownMenuItem key={r} onClick={() => update(person, { role: r }, `${person.name} is now ${ROLE_LABELS[r]}`)}>
-                            Make {ROLE_LABELS[r]}
-                          </DropdownMenuItem>
-                        ))}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onClick={() => update(person, { isActive: false }, `${person.name} was removed`)}>
-                          Remove from workspace
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ) : (
-                    <span className="w-20 text-right text-xs font-bold text-muted-foreground">{ROLE_LABELS[role]}</span>
-                  )
-                }
-              />
-            )
-          })}
-        </ul>
+        <div className="panel overflow-hidden">
+          {/* Column heads: wide screens only; on a phone each person is a stacked row. */}
+          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_8rem_10rem_2.5rem] items-center gap-4 border-b border-border bg-muted/50 px-4 py-2.5 text-[11px] font-bold tracking-wider text-muted-foreground uppercase lg:grid">
+            <span>Name</span>
+            <span>Teams</span>
+            <span>Role</span>
+            <span>Calendar</span>
+            <span className="sr-only">Message</span>
+          </div>
+          {shown.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nobody matches “{query}”.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {shown.map((person) => {
+                const you = person.userId === me?.user.id
+                return (
+                  <li key={person.userId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_8rem_10rem_2.5rem]">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <PersonAvatar person={person} />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">
+                          {person.name}
+                          {you && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span>}
+                        </p>
+                        <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+                      </div>
+                    </div>
+                    <div className="col-span-2 row-start-2 min-w-0 text-sm lg:col-span-1 lg:row-start-auto">
+                      {person.teams?.length ? (
+                        <span className="line-clamp-2">
+                          {person.teams.map((t, i) => (
+                            <span key={t.id}>
+                              {i > 0 && ', '}
+                              <Link to={`/app/teams/${t.id}`} className="hover:text-brand-text hover:underline">
+                                {t.name}
+                              </Link>
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">No team yet</span>
+                      )}
+                    </div>
+                    <div className="col-start-2 row-start-1 justify-self-end lg:col-start-auto lg:row-start-auto lg:justify-self-start">{roleCell(person)}</div>
+                    <div className="hidden lg:block">
+                      <CalendarStatus connected={person.calendarConnected} />
+                    </div>
+                    <div className="hidden lg:block">{!you && <MessageButton person={person} />}</div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
       )}
 
-      {isAdmin && invites.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold">Pending invites</h2>
-          <ul className="panel mt-3 divide-y divide-border px-4">
-            {invites.map((invite) => (
-              <li key={invite.id} className="flex items-center gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{invite.email ?? 'Invite link (anyone)'}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {ROLE_LABELS[invite.role]}, expires {new Date(invite.expiresAt).toLocaleDateString()}
-                  </p>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => revoke(invite.id)}>
-                  <X /> Revoke
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {isAdmin && (
+        <div className="mt-6 grid gap-5 md:grid-cols-2">
+          <section className="panel p-4" aria-label="Pending invites">
+            <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Pending invites · {invites.length}</h2>
+            {invites.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No open invites. People you invite show here until they join.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {invites.map((invite) => (
+                  <li key={invite.id} className="flex items-center gap-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {invite.email ?? 'Invite link (anyone)'} · {ROLE_LABELS[invite.role]}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Expires {new Date(invite.expiresAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => revoke(invite.id)}>
+                      <X /> Revoke
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section className="panel p-4" aria-label="Invite people">
+            <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Invite people</h2>
+            <InviteForm compact onCreated={load} isOwner={isOwner} domain={domain} />
+            <p className="mt-3 text-xs text-muted-foreground">{domain ? `Only @${domain} emails can join. ` : ''}An invite link works for 7 days.</p>
+          </section>
+        </div>
       )}
 
-      <InviteDialog open={inviting} onOpenChange={setInviting} onCreated={load} isOwner={isOwner} domain={me?.organization?.emailDomain ?? null} />
+      <InviteDialog open={inviting} onOpenChange={setInviting} onCreated={load} isOwner={isOwner} domain={domain} />
     </div>
   )
 }

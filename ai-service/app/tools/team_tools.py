@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.policies import ActionLevel
-from app.tools.base import Tool, ToolContext
+from app.tools.base import ALREADY_LOOKED_UP, Tool, ToolContext
 
 
 class ListTeamsArgs(BaseModel):
@@ -48,8 +48,12 @@ def _is_exact(person: dict[str, Any], query: str) -> bool:
 
 
 async def _search_members(ctx: ToolContext, args: SearchMembersArgs) -> Any:
+    key = f"search_members:{(args.query or '').strip().lower()}"
+    if key in ctx.seen:
+        return {**ctx.seen[key], "note": ALREADY_LOOKED_UP}
     result = await ctx.client.list_members(args.query)
     if not args.query:
+        ctx.seen[key] = result
         return result
     # The API matches substrings ("Raj" also finds "Suraj"). When someone IS called what was
     # searched, return only them — measured: the model otherwise sometimes merges a partial hit
@@ -63,7 +67,17 @@ async def _search_members(ctx: ToolContext, args: SearchMembersArgs) -> Any:
         for m in result.get("members", [])
     ]
     exact = [m for m in members if m["match"] == "exact"]
-    return {"members": exact or members}
+    out: dict[str, Any] = {"members": exact or members}
+    if not members:
+        # Measured: a plain "not in workspace, carry on" here made the model answer "who leads the
+        # <team name>?" with "there is no lead" after searching members for "<team name> lead".
+        out["next_step"] = (
+            f"No member's name or email matches '{args.query}'. If that was a team or a role (a team's "
+            "lead or members), use list_teams / get_team_members instead. If it was a person, they are "
+            "not in this workspace: tell the user once, and do the rest of the request without them."
+        )
+    ctx.seen[key] = out
+    return out
 
 
 TEAM_TOOLS: list[Tool] = [

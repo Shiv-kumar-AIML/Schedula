@@ -28,7 +28,8 @@ function Orb({ mood, reducedMotion, ring }: OrbProps) {
       uCore: { value: new THREE.Color(m.core) },
       uMid: { value: new THREE.Color(m.mid) },
       uRim: { value: new THREE.Color(m.rim) },
-      uEmber: { value: new THREE.Color('#f1b88c') },
+      uEmber: { value: new THREE.Color('#c084fc') },
+      uCyan: { value: new THREE.Color('#22d3ee') },
       uWarm: { value: m.warm },
       uGlow: { value: m.glow },
     }

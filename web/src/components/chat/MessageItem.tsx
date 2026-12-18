@@ -43,7 +43,7 @@ function ReactionChip({ reaction, mine, names, onToggle }: { reaction: Reaction;
             aria-pressed={mine}
             aria-label={`${reaction.emoji} ${reaction.count}, ${mine ? 'remove your reaction' : 'react'}`}
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-full border-2 px-2 text-xs font-semibold tabular-nums transition-colors',
+              'inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold tabular-nums transition-colors',
               mine ? 'border-brand bg-brand-soft text-brand-text' : 'border-edge bg-card text-muted-foreground hover:border-brand hover:text-foreground',
             )}
           />
@@ -179,7 +179,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
               rows={1}
               maxLength={4000}
               aria-label="Edit message"
-              className="w-full resize-none rounded-2xl border-2 border-brand bg-card px-3.5 py-2.5 text-[15px] outline-none"
+              className="w-full resize-none rounded-2xl border border-brand bg-card px-3.5 py-2.5 text-[15px] outline-none"
             />
             <div className="mt-1.5 flex items-center justify-end gap-2 text-xs text-muted-foreground">
               <span className="hidden sm:inline">Enter to save · Esc to cancel</span>
@@ -200,7 +200,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
           hasBubble && (
             <div
               className={cn(
-                'min-w-[4.5rem] rounded-2xl border-[1.5px] border-edge px-3.5 pt-2 pb-1.5 shadow-[0_2px_0_var(--pop)]',
+                'min-w-[4.5rem] rounded-2xl border border-edge px-3.5 pt-2 pb-1.5 shadow-[var(--shadow-1)]',
                 mine ? 'rounded-tr-md bg-brand text-primary-foreground' : 'rounded-tl-md bg-card',
                 message.deleted && 'border-dashed bg-transparent',
                 pending && 'opacity-70',
@@ -271,7 +271,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
         {showToolbar && (
           <div
             className={cn(
-              'absolute z-10 flex items-center gap-0.5 rounded-xl border-[1.5px] border-edge bg-popover p-0.5 shadow-[0_3px_0_var(--pop)]',
+              'absolute z-10 flex items-center gap-0.5 rounded-xl border border-edge bg-popover p-0.5 shadow-[var(--shadow-1)]',
               // Phones: above the bubble. Wider screens: beside it, so it never covers any text.
               '-top-9 sm:top-auto sm:bottom-1',
               mine ? 'right-0 sm:right-full sm:mr-2' : 'left-0 sm:left-full sm:ml-2',

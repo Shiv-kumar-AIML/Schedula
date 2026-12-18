@@ -342,7 +342,7 @@ export default function Chat() {
             </div>
 
             {dragging && (
-              <div className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand/70 bg-scrim/80 backdrop-blur-sm">
+              <div className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center rounded-2xl border border-dashed border-brand/70 bg-scrim/80 backdrop-blur-sm">
                 <Upload className="size-8 text-brand" />
                 <p className="mt-3 font-heading text-lg font-semibold">Drop to share in {conversationTitle(active)}</p>
                 <p className="mt-1 text-sm text-muted-foreground">Images, PDFs, Office files, ZIP or text · up to 25 MB each</p>
