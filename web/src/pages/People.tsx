@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { UserPlus } from 'lucide-react'
+import { Link2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { apiErrorMessage } from '@/lib/utils'
@@ -11,6 +11,8 @@ import PageHeader from '@/components/shared/PageHeader'
 import EmployeeDirectory from '@/components/people/EmployeeDirectory'
 import OrgChart from '@/components/people/OrgChart'
 import AddEmployeeDialog from '@/components/people/AddEmployeeDialog'
+import EditEmployeeDialog from '@/components/people/EditEmployeeDialog'
+import JoinLinkDialog from '@/components/people/JoinLinkDialog'
 import Members from '@/pages/Members'
 
 type Tab = 'directory' | 'chart' | 'access'
@@ -31,6 +33,8 @@ export default function People() {
   const [employees, setEmployees] = useState<Employee[] | null>(null)
   const [canManage, setCanManage] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [linking, setLinking] = useState(false)
+  const [editing, setEditing] = useState<Employee | null>(null)
   const [tab, setTab] = useState<Tab>(savedTab)
   const isAdmin = me?.role === 'OWNER' || me?.role === 'ADMIN'
 
@@ -87,9 +91,14 @@ export default function People() {
         }
         actions={
           canManage && (
-            <Button size="lg" onClick={() => setAdding(true)}>
-              <UserPlus /> Add employee
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="lg" variant="outline" onClick={() => setLinking(true)}>
+                <Link2 /> Join link
+              </Button>
+              <Button size="lg" onClick={() => setAdding(true)}>
+                <UserPlus /> Add employee
+              </Button>
+            </div>
           )
         }
       />
@@ -100,7 +109,7 @@ export default function People() {
           {isAdmin && <TabsTrigger value="access">Access</TabsTrigger>}
         </TabsList>
         <TabsContent value="directory">
-          <EmployeeDirectory employees={employees} canManage={canManage} onChanged={load} />
+          <EmployeeDirectory employees={employees} canManage={canManage} onChanged={load} onEdit={setEditing} />
         </TabsContent>
         <TabsContent value="chart">
           <OrgChart employees={employees} meId={me?.user.id ?? null} />
@@ -112,6 +121,8 @@ export default function People() {
         )}
       </Tabs>
       {adding && <AddEmployeeDialog open onOpenChange={setAdding} onAdded={load} />}
+      {linking && <JoinLinkDialog onOpenChange={setLinking} onChanged={load} />}
+      {editing && <EditEmployeeDialog employee={editing} onOpenChange={(o) => !o && setEditing(null)} onSaved={load} />}
     </div>
   )
 }

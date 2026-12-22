@@ -28,8 +28,8 @@ from app.agent.policies import (
     requires_approval,
     runs_in_parallel,
 )
-from app.agent.reply_gate import ACTION_TOOLS, GENERIC_REPLY, check_reply, honest_replacement
-from app.agent.tool_planner import requires_lookup, select_tools
+from app.agent.reply_gate import ACTION_TOOLS, GENERIC_REPLY, check_reply, honest_replacement, role_terms
+from app.agent.tool_planner import ROLE_NOTE, requires_lookup, select_tools, withheld_tools
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.core.security import Actor
@@ -57,6 +57,15 @@ async def execute_tool(ctx: ToolContext, call: ToolCall, allowed: set[str] | Non
     model can read and explain. `allowed` = the tools offered this round: a model naming any
     other registered tool (or any tool on the no-tools final round) gets "unknown tool"."""
     tool = get_tool(call.name)
+    if tool is not None and not tool.allowed_for(ctx.role):
+        # The model reached for a tool the user's role doesn't have (it wasn't offered).
+        return {
+            "error": f"This user can't do this ({tool.plain or tool.name}); HR or their manager does it.",
+            "next_step": (
+                "Tell the user, in one short sentence, that their HR or manager does this. "
+                "Don't try another tool."
+            ),
+        }
     if tool is None or (allowed is not None and call.name not in allowed):
         return {"error": f"Unknown tool '{call.name}'."}
     if requires_approval(tool.level) and not tool.approval_action:
@@ -112,12 +121,24 @@ class AgentService:
         ctx = ToolContext(actor=actor, client=client, user_message=user_content, last_reply=last_reply or "")
 
         me = await client.get_me()
-        tools = select_tools(user_content)
+        role = me.get("role")
+        ctx.role = role
+        tools = select_tools(user_content, role=role)
+        # Work this message is about that the user's role doesn't do: say so, don't improvise.
+        withheld = withheld_tools(user_content, role)
         # Facts about people/teams must come from a tool in THIS turn (see requires_lookup).
         must_look_up = requires_lookup(user_content)
         tool_schemas = [t.openai_schema() for t in tools]
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": build_system_prompt(me)},
+            {
+                "role": "system",
+                "content": build_system_prompt(me)
+                + (
+                    "\n\n" + ROLE_NOTE.format(jobs=", ".join(sorted({t.plain or t.name for t in withheld})))
+                    if withheld
+                    else ""
+                ),
+            },
             *({"role": m["role"], "content": m["content"]} for m in history),
             {"role": "user", "content": user_content},
         ]
@@ -151,7 +172,12 @@ class AgentService:
 
             if not result.tool_calls:
                 round_offered = offered_names if offered else set()
-                verdict = check_reply(result.content, round_offered, proposed)
+                verdict = check_reply(
+                    result.content,
+                    round_offered,
+                    proposed,
+                    withheld_terms=role_terms({t.plain or "" for t in withheld}),
+                )
                 if verdict and gate_used:
                     # The second draft is still untrue: send a reply written in code instead
                     # (from the proposal itself when there is one), which can't claim anything

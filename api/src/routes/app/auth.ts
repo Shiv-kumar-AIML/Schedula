@@ -39,7 +39,9 @@ const registerSchema = z.object({
   lastName: z.string().trim().max(80).optional().default(''),
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
-  organizationName: z.string().trim().min(2, 'Organization name is required').max(120),
+  // Optional: signing up from a joining link creates only the account (no workspace of their own);
+  // the link then puts them in the company.
+  organizationName: z.string().trim().min(2, 'Organization name is required').max(120).refine((v) => !v.includes('@'), 'Use your company’s name (like Shiva Roots), not an email address.').optional(),
   timezone: timezoneSchema.optional().default('UTC'),
 });
 
@@ -61,7 +63,7 @@ const loginSchema = z.object({
  *         application/json:
  *           schema:
  *             type: object
- *             required: [firstName, email, password, organizationName]
+ *             required: [firstName, email, password]
  *             properties:
  *               firstName: { type: string }
  *               lastName: { type: string }
@@ -82,6 +84,13 @@ router.post('/register', requirePasswordLogin, authLimiter, async (req, res) => 
   try {
     const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) return res.status(409).json({ message: 'An account with this email already exists.' });
+    const passwordHashForJoin = organizationName ? null : await bcrypt.hash(password, BCRYPT_ROUNDS);
+    if (passwordHashForJoin) {
+      // Joining someone else's company: just the account, then the invite page takes over.
+      const user = await prisma.user.create({ data: { email, passwordHash: passwordHashForJoin, firstName, lastName, timezone } });
+      await startSession(res, user.id, null);
+      return res.status(201).json({ userId: user.id, organizationId: null });
+    }
     // Same rule as POST /organizations: a workspace belongs to a company email domain.
     const lock = workspaceDomainFor(email);
     if (!lock.allowed) return res.status(400).json({ message: PERSONAL_EMAIL_WORKSPACE_MESSAGE, code: 'PERSONAL_EMAIL' });
@@ -89,7 +98,7 @@ router.post('/register', requirePasswordLogin, authLimiter, async (req, res) => 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const { user, organization } = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({ data: { email, passwordHash, firstName, lastName, timezone } });
-      const organization = await createOrganizationWithOwner(tx, { name: organizationName, timezone, ownerUserId: user.id, emailDomain: lock.domain });
+      const organization = await createOrganizationWithOwner(tx, { name: organizationName!, timezone, ownerUserId: user.id, emailDomain: lock.domain });
       return { user, organization };
     });
 

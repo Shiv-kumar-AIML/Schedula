@@ -30,6 +30,9 @@ export interface Employee {
   manager: { id: string; name: string; userId: string | null } | null
   role: OrganizationRole | null
   avatarUrl: string | null
+  // Joined through a company join link and entered their own job details; HR hasn't confirmed.
+  needsReview: boolean
+  joinedViaLink: string | null
   // People admins only, for someone who hasn't joined yet.
   invite?: { id: string; expiresAt: string; state: 'pending' | 'expired' | 'cancelled' } | null
 }
@@ -54,6 +57,22 @@ export interface MyEmployee {
   employee: Employee
   personal: EmployeePersonal | null
   checklist: { key: ChecklistKey; done: boolean }[]
+  // Joined through a company join link and not reviewed yet: they fill in their own job details.
+  canEditJob: boolean
+}
+
+/** A company join link HR posts in a group (D37). The URL is only shown when it's made. */
+export interface JoinLink {
+  id: string
+  label: string | null
+  role: 'MEMBER' | 'MANAGER'
+  expiresAt: string
+  maxUses: number | null
+  useCount: number
+  createdAt: string
+  createdBy: string | null
+  joined: number
+  waitingForReview: number
 }
 
 export interface Department {

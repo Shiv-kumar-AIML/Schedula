@@ -15,6 +15,8 @@ import { PersonAvatar } from '@/components/people/PersonRow'
 import { TeamGlyph } from '@/components/chat/ChatAvatar'
 import { teamChannelId } from '@/lib/openChat'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { useAuth } from '@/contexts/AuthContext'
+import { MANAGER_ROLES } from '@/types/auth'
 
 function CreateTeamDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
   const [name, setName] = useState('')
@@ -147,6 +149,9 @@ function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
 
 export default function Teams() {
   usePageTitle('Teams')
+  const { me } = useAuth()
+  // Managers, HR, admins and the owner create teams; a regular member is added to them (D38).
+  const canCreate = !!me?.role && MANAGER_ROLES.includes(me.role)
   const [teams, setTeams] = useState<TeamSummary[] | null>(null)
   const [creating, setCreating] = useState(false)
 
@@ -173,9 +178,11 @@ export default function Teams() {
         title="Teams"
         subtitle="Small groups inside your workspace. One person can be in many. Pimon uses them when you say “my team”."
         actions={
-          <Button size="lg" onClick={() => setCreating(true)}>
-            <Plus /> New team
-          </Button>
+          canCreate && (
+            <Button size="lg" onClick={() => setCreating(true)}>
+              <Plus /> New team
+            </Button>
+          )
         }
       />
 
@@ -189,10 +196,14 @@ export default function Teams() {
         <div className="tile-1 bento flex flex-col items-center px-6 py-16 text-center">
           <Users className="mb-3 size-8 text-brand-text" />
           <p className="text-lg font-bold">No teams yet</p>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">Create one for each group you work with, like Dev Team, Design or Interview Panel.</p>
-          <Button className="mt-5" onClick={() => setCreating(true)}>
-            <Plus /> New team
-          </Button>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            {canCreate ? 'Create one for each group you work with, like Dev Team, Design or Interview Panel.' : 'Your manager or HR adds you to your teams. They’ll show up here.'}
+          </p>
+          {canCreate && (
+            <Button className="mt-5" onClick={() => setCreating(true)}>
+              <Plus /> New team
+            </Button>
+          )}
         </div>
       ) : (
         <div className="space-y-10">

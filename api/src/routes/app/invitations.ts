@@ -178,6 +178,8 @@ router.get('/preview/:token', authLimiter, async (req, res) => {
       // Only accounts on this domain can accept (null = any email).
       emailDomain: invitation.organization.emailDomain,
       expiresAt: invitation.expiresAt,
+      // A company join link: its name, and that joiners add their own job details next.
+      joinLink: !invitation.email && invitation.collectProfile ? { label: invitation.label } : null,
       employee: employee
         ? {
             firstName: employee.firstName,

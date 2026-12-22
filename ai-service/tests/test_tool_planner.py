@@ -38,5 +38,36 @@ def test_company_questions_get_the_company_tools():
 
 
 def test_adding_someone_by_job_title_offers_the_employee_tools():
-    names = {t.name for t in select_tools("Add <person> as a backend engineer")}
+    names = {t.name for t in select_tools("Add <person> as a backend engineer", role="HR")}
     assert "add_employee" in names
+
+
+def test_a_regular_member_never_gets_hr_or_manager_tools():
+    hr_ask = "add <person> as a backend engineer and make a join link for the team"
+    member = {t.name for t in select_tools(hr_ask, role="MEMBER")}
+    assert not {"add_employee", "create_join_link", "create_team", "update_employee"} & member
+    # They still get their own work: lookups and tasks.
+    assert "find_employees" in member
+    assert "assign_task" in {t.name for t in select_tools("add a task for me", role="MEMBER")}
+    hr = {t.name for t in select_tools(hr_ask, role="HR")}
+    assert {"add_employee", "create_join_link"} <= hr
+    assert "create_team" in {t.name for t in select_tools("create a team called <team name>", role="MANAGER")}
+
+
+def test_a_member_is_told_who_does_hr_work_instead_of_improvising():
+    from app.agent.tool_planner import ROLE_NOTE, withheld_tools
+
+    held = {t.plain for t in withheld_tools("add <person> as a backend engineer", "MEMBER")}
+    assert "adding employees" in held
+    assert withheld_tools("add <person> as a backend engineer", "HR") == []
+    assert "never put it on the calendar" in ROLE_NOTE
+
+
+async def test_a_tool_the_role_lacks_is_refused_with_who_does_it(actor):
+    from app.services.agent_service import execute_tool
+    from app.services.llm_client import ToolCall
+    from app.tools.base import ToolContext
+
+    ctx = ToolContext(actor=actor, client=None, user_message="x", role="MEMBER")
+    out = await execute_tool(ctx, ToolCall(id="c1", name="add_employee", arguments="{}"), {"add_employee"})
+    assert "HR or their manager" in out["error"]

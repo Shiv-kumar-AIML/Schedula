@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { authErrorMessage } from '@/lib/authErrors'
-import { apiErrorMessage } from '@/lib/utils'
+import { apiErrorMessage, safeNext } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import AuthShell from '@/components/shared/AuthShell'
 import FormField from '@/components/shared/FormField'
@@ -14,6 +14,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 function DevPasswordSignIn() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -36,7 +37,7 @@ function DevPasswordSignIn() {
     setSubmitting(true)
     try {
       await login(form.email.trim(), form.password)
-      navigate('/app', { replace: true })
+      navigate(safeNext(params, '/app'), { replace: true })
     } catch (err) {
       setFormError(apiErrorMessage(err, 'Could not sign in. Please try again.'))
     } finally {

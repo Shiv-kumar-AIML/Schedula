@@ -40,6 +40,8 @@ export const resetPrismaMock = () => {
     lastName: 'Person',
   }));
   prismaMock.employeeProfile.create.mockResolvedValue({ id: 'employee-created' });
+  // A link invite claims a seat (InvitationService); the claim succeeds unless a test says otherwise.
+  prismaMock.invitation.updateMany.mockResolvedValue({ count: 1 });
 };
 resetTransaction();
 

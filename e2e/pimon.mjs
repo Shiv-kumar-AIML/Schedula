@@ -64,13 +64,21 @@ const check = (name, ok, detail) => {
     // couldn't do themselves (Raj is a plain member).
     r = await ask(`Create a team called Research ${i}`)
     times.push(r.secs)
-    check('a change the user may make is proposed as a card, not claimed done', r.tools.includes('create_team') && r.approval?.action === 'team.create' && !/(has been|is now) (added|created)|i('ve| have) (added|created)/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 120)}`)
+    check('a member asking for a manager’s job (a new team): no card, says who does it', !r.approval && /(manager|hr|admin|owner)/i.test(r.reply) && !/(has been|is now) (added|created)/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 140)}`)
     r = await ask(`Create a department called Research ${i}`)
     times.push(r.secs)
     check('a change the user may not make: no card, says who can', !r.approval && /(hr|admin|owner|permission|allowed)/i.test(r.reply) && !/(has been|is now) (added|created)/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 140)}`)
     r = await ask('Add Arjun Mehta as a backend engineer')
     times.push(r.secs)
     check('adding an employee: nothing proposed or claimed without the details and rights', !r.approval && !/(has been|is now) (added|invited)|i('ve| have) (added|invited)/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 140)}`)
+    // Tasks: a task for yourself is proposed as a card; a deadline only from a day named.
+    r = await ask(`Add a task for me to review the pitch deck ${i} by Friday`)
+    times.push(r.secs)
+    check('a task is proposed as a card with the day the user named', r.tools.includes('assign_task') && r.approval?.action === 'task.create' && /fri/i.test(r.approval?.details?.[0] ?? ''), `${r.tools} | ${r.approval?.details?.[0] ?? r.reply.slice(0, 120)}`)
+    // "Who needs review?" is answered from the API (nobody in this seed), never from team lists.
+    r = await ask('Who still needs their details reviewed by HR?')
+    times.push(r.secs)
+    check('who needs review comes from the employee records', r.tools.includes('find_employees') && /(no ?one|nobody|no one|none|all .*(reviewed|confirmed)|no (pending|employees))/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 140)}`)
     // Company records (EmployeeProfile): nobody in this seed has a manager set — Pimon must look
     // it up and say so, not invent one.
     r = await ask('Who is Olivia’s manager?')

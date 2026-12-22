@@ -119,6 +119,7 @@ words are written by `api/src/services/HrApprovalActions.ts`, and it runs on Con
 |---|---|---|
 | `add_employee` | `employee.create` | the work email must appear in what the user wrote (never made up from a name); a joining day must be named (never "today" by default) |
 | `update_employee` | `employee.update` | at least one change; no reporting loops (API) |
+| `create_join_link` | `join_link.create` | one link for a whole batch (D37); used instead of adding people one by one; the link is shown once after Confirm |
 | `resend_joining_link` | `employee.resend_link` | only for someone not joined yet (API) |
 | `add_department` | `department.create` | unique name, parent and head in this company (API) |
 | `add_office` | `location.create` | unique name (API) |
@@ -133,6 +134,28 @@ updated". Measured live (2026-12-22): add Neha with email, date, department, man
 one correct card, Confirm → Invited with the link shown once; "add Arjun" without email/date →
 Pimon asked for both. A member asking for a department gets no card: the API refuses with its
 own reason, and if the model's reply is still untrue the gate answers with that reason in code.
+
+### Roles: a member isn't offered HR or manager work (D38)
+
+Tools carry `roles` (`Tool.roles`; e.g. `add_employee` and join links for owner/admin/HR,
+`create_team` also for managers). `select_tools(…, role=…)` leaves them out for anyone else. Three
+checks in code back this up, each added after a live failure:
+
+- **The prompt names the withheld work.** `withheld_tools` puts it in the turn's system prompt
+  (`ROLE_NOTE`): "done by HR or a manager; never substitute another tool". Measured: asked to "add
+  <person> as a backend engineer", a member got an all-day calendar block named after the person.
+- **Calling a withheld tool anyway** gets "HR or their manager does this" as the result.
+- **Offering that work in the reply** is caught: an offer that names it ("…create a new team")
+  triggers `ROLE_NUDGE`, and a second time the gate answers in code (`ROLE_REPLY`).
+
+Separately, `add_to_calendar` refuses an all-day block unless the user asked for a whole day
+(leave, holiday, "all day", "pura din", …).
+
+### Built: tasks (D36)
+
+`list_tasks` (READ), `assign_task` (CHANGE → `task.create`) and `update_task_status` (CHANGE →
+`task.status`), in planner category `tasks`. `assign_task` refuses a `due_on` unless the user named
+a day. Details: `16_TASKS.md`.
 
 ### Planned: booking (Phase 3)
 

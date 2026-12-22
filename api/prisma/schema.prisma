@@ -221,12 +221,20 @@ model Invitation {
   // that record (EmployeeProfile.userId) and puts them in the teams below. Always an email
   // invite (single-use, the employee's work email).
   employeeId     String?
+  // A company join link (email null) HR posts in a group (D37): its name in People ("Engineering —
+  // Jan batch"), an optional cap, how many have used it, and whether joiners fill in their own
+  // job details (which then wait for HR's review).
+  label          String?
+  maxUses        Int?
+  useCount       Int              @default(0)
+  collectProfile Boolean          @default(false)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employee     EmployeeProfile? @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: NoAction)
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     EmployeeProfile?  @relation("EmployeeJoiningLink", fields: [organizationId, employeeId], references: [organizationId, id], onDelete: NoAction)
   teams        InvitationTeam[]
+  joiners      EmployeeProfile[] @relation("JoinedVia")
 
   @@unique([organizationId, id])
   @@index([organizationId, createdAt])
@@ -636,31 +644,36 @@ model WorkLocation {
 // joining link for it; accepting the link sets userId. Everyone who joins a workspace gets one.
 // Tenure ("after one year") is always computed from joiningDate, never stored.
 model EmployeeProfile {
-  id              String         @id @default(uuid())
-  organizationId  String
+  id                    String         @id @default(uuid())
+  organizationId        String
   // Set when the person joins; then (organizationId, userId) must be an OrganizationMembership.
-  userId          String?
+  userId                String?
   // The company's employee ID ("EMP-0042"), given by HR. Unique within the company.
-  employeeCode    String?
+  employeeCode          String?
   // Official name and work email (the account's display name can differ).
-  firstName       String
-  lastName        String         @default("")
-  workEmail       String
-  designation     String?
-  departmentId    String?
-  managerId       String?
-  locationId      String?
-  employmentType  EmploymentType @default(FULL_TIME)
-  status          EmployeeStatus @default(ACTIVE)
-  joiningDate     DateTime       @db.Date
-  probationEndsOn DateTime?      @db.Date
-  confirmedOn     DateTime?      @db.Date
-  exitDate        DateTime?      @db.Date
-  exitReason      String?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  firstName             String
+  lastName              String         @default("")
+  workEmail             String
+  designation           String?
+  departmentId          String?
+  managerId             String?
+  locationId            String?
+  employmentType        EmploymentType @default(FULL_TIME)
+  status                EmployeeStatus @default(ACTIVE)
+  joiningDate           DateTime       @db.Date
+  probationEndsOn       DateTime?      @db.Date
+  confirmedOn           DateTime?      @db.Date
+  exitDate              DateTime?      @db.Date
+  exitReason            String?
+  // Joined through a company join link and filled in their own job details: HR confirms them
+  // (People → Needs review). Until then the person may still correct them.
+  needsReview           Boolean        @default(false)
+  joinedViaInvitationId String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
 
   organization  Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  joinedVia     Invitation?             @relation("JoinedVia", fields: [organizationId, joinedViaInvitationId], references: [organizationId, id], onDelete: NoAction)
   membership    OrganizationMembership? @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: NoAction)
   department    Department?             @relation("EmployeeDepartment", fields: [organizationId, departmentId], references: [organizationId, id], onDelete: NoAction)
   manager       EmployeeProfile?        @relation("ReportingLine", fields: [organizationId, managerId], references: [organizationId, id], onDelete: NoAction)
@@ -668,7 +681,7 @@ model EmployeeProfile {
   location      WorkLocation?           @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: NoAction)
   personal      EmployeePersonal?
   headOf        Department[]            @relation("DepartmentHead")
-  invitations   Invitation[]
+  invitations   Invitation[]            @relation("EmployeeJoiningLink")
   leaveLedger   LeaveLedgerEntry[]
   leaveRequests LeaveRequest[]
 
@@ -680,6 +693,7 @@ model EmployeeProfile {
   @@index([organizationId, managerId])
   @@index([organizationId, departmentId])
   @@index([organizationId, status])
+  @@index([organizationId, needsReview])
 }
 
 // Personal details the employee maintains themselves. Kept out of EmployeeProfile on purpose: the

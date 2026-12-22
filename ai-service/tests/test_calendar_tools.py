@@ -309,3 +309,13 @@ async def test_no_proposal_without_a_time(actor):
     )
     out = await _propose_entry(ctx, args)
     assert "find_meeting_slots" in out["error"]
+
+
+async def test_an_all_day_block_only_when_a_whole_day_was_asked(actor):
+    from app.tools.calendar_tools import ALL_DAY_NOT_ASKED, AddToCalendarArgs, _propose_entry
+
+    args = AddToCalendarArgs(kind="busy", title="<person>", day="2027-01-04", all_day=True)
+    ctx = ToolContext(actor=actor, client=None, user_message="add <person> as a backend engineer")
+    assert (await _propose_entry(ctx, args))["error"] == ALL_DAY_NOT_ASKED
+    ctx = ToolContext(actor=actor, client=None, user_message="I'm on leave on monday, block it")
+    assert "error" not in await _propose_entry(ctx, args)

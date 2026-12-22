@@ -74,6 +74,10 @@ foreign keys refuse it even if a check were missed.
 | GET | `/employees/{id}` | any | ✅: job facts; `personal` too for yourself or a people admin |
 | PATCH | `/employees/{id}` | people admin | ✅: job facts. No reporting loops (400 `MANAGER_LOOP`) |
 | POST / DELETE | `/employees/{id}/joining-link` | people admin | ✅: new link (old one dies, same teams and role) / cancel (record stays) |
+| GET / POST | `/employees/join-links` | people admin | ✅: company join links (D37). POST `{label?, expiresInDays 1–3 (default 3), maxUses?}` — everyone joins as MEMBER → `{link, url}` (URL once); GET lists open links with `useCount`, `joined`, `waitingForReview` |
+| DELETE | `/employees/join-links/{id}` | people admin | ✅: stop a link (joiners stay) |
+| PUT | `/employees/me/job` | the joiner | ✅: own job details + teams — only while `needsReview` after a join link (else 403 `HR_OWNS_JOB`) |
+| POST | `/employees/{id}/review` | people admin | ✅: confirm self-entered details (409 if already reviewed) |
 | GET | `/employees/me` | any | ✅: your record, personal details and the first-week checklist (computed from real data) |
 | PUT | `/employees/me/personal` | any | ✅: your own phone, birthday, emergency contact… (validated) |
 | POST | `/employees/me/report` | any | ✅: "Something wrong? Tell HR" → a notification to whoever sent your link (or HR) |
@@ -90,6 +94,18 @@ department, manager, joiningDate, teams[]}` for a joining link. Accepting links 
 that record, activates it and adds the teams in the same transaction; every other way in (plain
 invite, auto-join, creating a workspace) creates the person's record. New joiners are sent to
 `/app/welcome`.
+
+## Tasks (docs/16, D36)
+
+| Method | Path | Who | Status |
+|---|---|---|---|
+| GET | `/tasks?view=mine\|given\|team&status=open\|done\|all&teamId=` | any | ✅: soonest due first |
+| GET | `/tasks/assignable` | any | ✅: who you may give a task to |
+| POST | `/tasks` | any (rules in docs/16) | ✅: `{title, assigneeUserId, teamId?, dueOn?, priority?, description?}`. The assignee is notified. 403 `CANNOT_ASSIGN`, 400 `NOT_A_MEMBER` / `NOT_IN_TEAM` |
+| GET | `/tasks/{id}` | involved people | ✅: `{task (+canEdit, canUpdateStatus), comments}`; 404 otherwise |
+| PATCH | `/tasks/{id}` | giver or a manager | ✅: title, notes, due, priority, person, team |
+| POST | `/tasks/{id}/status` | assignee, giver, a manager (cancel: giver or a manager) | ✅: `{status, note?}`. DONE notifies the giver, team leads and the manager |
+| POST | `/tasks/{id}/comments` | involved people | ✅: notifies the other side |
 
 ## Team chat
 
@@ -177,7 +193,7 @@ Approve and reject **refuse the internal key**. Only a person can approve, never
 
 | Method | Path | Who | Status |
 |---|---|---|---|
-| POST | `/approvals` | any (Pimon proposes) | ✅: `{action, conversationId, payload}` — `action` is one of `calendar_entry.create`, `employee.create`, `employee.update`, `employee.resend_link`, `department.create`, `location.create`, `company.settings`, `team.create`, `team.add_members`. Each is checked with the same schema as its manual route **and the requester's own role** (a member can't get Pimon to add an employee) → validated like the action's own route, stored PENDING for 15 min with a code-written `summary`/`details` → 201 `{approval}`. Changes nothing |
+| POST | `/approvals` | any (Pimon proposes) | ✅: `{action, conversationId, payload}` — `action` is one of `calendar_entry.create`, `employee.create`, `employee.update`, `employee.resend_link`, `department.create`, `location.create`, `company.settings`, `team.create`, `team.add_members`, `task.create`, `task.status`, `join_link.create`. Each is checked with the same schema as its manual route **and the requester's own role** (a member can't get Pimon to add an employee) → validated like the action's own route, stored PENDING for 15 min with a code-written `summary`/`details` → 201 `{approval}`. Changes nothing |
 | GET | `/approvals?conversationId=` | your own | ✅: your approvals in one Pimon conversation (cards after reload). Unanswered and past due reads as `EXPIRED` |
 | POST | `/approvals/{id}/approve` | **you, in the app** (internal key → 403) | ✅: hash + expiry + re-validation, runs once → `{approval, reveal?}` with `APPROVED` + `resultText`. `reveal {label, url}` carries a one-time secret (a joining link) **only in this response** — it is never stored on the approval, so Pimon can't read it. A rule that fails on confirm (e.g. the email got taken meanwhile) → 409 `FAILED` with that rule's words. 409 already decided / no longer valid, 410 expired, 404 not yours |
 | POST | `/approvals/{id}/reject` | you, in the app | ✅: `REJECTED`, nothing happens |

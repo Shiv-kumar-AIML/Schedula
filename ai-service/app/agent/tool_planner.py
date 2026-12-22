@@ -98,6 +98,15 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "new",
         "link",
         "resend",
+        "bulk",
+        "review",
+        "reviewed",
+        "details",
+        "confirm",
+        "batch",
+        "everyone",
+        "invite",
+        "whatsapp",
         "settings",
         "weekend",
         "update",
@@ -112,6 +121,32 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "banao",
         "jodo",
         "badlo",
+    ),
+    # Tasks (task_tools.py). "Give <person> the Q4 report by Friday" also pulls in "teams" (people).
+    "tasks": (
+        "task",
+        "tasks",
+        "todo",
+        "to-do",
+        "assign",
+        "assigned",
+        "give",
+        "work",
+        "deadline",
+        "due",
+        "overdue",
+        "pending",
+        "finish",
+        "finished",
+        "done",
+        "complete",
+        "completed",
+        "plate",
+        # Hinglish.
+        "kaam",
+        "karna",
+        "khatam",
+        "dedo",
     ),
     # Availability and slots. Scheduling words also pull in "teams" above (resolving people).
     "calendar": (
@@ -182,9 +217,29 @@ def matched_categories(message: str) -> set[str]:
     return found
 
 
-def select_tools(message: str, tools: list[Tool] | None = None) -> list[Tool]:
+def select_tools(message: str, tools: list[Tool] | None = None, role: str | None = None) -> list[Tool]:
+    """The tools for this turn: the categories the message is about, minus tools the user's role
+    may not use (a regular member never sees HR's or a manager's tools)."""
     categories = matched_categories(message) | ALWAYS_ON
-    return [tool for tool in (tools if tools is not None else ALL_TOOLS) if tool.category in categories]
+    return [
+        tool
+        for tool in (tools if tools is not None else ALL_TOOLS)
+        if tool.category in categories and tool.allowed_for(role)
+    ]
+
+
+def withheld_tools(message: str, role: str | None) -> list[Tool]:
+    """Tools this message is about that the user's role may not use (HR's or a manager's work)."""
+    categories = matched_categories(message) | ALWAYS_ON
+    return [tool for tool in ALL_TOOLS if tool.category in categories and not tool.allowed_for(role)]
+
+
+ROLE_NOTE = (
+    "(For this user, from Skedula — their role.) These are done by HR or a manager, not by this user: "
+    "{jobs}. If they ask for one, say in one short sentence that their HR or manager does it, and offer "
+    "what you can do for them instead. Never use another tool as a substitute (for example, never put it "
+    "on the calendar)."
+)
 
 
 def requires_lookup(message: str) -> bool:

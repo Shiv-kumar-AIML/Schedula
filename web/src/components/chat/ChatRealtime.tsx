@@ -9,6 +9,7 @@ import { fullName } from '@/lib/utils'
 import { useChatStore } from '@/store/useChatStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import type { AppNotification } from '@/types/employee'
+import { TASKS_CHANGED_EVENT } from '@/types/task'
 import type { ChatMessage } from '@/types/chat'
 
 // Mounted once in the app shell: keeps the realtime connection for the active workspace, feeds
@@ -57,6 +58,10 @@ export default function ChatRealtime() {
           window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT, { detail: p }))
           const what = p.action === 'added' ? 'added you to' : p.action === 'changed' ? 'changed' : 'removed'
           toast(`${p.by} ${what} “${p.title}”`, { id: `calendar-${p.title}`, action: { label: 'Calendar', onClick: () => go.current('/app/calendar') } })
+          return
+        }
+        if (event === 'task:changed') {
+          window.dispatchEvent(new CustomEvent(TASKS_CHANGED_EVENT, { detail: payload }))
           return
         }
         if (event === 'notification:new') {

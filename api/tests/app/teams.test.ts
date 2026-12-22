@@ -16,9 +16,16 @@ beforeEach(() => {
   prismaMock.team.findFirst.mockResolvedValue(teamRow);
 });
 
-describe('teams are like chat groups', () => {
-  it('any member can start a team and becomes its lead', async () => {
+describe('teams', () => {
+  it('a regular member can’t create a team (D38)', async () => {
     asRole('MEMBER');
+    const res = await request(app).post('/api/app/teams').set(sessionHeaders()).send({ name: 'Data Team' });
+    expect(res.status).toBe(403);
+    expect(prismaMock.team.create).not.toHaveBeenCalled();
+  });
+
+  it('a manager creates a team and becomes its lead', async () => {
+    asRole('MANAGER');
     prismaMock.organizationMembership.findMany.mockResolvedValue([{ userId: OTHER_USER_ID }]);
     prismaMock.team.create.mockResolvedValue({ id: TEAM_ID });
     const res = await request(app).post('/api/app/teams').set(sessionHeaders()).send({ name: 'Dev Team', memberIds: [OTHER_USER_ID] });
@@ -29,7 +36,7 @@ describe('teams are like chat groups', () => {
   });
 
   it('refuses adding people from outside the workspace', async () => {
-    asRole('MEMBER');
+    asRole('MANAGER');
     prismaMock.organizationMembership.findMany.mockResolvedValue([]);
     const res = await request(app).post('/api/app/teams').set(sessionHeaders()).send({ name: 'X', memberIds: [OTHER_USER_ID] });
     expect(res.status).toBe(400);

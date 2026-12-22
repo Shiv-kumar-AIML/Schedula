@@ -35,7 +35,7 @@ class FakeClient:
         self.employees = employees
         self.calls = 0
 
-    async def list_employees(self, query=None):
+    async def list_employees(self, query=None, needs_review=False):
         self.calls += 1
         return {"employees": self.employees}
 
@@ -184,3 +184,36 @@ def test_the_gate_catches_done_claims_about_hr_changes():
     assert (
         check_reply("Ready for your OK — press Confirm to add <person>.", offered, {"add_employee"}) is None
     )
+
+
+@pytest.mark.asyncio
+async def test_join_link_payload_and_planner(actor):
+    from app.agent.tool_planner import select_tools
+    from app.tools.company_tools import JoinLinkArgs, _propose_join_link
+
+    out = await _propose_join_link(
+        ToolContext(actor=actor, client=None), JoinLinkArgs(label="<team name> batch")
+    )
+    assert out == {"label": "<team name> batch", "expiresInDays": 3}
+    with pytest.raises(ValueError):
+        JoinLinkArgs(expires_in_days=7)  # never longer than 3 days
+    names = {t.name for t in select_tools("make a link so my whole team can join in bulk", role="HR")}
+    assert "create_join_link" in names
+
+
+@pytest.mark.asyncio
+async def test_who_needs_review_asks_the_api_not_the_model(actor):
+    from app.agent.tool_planner import select_tools
+
+    class Client:
+        params = None
+
+        async def list_employees(self, query=None, needs_review=False):
+            Client.params = (query, needs_review)
+            return {"employees": []}
+
+    ctx = ToolContext(actor=actor, client=Client(), user_message="")
+    out = await _find_employees(ctx, FindEmployeesArgs(needs_review=True))
+    assert Client.params == (None, True)
+    assert "Nobody is waiting" in out["next_step"]
+    assert "find_employees" in {t.name for t in select_tools("who still needs their details reviewed?")}

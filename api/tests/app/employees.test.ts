@@ -259,3 +259,108 @@ describe('notifications', () => {
     expect(prismaMock.notification.updateMany.mock.calls[0][0].where).toMatchObject({ organizationId: ORG_ID, userId: USER_ID, readAt: null });
   });
 });
+
+describe('company join links (D37)', () => {
+  it('HR makes a link that asks joiners for their details; the URL comes back once', async () => {
+    asRole('HR');
+    prismaMock.invitation.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'link-1', useCount: 0, createdAt: new Date(), ...data }));
+    const res = await request(app).post('/api/app/employees/join-links').set(sessionHeaders()).send({ label: 'Engineering — Jan batch', maxUses: 40 });
+    expect(res.status).toBe(201);
+    expect(res.body.url).toMatch(/\/invite\/[A-Za-z0-9_-]{40,}$/);
+    const data = prismaMock.invitation.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ organizationId: ORG_ID, email: null, collectProfile: true, maxUses: 40, label: 'Engineering — Jan batch', role: 'MEMBER' });
+    expect(data.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('a link works at most 3 days and everyone joins as a member', async () => {
+    asRole('HR');
+    prismaMock.invitation.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'link-2', useCount: 0, createdAt: new Date(), ...data }));
+    expect((await request(app).post('/api/app/employees/join-links').set(sessionHeaders()).send({ expiresInDays: 7 })).status).toBe(400);
+    const res = await request(app).post('/api/app/employees/join-links').set(sessionHeaders()).send({});
+    expect(res.status).toBe(201);
+    const data = prismaMock.invitation.create.mock.calls[0][0].data;
+    expect(data.role).toBe('MEMBER');
+    expect(data.label).toMatch(/^Join link · /);
+    const days = (data.expiresAt.getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(2.9);
+    expect(days).toBeLessThanOrEqual(3);
+  });
+
+  it('only people admins make links, and the role can’t be admin', async () => {
+    asRole('MANAGER');
+    expect((await request(app).post('/api/app/employees/join-links').set(sessionHeaders()).send({ label: 'x' })).status).toBe(403);
+    asRole('HR');
+    expect((await request(app).post('/api/app/employees/join-links').set(sessionHeaders()).send({ label: 'x', role: 'ADMIN' })).status).toBe(400);
+  });
+
+  it('a joiner fills in their own job details only while HR hasn’t reviewed them', async () => {
+    asRole('MEMBER');
+    prismaMock.employeeProfile.findUnique.mockResolvedValue({ id: EMP_ID, needsReview: false, joinedViaInvitationId: null });
+    const put = (body: unknown) => request(app).put('/api/app/employees/me/job').set(sessionHeaders()).send(body as object);
+    expect((await put({ designation: 'CTO' })).body.code).toBe('HR_OWNS_JOB');
+
+    prismaMock.employeeProfile.findUnique.mockResolvedValue({ id: EMP_ID, needsReview: true, joinedViaInvitationId: 'link-1' });
+    prismaMock.employeeProfile.update.mockResolvedValue(employeeRow({ status: 'ACTIVE', needsReview: true, joinedVia: { label: 'Eng' }, designation: 'Backend Engineer' }));
+    prismaMock.teamMembership.upsert.mockResolvedValue({});
+    const res = await put({ designation: 'Backend Engineer', teamIds: [TEAM_ID] });
+    expect(res.status).toBe(200);
+    expect(res.body.employee.needsReview).toBe(true);
+    expect(prismaMock.teamMembership.upsert.mock.calls[0][0].create).toMatchObject({ teamId: TEAM_ID, userId: USER_ID, role: 'MEMBER' });
+    // A team from another company is refused before anything is saved.
+    prismaMock.team.count.mockResolvedValue(0);
+    prismaMock.employeeProfile.update.mockClear();
+    expect((await put({ teamIds: [TEAM_ID] })).status).toBe(400);
+    expect(prismaMock.employeeProfile.update).not.toHaveBeenCalled();
+  });
+
+  it('HR confirms the self-entered details; another company’s person reads as not found', async () => {
+    asRole('HR');
+    prismaMock.employeeProfile.updateMany.mockResolvedValue({ count: 1 });
+    expect((await request(app).post(`/api/app/employees/${EMP_ID}/review`).set(sessionHeaders())).status).toBe(200);
+    expect(prismaMock.employeeProfile.updateMany.mock.calls[0][0].where).toEqual({ id: EMP_ID, organizationId: ORG_ID, needsReview: true });
+    prismaMock.employeeProfile.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.employeeProfile.findFirst.mockResolvedValue(null);
+    expect((await request(app).post(`/api/app/employees/${EMP_ID}/review`).set(sessionHeaders())).status).toBe(404);
+  });
+});
+
+describe('joining through a capped link', () => {
+  const linkInvite = (overrides: Record<string, unknown> = {}) => ({
+    id: 'link-1', organizationId: ORG_ID, email: null, role: 'MEMBER', invitedById: OTHER_USER_ID, employeeId: null,
+    expiresAt: new Date(Date.now() + 86_400_000), acceptedAt: null, revokedAt: null, label: 'Eng', maxUses: 2, useCount: 1, collectProfile: true,
+    organization: { id: ORG_ID, name: 'Mindroots', isActive: true, emailDomain: 'mindroots.com' },
+    ...overrides,
+  });
+  const accept = () => request(app).post('/api/app/invitations/accept').set('Cookie', `skedula_access_token=${require('../../src/utils/sessionToken').signAccessToken({ sub: USER_ID, org: null })}; XSRF-TOKEN=t`).set('X-XSRF-TOKEN', 't').send({ token: 'a'.repeat(43) });
+
+  beforeEach(() => {
+    prismaMock.user.findUnique.mockResolvedValue({ id: USER_ID, email: 'asha@mindroots.com', isActive: true });
+    prismaMock.organizationMembership.findUnique.mockResolvedValue(null);
+    prismaMock.organizationMembership.create.mockResolvedValue({});
+    prismaMock.userSession.create.mockResolvedValue({});
+  });
+
+  it('takes a seat, joins and is marked for HR’s review', async () => {
+    prismaMock.invitation.findUnique.mockResolvedValue(linkInvite());
+    prismaMock.employeeProfile.update.mockResolvedValue({});
+    await accept();
+    expect(prismaMock.invitation.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: 'link-1', useCount: 1, revokedAt: null }, data: { useCount: { increment: 1 } } });
+    expect(prismaMock.employeeProfile.update.mock.calls.at(-1)[0].data).toEqual({ needsReview: true, joinedViaInvitationId: 'link-1' });
+  });
+
+  it('a full link refuses before anyone joins', async () => {
+    prismaMock.invitation.findUnique.mockResolvedValue(linkInvite({ useCount: 2 }));
+    const res = await accept();
+    expect(res.status).toBe(410);
+    expect(res.body.message).toMatch(/as many people as it allows/);
+    expect(prismaMock.organizationMembership.create).not.toHaveBeenCalled();
+  });
+
+  it('losing the race for the last seat joins nobody', async () => {
+    prismaMock.invitation.findUnique.mockResolvedValue(linkInvite());
+    prismaMock.invitation.updateMany.mockResolvedValue({ count: 0 });
+    const res = await accept();
+    expect(res.status).toBe(410);
+    expect(prismaMock.organizationMembership.create).not.toHaveBeenCalled();
+  });
+});

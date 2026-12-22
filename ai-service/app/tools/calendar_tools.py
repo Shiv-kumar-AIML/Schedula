@@ -220,6 +220,16 @@ _TIME_GIVEN = re.compile(
     r"|\b(noon|midday|midnight|all[- ]day|whole day|full day|pura din|poora din|subah|shaam|dopahar)\b",
     re.IGNORECASE,
 )
+_ALL_DAY_ASKED = re.compile(
+    r"\b(all[- ]day|whole day|full day|entire day|leave|holiday|vacation|day off|off on|out of office|ooo|"
+    r"sick|pura din|poora din|chutti|chhutti|offsite|trip|travel|conference|wfh|work from home)\b",
+    re.IGNORECASE,
+)
+ALL_DAY_NOT_ASKED = (
+    "The user didn't ask for a whole day, so nothing was proposed. Only block whole days for leave, "
+    "holidays, trips or when they say 'all day'. If this isn't a calendar request at all, don't use "
+    "the calendar — answer what they asked."
+)
 NO_TIME_GIVEN = (
     "The user hasn't given or picked a time, so this was not proposed. For a meeting with colleagues, "
     "call find_meeting_slots and show the slots so they can pick; for their own busy time, ask what "
@@ -263,6 +273,13 @@ async def _propose_entry(ctx: ToolContext, args: AddToCalendarArgs) -> dict[str,
     proposes it for approval and the person confirms it in the app."""
     if not args.all_day and not time_was_given(ctx.user_message, ctx.last_reply):
         return {"error": NO_TIME_GIVEN}
+    # An all-day block only when the user asked for a whole day (leave, holiday, "all day"...).
+    # Measured: asked to "add <person> as a backend engineer" without the rights to, the model
+    # once proposed an all-day busy block named after the person instead.
+    if args.all_day and not (
+        _ALL_DAY_ASKED.search(ctx.user_message) or _ALL_DAY_ASKED.search(ctx.last_reply)
+    ):
+        return {"error": ALL_DAY_NOT_ASKED}
     payload: dict[str, Any] = {
         "kind": "BUSY" if args.kind == "busy" else "MEETING",
         "title": args.title.strip(),

@@ -17,7 +17,9 @@ export interface AuthConfig {
   passwordLogin: boolean
 }
 
-export const MANAGER_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN', 'MANAGER']
+// Workspace managers: create teams and manage any team (D38). A regular member works in the
+// teams they're put in.
+export const MANAGER_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN', 'HR', 'MANAGER']
 export const ADMIN_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN']
 // Owner, admin and HR run people operations: add employees, joining links, company structure.
 export const PEOPLE_ADMIN_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN', 'HR']

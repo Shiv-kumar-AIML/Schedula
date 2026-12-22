@@ -27,6 +27,7 @@ export default function Onboarding() {
   const create = async (event: FormEvent) => {
     event.preventDefault()
     if (name.trim().length < 2) return setNameError('Enter your company or team name')
+    if (name.includes('@')) return setNameError('Use your company’s name (like Shiva Roots), not an email address.')
     setBusy('create')
     setError(null)
     try {

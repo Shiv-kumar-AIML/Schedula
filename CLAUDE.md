@@ -78,7 +78,10 @@ file current: when a new convention is agreed, add it here.
   replaced by a reply written in code (`honest_replacement`: the proposal's summary, the API's own
   reason when it refused the action, or "nothing has been changed yet"). Only a call that really created a proposal counts as acting, the
   done-claim check runs even when no action tool was offered, and a tool not offered this round
-  is never executed. Tool results steer with `next_step`
+  is never executed. For a regular member (D38), HR/manager tools aren't offered; the turn's
+  system prompt names that work (`ROLE_NOTE`), a call to such a tool is refused with "HR or your
+  manager does this", and a reply offering it is caught (`ROLE_NUDGE` → `ROLE_REPLY`). An all-day
+  calendar block needs the user to ask for a whole day (`ALL_DAY_NOT_ASKED`). Tool results steer with `next_step`
   (e.g. someone not in the workspace: say so once, carry on without them), repeated lookups in a
   turn return the earlier answer (`ToolContext.seen`), and a time is only proposed when the user
   gave or picked one (`time_was_given`). When a measured failure repeats, add a check here rather
@@ -104,12 +107,19 @@ file current: when a new convention is agreed, add it here.
   `requireRole(...)` for role gates. Only onboarding routes (create a workspace, accept an invite,
   switch workspace, `/auth/me`) use `authenticateIdentity`, which allows a session with no
   workspace and never accepts the internal key.
+- **A regular member does only their own work (D38).** Anything that is HR's or a manager's job is
+  gated in three places: the API (`requireRole` / service checks), the web app (hide the control —
+  `PEOPLE_ADMIN_ROLES`, `MANAGER_ROLES`) and Pimon (`Tool.roles`). New features follow the role
+  table in `docs/10_SECURITY_AND_PRIVACY.md`.
 - Team permissions go through `canManageTeam` (`services/TeamService.ts`): workspace managers, or
-  that team's leads. Don't re-derive them in a route.
+  that team's leads. Only `TEAM_CREATOR_ROLES` create teams. Don't re-derive them in a route.
 - People operations (employees, joining links, company structure) are gated by
   `PEOPLE_ADMIN_ROLES` (owner, admin, HR) in `services/EmployeeService.ts`. Personal details
   (`EmployeePersonal`) are returned only to the person themselves and people admins — never in a
-  list, never to Pimon. Every way into a workspace calls `ensureEmployeeProfile` (D34).
+  list, never to Pimon. Every way into a workspace calls `ensureEmployeeProfile` (D34). Details
+  someone enters themselves (company join link, D37) carry `needsReview` until HR confirms them.
+- Task rules (who may give, see, edit, finish or cancel a task) live only in
+  `services/TaskService.ts`; routes and Pimon's `TaskApprovalActions.ts` call them (D36).
 - A change someone should hear about writes a `Notification` through `notify()`
   (`services/NotificationService.ts`), which also pushes it.
 - Sign-in is Google/Microsoft OAuth (`routes/app/oauth.ts`: PKCE + signed state cookie). Provider
@@ -180,6 +190,10 @@ file current: when a new convention is agreed, add it here.
   `store/useChatStore.ts` (chat) and `store/useNotificationStore.ts` (the bell).
 - Pages under `/app` remount when the workspace changes (`<Outlet key={organization.id}>` in
   `DashboardLayout`), so a page may load its data once on mount.
+- A browser holds one sign-in (cookies are shared by its tabs). `AuthContext` keeps every tab on
+  the same person and workspace: a change is broadcast (`BroadcastChannel 'skedula-auth'`) and
+  re-checked when a tab becomes visible; a tab showing someone else reloads. Never cache the
+  signed-in user anywhere else.
 - After `npx shadcn add …`, check the generated files: imports must use `@/lib/utils` (the CLI
   once pulled in an unrelated npm package called `cn`), and Base UI marks state with
   `data-orientation=…`, `data-active` etc. — Tailwind variants must match those attributes.

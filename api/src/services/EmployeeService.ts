@@ -49,6 +49,8 @@ const EMPLOYEE_SELECT = {
   location: { select: { id: true, name: true, timezone: true } },
   manager: { select: { id: true, firstName: true, lastName: true, userId: true } },
   membership: { select: { role: true, user: { select: { avatarUrl: true } } } },
+  needsReview: true,
+  joinedVia: { select: { label: true } },
 } satisfies Prisma.EmployeeProfileSelect;
 
 type EmployeeRow = Prisma.EmployeeProfileGetPayload<{ select: typeof EMPLOYEE_SELECT }>;
@@ -72,6 +74,9 @@ export const toEmployee = (e: EmployeeRow) => ({
   manager: e.manager ? { id: e.manager.id, name: fullName(e.manager), userId: e.manager.userId } : null,
   role: e.membership?.role ?? null,
   avatarUrl: e.membership?.user.avatarUrl ?? null,
+  // Self-entered through a company join link; HR hasn't confirmed the details yet.
+  needsReview: e.needsReview,
+  joinedViaLink: e.joinedVia ? (e.joinedVia.label ?? 'Join link') : null,
 });
 
 // ─── Joining records for everyone ────────────────────────────────────────────
@@ -126,7 +131,7 @@ export const ensureEmployeeProfile = async (
 
 export const listEmployees = async (
   organizationId: string,
-  opts: { q?: string; status?: 'INVITED' | 'ACTIVE' | 'NOTICE' | 'EXITED'; includeInvites: boolean },
+  opts: { q?: string; status?: 'INVITED' | 'ACTIVE' | 'NOTICE' | 'EXITED'; needsReview?: boolean; includeInvites: boolean },
 ) => {
   // Every word must match some field, so a full name ("Riya Sharma") finds the person even
   // though first and last name are separate columns.
@@ -135,6 +140,7 @@ export const listEmployees = async (
     where: {
       organizationId,
       ...(opts.status ? { status: opts.status } : { status: { not: 'EXITED' } }),
+      ...(opts.needsReview ? { needsReview: true } : {}),
       ...(words.length
         ? {
             AND: words.map((word) => ({
@@ -511,6 +517,8 @@ export const announceJoin = async (organizationId: string, userId: string) => {
         employeeCode: true,
         manager: { select: { userId: true } },
         invitations: { where: { acceptedById: userId }, orderBy: { acceptedAt: 'desc' }, take: 1, select: { invitedById: true } },
+        needsReview: true,
+        joinedVia: { select: { invitedById: true, label: true } },
       },
     });
     if (!employee) return;
@@ -523,6 +531,10 @@ export const announceJoin = async (organizationId: string, userId: string) => {
     const recipients = new Map<string, string>();
     const hr = employee.invitations[0]?.invitedById;
     if (hr) recipients.set(hr, `${name} joined${employee.employeeCode ? ` (${employee.employeeCode})` : ''}`);
+    // Joined through a company join link: whoever made the link reviews the self-entered details.
+    if (employee.joinedVia && employee.needsReview) {
+      recipients.set(employee.joinedVia.invitedById, `${name} joined via “${employee.joinedVia.label ?? 'join link'}” — review their details`);
+    }
     if (employee.manager?.userId) recipients.set(employee.manager.userId, `${name} joined — they report to you`);
     for (const t of teams) for (const lead of t.team.members) if (!recipients.has(lead.userId)) recipients.set(lead.userId, `${name} joined ${t.team.name}`);
     recipients.delete(userId);
@@ -535,5 +547,127 @@ export const announceJoin = async (organizationId: string, userId: string) => {
     await Promise.all(teams.map((t) => notifyTeamChannelChanged(organizationId, t.teamId)));
   } catch (error) {
     console.error('announceJoin failed (non-fatal):', error);
+  }
+};
+
+
+// ─── Company join links (D37) ───────────────────────────────────────────────
+
+export interface JoinLinkInput {
+  label?: string;
+  expiresInDays: number;
+  maxUses?: number | null;
+}
+
+/** The longest a company join link may work (D37). */
+export const JOIN_LINK_MAX_DAYS = 3;
+
+/**
+ * One link HR posts in the company group: anyone on the company domain who opens it joins, then
+ * fills in their own job details, which wait for HR's review. Returns the URL once.
+ */
+export const createJoinLink = async (actor: { id: string; organizationId: string }, input: JoinLinkInput) => {
+  const raw = crypto.randomBytes(32).toString('base64url');
+  const invitation = await prisma.invitation.create({
+    data: {
+      organizationId: actor.organizationId,
+      invitedById: actor.id,
+      email: null,
+      // Everyone joins as a member; HR gives anyone a bigger role later in People → Access.
+      role: 'MEMBER',
+      tokenHash: hashToken(raw),
+      expiresAt: new Date(Date.now() + Math.min(input.expiresInDays, JOIN_LINK_MAX_DAYS) * 24 * 60 * 60 * 1000),
+      label: input.label?.trim() || `Join link · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
+      maxUses: input.maxUses ?? null,
+      collectProfile: true,
+    },
+    select: { id: true, label: true, role: true, expiresAt: true, maxUses: true, useCount: true, createdAt: true },
+  });
+  return { link: invitation, url: inviteUrl(raw) };
+};
+
+/** Open company join links (not revoked, not expired), with how many joined and how many wait for review. */
+export const listJoinLinks = async (organizationId: string) => {
+  const rows = await prisma.invitation.findMany({
+    where: { organizationId, email: null, employeeId: null, collectProfile: true, revokedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      label: true,
+      role: true,
+      expiresAt: true,
+      maxUses: true,
+      useCount: true,
+      createdAt: true,
+      invitedById: true,
+      joiners: { select: { needsReview: true } },
+    },
+  });
+  const creators = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.invitedById))] } }, select: { id: true, firstName: true, lastName: true } });
+  const names = new Map(creators.map((u) => [u.id, fullName(u)]));
+  return rows.map(({ joiners, invitedById, ...r }) => ({
+    ...r,
+    createdBy: names.get(invitedById) ?? null,
+    joined: joiners.length,
+    waitingForReview: joiners.filter((j) => j.needsReview).length,
+  }));
+};
+
+export const revokeJoinLink = async (organizationId: string, id: string) => {
+  const { count } = await prisma.invitation.updateMany({ where: { id, organizationId, email: null, employeeId: null, revokedAt: null }, data: { revokedAt: new Date() } });
+  if (count === 0) throw new EmployeeError(404, 'Join link not found');
+};
+
+export interface OwnJobInput {
+  employeeCode?: string | null;
+  designation?: string | null;
+  departmentId?: string | null;
+  managerId?: string | null;
+  locationId?: string | null;
+  employmentType?: EmploymentType;
+  joiningDate?: string;
+  teamIds?: string[];
+}
+
+/**
+ * Someone who joined through a company join link fills in their own job details — only while HR
+ * hasn't reviewed them yet. Picking teams adds them to those teams. Once HR confirms, only HR
+ * changes job details.
+ */
+export const saveOwnJob = async (organizationId: string, userId: string, input: OwnJobInput) =>
+  prisma.$transaction(async (tx) => {
+    const me = await tx.employeeProfile.findUnique({
+      where: { organizationId_userId: { organizationId, userId } },
+      select: { id: true, needsReview: true, joinedViaInvitationId: true },
+    });
+    if (!me) throw new EmployeeError(404, 'You have no employee record in this workspace yet.');
+    if (!me.needsReview || !me.joinedViaInvitationId) throw new EmployeeError(403, 'Your job details are set by HR. Use “Tell HR” if something is wrong.', 'HR_OWNS_JOB');
+    await assertRefsInCompany(tx, organizationId, input);
+    if (input.managerId) {
+      if (input.managerId === me.id) throw new EmployeeError(400, 'You can’t be your own manager.');
+      await assertNoManagerLoop(tx, organizationId, me.id, input.managerId);
+    }
+    if (input.employeeCode) {
+      const sameCode = await tx.employeeProfile.findFirst({ where: { organizationId, id: { not: me.id }, employeeCode: { equals: input.employeeCode, mode: 'insensitive' } }, select: { id: true } });
+      if (sameCode) throw new EmployeeError(409, `${input.employeeCode} is already someone’s employee ID. Check it with HR.`, 'CODE_TAKEN');
+    }
+    const { teamIds, joiningDate, ...rest } = input;
+    const row = await tx.employeeProfile.update({
+      where: { id: me.id },
+      data: { ...rest, ...(joiningDate ? { joiningDate: toDbDate(joiningDate) } : {}) },
+      select: EMPLOYEE_SELECT,
+    });
+    for (const teamId of teamIds ?? []) {
+      await tx.teamMembership.upsert({ where: { teamId_userId: { teamId, userId } }, create: { teamId, userId, role: 'MEMBER' }, update: {} });
+    }
+    return toEmployee(row);
+  });
+
+/** HR confirms self-entered details (after correcting them, if needed). */
+export const markReviewed = async (organizationId: string, id: string) => {
+  const { count } = await prisma.employeeProfile.updateMany({ where: { id, organizationId, needsReview: true }, data: { needsReview: false } });
+  if (count === 0) {
+    const exists = await prisma.employeeProfile.findFirst({ where: { id, organizationId }, select: { id: true } });
+    throw exists ? new EmployeeError(409, 'Already reviewed.', 'ALREADY_REVIEWED') : new EmployeeError(404, 'Employee not found');
   }
 };

@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { safeNext } from '@/lib/utils'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
 import { NAV_ITEMS } from '@/lib/navigation'
 import DashboardLayout from '@/layouts/DashboardLayout'
@@ -17,6 +18,7 @@ const TeamDetail = lazy(() => import('@/pages/TeamDetail'))
 const People = lazy(() => import('@/pages/People'))
 const Welcome = lazy(() => import('@/pages/Welcome'))
 const CompanySetup = lazy(() => import('@/pages/CompanySetup'))
+const Tasks = lazy(() => import('@/pages/Tasks'))
 const Chat = lazy(() => import('@/pages/Chat'))
 const Calendar = lazy(() => import('@/pages/Calendar'))
 const ComingSoon = lazy(() => import('@/pages/ComingSoon'))
@@ -45,8 +47,10 @@ function RequireOnboarding({ children }: { children: ReactNode }) {
 
 function PublicOnly({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth()
+  const [params] = useSearchParams()
   if (loading) return <FullPageLoader />
-  if (me) return <Navigate to={me.organization ? '/app' : '/onboarding'} replace />
+  // Signed in from an invite's "developer sign-in": go back to the invite, not the app.
+  if (me) return <Navigate to={safeNext(params, me.organization ? '/app' : '/onboarding')} replace />
   return children
 }
 
@@ -76,6 +80,7 @@ export default function App() {
               <Route path="teams/:id" element={<TeamDetail />} />
               <Route path="people" element={<People />} />
               <Route path="company/setup" element={<CompanySetup />} />
+              <Route path="tasks" element={<Tasks />} />
               <Route path="calendar" element={<Calendar />} />
               <Route path="chat" element={<Chat />} />
               <Route path="chat/:conversationId" element={<Chat />} />

@@ -39,6 +39,9 @@ _DONE_CLAIM = re.compile(
     r"|\bi (?:just |have just )?(?:added|blocked|scheduled|booked|created)\b"
     r"|\byour calendar now (?:shows|has)\b"
     r"|\bis (?:now )?set for\b"
+    # Handing over something that only exists after Confirm: "here's the link".
+    r"|\bhere(?:'|’)?s (?:the|your) (?:new )?(?:company )?(?:join(?:ing)? )?link\b"
+    r"|\bhere is (?:the|your) (?:new )?(?:company )?(?:join(?:ing)? )?link\b"
     # Hinglish: "add kar diya", "book kr di", "calendar mein daal diya".
     r"|\b(?:add|book|schedule|block|set|daal|dal|laga)\s+(?:kar|kr)?\s*(?:diya|di|diye|dia)\b",
     re.IGNORECASE,
@@ -87,12 +90,38 @@ FALSE_DONE_NUDGE = (
 # When the second draft is still untrue, it is replaced by one of these — written in code, so it
 # can't claim anything that didn't happen.
 NOTHING_ADDED_REPLY = (
-    "Nothing has been changed yet. Tell me what you'd like, and I'll get it ready for your OK."
+    "Nothing has been changed yet. Tell me what you'd like, and I'll set it up for you to confirm."
 )
 GENERIC_REPLY = "Sorry, I couldn't put that answer together. Could you ask me again?"
 
 
-def check_reply(content: str | None, offered: set[str], proposed: set[str]) -> str | None:
+# Offering to do something: "I can create…", "would you like me to add…", "shall I make…".
+_OFFER = re.compile(
+    r"\b(i can|i could|would you like me to|shall i|want me to|should i|i(?:'|’)?ll)\b[^.?!]{0,60}?"
+    r"\b(create|add|make|set up|change|invite|send)\b",
+    re.IGNORECASE,
+)
+
+ROLE_NUDGE = (
+    "(Note from Skedula, not the user — don't mention it.) Your reply offers to do something this user's "
+    "role can't — that's HR's or their manager's work, and you have no tool for it here. Write the reply "
+    "again: say in one sentence that their HR or manager does it, and offer what you can do instead."
+)
+ROLE_REPLY = (
+    "That's done by your HR or your manager, so I can't do it for you. I can help with your own work — "
+    "chat, meetings, your tasks and calendar."
+)
+
+
+def role_terms(jobs: set[str]) -> set[str]:
+    """The thing each withheld job is about, as a word to look for in a reply: "creating teams" →
+    "team", "adding employees" → "employee", "making company join links" → "link"."""
+    return {job.split()[-1].lower().rstrip("s") for job in jobs if job}
+
+
+def check_reply(
+    content: str | None, offered: set[str], proposed: set[str], withheld_terms: set[str] | None = None
+) -> str | None:
     """A nudge for one more round, or None when the reply can go out as it is.
 
     `proposed` holds the action tools that actually created a proposal this turn — a call that
@@ -106,6 +135,12 @@ def check_reply(content: str | None, offered: set[str], proposed: set[str]) -> s
         return LEAK_NUDGE
     acted = bool(proposed & ACTION_TOOLS)
     can_act = bool(offered & ACTION_TOOLS)
+    # The message was about work this user's role doesn't do (D38): offering it would be untrue.
+    if withheld_terms and not acted:
+        offer = _OFFER.search(text)
+        # Only an offer of THAT work ("…create a new team"), not of work they may do ("add a busy block").
+        if offer and any(re.search(rf"\b{re.escape(t)}s?\b", lowered) for t in withheld_terms):
+            return ROLE_NUDGE
     if acted:
         # A proposal is waiting for Confirm: "added" would be untrue.
         return DONE_NUDGE if _DONE_CLAIM.search(text) else None
@@ -129,6 +164,8 @@ def honest_replacement(
 ) -> str:
     """The code-written reply used when the second draft still fails the gate. `refused` is the
     API's own message when it turned an action down (e.g. no permission) — the truthful reason."""
+    if verdict == ROLE_NUDGE:
+        return ROLE_REPLY
     if proposed_summary:
         return f"Ready for your OK: {proposed_summary}. Press **Confirm** on the card to do it."
     if verdict == LEAK_NUDGE:

@@ -15,7 +15,8 @@ const ago = (iso: string) => {
 }
 
 /** Where a notification leads. */
-const linkFor = (n: AppNotification) => (n.entityType === 'EmployeeProfile' ? '/app/people' : null)
+const linkFor = (n: AppNotification) =>
+  n.entityType === 'EmployeeProfile' ? '/app/people' : n.entityType === 'Task' && n.entityId ? `/app/tasks?task=${encodeURIComponent(n.entityId)}` : null
 
 /** The bell: what changed for you (someone joined, a detail to fix…). Opening it marks all read. */
 export default function NotificationBell({ className }: { className?: string }) {

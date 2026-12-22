@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { PersonAvatar } from '@/components/people/PersonRow'
 
-type Filter = 'all' | 'waiting'
+type Filter = 'all' | 'waiting' | 'review'
 
 /** The status pill: Active, or for someone not joined yet, how their link stands (design B2). */
 function StatusBadge({ employee }: { employee: Employee }) {
@@ -22,6 +22,7 @@ function StatusBadge({ employee }: { employee: Employee }) {
     const red = state === 'expired' || state === 'cancelled' || late
     return <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', red ? 'bg-destructive/10 text-destructive' : 'bg-rose/15 text-rose-text')}>{label}</span>
   }
+  if (employee.needsReview) return <span className="rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-rose-text">Needs review</span>
   if (employee.status === 'NOTICE') return <span className="rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold text-rose-text">Notice period</span>
   return <span className="rounded-md bg-mint/15 px-2 py-0.5 text-[11px] font-semibold text-mint">Active</span>
 }
@@ -85,14 +86,38 @@ function InviteActions({ employee, onChanged }: { employee: Employee; onChanged:
 }
 
 /** The company directory (design B2): everyone, with who's still waiting to join. */
-export default function EmployeeDirectory({ employees, canManage, onChanged }: { employees: Employee[] | null; canManage: boolean; onChanged: () => void }) {
+/** HR's action on a joined person: review self-entered details, or edit job details. */
+function RowEdit({ employee, onEdit }: { employee: Employee; onEdit: (e: Employee) => void }) {
+  return employee.needsReview ? (
+    <Button size="sm" onClick={() => onEdit(employee)}>
+      Review
+    </Button>
+  ) : (
+    <Button size="sm" variant="ghost" onClick={() => onEdit(employee)} aria-label={`Edit ${employee.name}`}>
+      Edit
+    </Button>
+  )
+}
+
+export default function EmployeeDirectory({
+  employees,
+  canManage,
+  onChanged,
+  onEdit,
+}: {
+  employees: Employee[] | null
+  canManage: boolean
+  onChanged: () => void
+  onEdit: (employee: Employee) => void
+}) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const waiting = employees?.filter((e) => e.status === 'INVITED').length ?? 0
+  const review = employees?.filter((e) => e.needsReview).length ?? 0
   const q = query.trim().toLowerCase()
   const shown = (employees ?? []).filter(
     (e) =>
-      (filter === 'all' || e.status === 'INVITED') &&
+      (filter === 'all' || (filter === 'waiting' ? e.status === 'INVITED' : e.needsReview)) &&
       (!q || [e.name, e.workEmail, e.employeeCode, e.designation, e.department?.name].some((v) => v?.toLowerCase().includes(q))),
   )
 
@@ -103,13 +128,15 @@ export default function EmployeeDirectory({ employees, canManage, onChanged }: {
           <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, ID, role…" aria-label="Search people" className="pl-9" />
         </div>
-        {canManage && waiting > 0 && (
-          <div className="flex gap-1.5" role="radiogroup" aria-label="Filter">
-            {(['all', 'waiting'] as Filter[]).map((f) => (
-              <Button key={f} size="sm" variant={filter === f ? 'default' : 'outline'} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : `Waiting to join · ${waiting}`}
-              </Button>
-            ))}
+        {canManage && (waiting > 0 || review > 0) && (
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Filter">
+            {(['all', 'review', 'waiting'] as Filter[])
+              .filter((f) => f === 'all' || (f === 'review' ? review > 0 : waiting > 0))
+              .map((f) => (
+                <Button key={f} size="sm" variant={filter === f ? 'default' : 'outline'} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+                  {f === 'all' ? 'All' : f === 'review' ? `Needs review · ${review}` : `Waiting to join · ${waiting}`}
+                </Button>
+              ))}
           </div>
         )}
       </div>
@@ -134,9 +161,9 @@ export default function EmployeeDirectory({ employees, canManage, onChanged }: {
                   <p className="text-xs text-muted-foreground">
                     {[e.employeeCode, e.manager ? `Reports to ${e.manager.name}` : null, joiningText(e)].filter(Boolean).join(' · ')}
                   </p>
-                  {canManage && e.status === 'INVITED' && (
-                    <div className="mt-2">
-                      <InviteActions employee={e} onChanged={onChanged} />
+                  {canManage && (
+                    <div className="mt-2 flex justify-end">
+                      {e.status === 'INVITED' ? <InviteActions employee={e} onChanged={onChanged} /> : <RowEdit employee={e} onEdit={onEdit} />}
                     </div>
                   )}
                 </div>
@@ -180,7 +207,9 @@ export default function EmployeeDirectory({ employees, canManage, onChanged }: {
                     <td className="px-3 py-3">
                       <StatusBadge employee={e} />
                     </td>
-                    {canManage && <td className="px-4 py-3">{e.status === 'INVITED' && <InviteActions employee={e} onChanged={onChanged} />}</td>}
+                    {canManage && (
+                      <td className="px-4 py-3 text-right">{e.status === 'INVITED' ? <InviteActions employee={e} onChanged={onChanged} /> : <RowEdit employee={e} onEdit={onEdit} />}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>

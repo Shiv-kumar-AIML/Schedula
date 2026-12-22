@@ -28,6 +28,9 @@ class ToolContext:
     # meeting time is only proposed when the user gave or picked one).
     user_message: str = ""
     last_reply: str = ""
+    # The user's workspace role (from /auth/me): a tool their role may not use is refused with a
+    # plain "HR or a manager does this", never run.
+    role: str | None = None
 
 
 # What a tool says when a person isn't in the workspace. Measured: with "ask the user who they
@@ -57,6 +60,14 @@ class Tool:
     # CHANGE/SENSITIVE tools only: the API action their operation is proposed as. Their handler
     # never changes anything — it only builds the operation, which the person confirms in the app.
     approval_action: str | None = None
+    # Workspace roles that may use this tool (None = everyone). A tool for HR's or a manager's work
+    # isn't even offered to a regular member (D38); the API still checks every request itself.
+    roles: frozenset[str] | None = None
+    # What it does, in a few plain words, for telling a user whose role can't ("adding employees").
+    plain: str | None = None
+
+    def allowed_for(self, role: str | None) -> bool:
+        return self.roles is None or (role is not None and role in self.roles)
 
     def openai_schema(self) -> dict[str, Any]:
         schema = self.args_model.model_json_schema()

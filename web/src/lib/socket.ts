@@ -17,6 +17,8 @@ export type RealtimeEvent =
   | 'calendar:changed'
   // A new entry in your bell (api services/NotificationService.ts).
   | 'notification:new'
+  // A task you're part of changed (api services/TaskService.ts): task lists reload.
+  | 'task:changed'
 
 export const REALTIME_EVENTS: RealtimeEvent[] = [
   'message:new',
@@ -29,6 +31,7 @@ export const REALTIME_EVENTS: RealtimeEvent[] = [
   'presence:update',
   'calendar:changed',
   'notification:new',
+  'task:changed',
 ]
 
 const SOCKET_URL = new URL(API_URL, window.location.href).origin

@@ -131,12 +131,18 @@ const run = async () => {
 
   // ── E. Teams as groups ─────────────────────────────────────────────────
   r = await raj.post('/teams', { name: 'Dev Team', memberIds: [surajId] })
+  check('a regular MEMBER can’t create a team (D38)', r.status === 403)
+  r = await owner.post('/teams', { name: 'Dev Team', memberIds: [rajId, surajId] })
   const devTeam = r.data.team
-  check('any MEMBER can create a team and becomes its LEAD', r.status === 201 && devTeam.members.find((m) => m.userId === rajId)?.role === 'LEAD')
-  r = await raj.post('/teams', { name: 'Dev Team' }); check('duplicate team name → 409', r.status === 409)
+  check('the owner creates a team', r.status === 201 && devTeam.members.find((m) => m.userId === ownerId)?.role === 'LEAD')
+  r = await owner.patch(`/teams/${devTeam.id}/members/${rajId}`, { role: 'LEAD' })
+  check('…and makes Raj its lead', r.status === 200)
+  r = await owner.del(`/teams/${devTeam.id}/members/${ownerId}`)
+  check('…then leaves it to Raj', r.status === 200)
+  r = await owner.post('/teams', { name: 'Dev Team' }); check('duplicate team name → 409', r.status === 409)
   r = await suraj.post(`/teams/${devTeam.id}/members`, { userIds: [nayiId] }); check('plain team member cannot add people (403)', r.status === 403)
   r = await raj.post(`/teams/${devTeam.id}/members`, { userIds: [nayiId, ownerId] }); check('lead adds people', r.status === 201 && r.data.added === 2)
-  r = await raj.post('/teams', { name: 'Interview Panel', memberIds: [surajId] })
+  r = await owner.post('/teams', { name: 'Interview Panel', memberIds: [surajId, rajId] })
   r = await owner.post('/teams', { name: 'AI Team', memberIds: [rajId, surajId] })
   const aiTeam = r.data.team
   r = await suraj.get('/teams?mine=true')

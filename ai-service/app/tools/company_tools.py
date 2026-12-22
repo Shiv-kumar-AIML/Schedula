@@ -23,6 +23,10 @@ class FindEmployeesArgs(BaseModel):
         max_length=100,
         description="Part of a name, email, employee ID or designation; omit to list everyone",
     )
+    needs_review: bool = Field(
+        default=False,
+        description="true = only people who joined by a join link and whose details HR hasn't confirmed yet",
+    )
     model_config = ConfigDict(extra="forbid")
 
 
@@ -84,6 +88,7 @@ def _person(e: dict[str, Any], actor_user_id: str) -> dict[str, Any]:
         "joiningDate": e.get("joiningDate"),
         "timeAtCompany": tenure_text(e.get("joiningDate")),
         "workEmail": e.get("workEmail"),
+        "detailsReviewedByHr": False if e.get("needsReview") else None,
     }
     if e.get("userId") and e.get("userId") == actor_user_id:
         out["isYou"] = True
@@ -91,17 +96,19 @@ def _person(e: dict[str, Any], actor_user_id: str) -> dict[str, Any]:
 
 
 async def _find_employees(ctx: ToolContext, args: FindEmployeesArgs) -> Any:
-    key = f"find_employees:{(args.query or '').strip().lower()}"
+    key = f"find_employees:{(args.query or '').strip().lower()}:{args.needs_review}"
     if key in ctx.seen:
         return {**ctx.seen[key], "note": ALREADY_LOOKED_UP}
-    data = await ctx.client.list_employees(args.query)
+    data = await ctx.client.list_employees(args.query, needs_review=args.needs_review)
     people = [_person(e, ctx.actor.user_id) for e in data.get("employees", [])]
     out: dict[str, Any] = {"employees": people[:50]}
     if len(people) > 50:
         out["note"] = f"{len(people)} people match; showing 50. Ask the user to narrow it down."
     if not people:
         out["next_step"] = (
-            f"Nobody at the company matches '{args.query}'. Say so once; don't guess a name."
+            "Nobody is waiting for HR to review their details. Say so plainly."
+            if args.needs_review
+            else f"Nobody at the company matches '{args.query}'. Say so once; don't guess a name."
             if args.query
             else "The company has no employee records yet."
         )
@@ -188,7 +195,9 @@ COMPANY_TOOLS: list[Tool] = [
         name="find_employees",
         description=(
             "Look up people at the company: employee ID, designation, department, office, manager, "
-            "joining date and time at the company, and whether they've joined yet. Job facts only."
+            "joining date and time at the company, and whether they've joined yet. Job facts only. "
+            "needs_review=true lists who joined by a join link and still waits for HR to "
+            "confirm their details."
         ),
         args_model=FindEmployeesArgs,
         handler=_find_employees,
@@ -411,9 +420,51 @@ async def _propose_members(_ctx: ToolContext, args: AddTeamMembersArgs) -> dict[
     return {"teamId": str(args.team_id), "userIds": [str(u) for u in args.user_ids]}
 
 
+class JoinLinkArgs(BaseModel):
+    label: str | None = Field(
+        default=None, max_length=80, description="Optional name, e.g. '<team name> — <batch>'"
+    )
+    expires_in_days: int = Field(default=3, ge=1, le=3, description="At most 3 days")
+    max_uses: int | None = Field(
+        default=None, ge=1, le=5000, description="Only if the user gave a number of people"
+    )
+    model_config = ConfigDict(extra="forbid")
+
+
+async def _propose_join_link(_ctx: ToolContext, args: JoinLinkArgs) -> dict[str, Any]:
+    return _drop_none(
+        {
+            "label": args.label.strip() if args.label else None,
+            "expiresInDays": args.expires_in_days,
+            "maxUses": args.max_uses,
+        }
+    )
+
+
 _FOR_OK = "Preparing it for your OK…"
+# Who does what (D38): people operations are HR's, admins' and the owner's; creating teams also a
+# manager's. Adding people to a team is left to the API (a team's lead may, too).
+PEOPLE_ADMINS = frozenset({"OWNER", "ADMIN", "HR"})
+TEAM_CREATORS = frozenset({"OWNER", "ADMIN", "HR", "MANAGER"})
 
 COMPANY_TOOLS += [
+    Tool(
+        name="create_join_link",
+        description=(
+            "Make ONE company join link to post in a group, for adding many people at once: everyone on "
+            "the company email domain who opens it joins and fills in their own job details, which HR "
+            "reviews. Use this (not add_employee) when the user wants to add a whole team or batch. The "
+            "link appears on the card after Confirm."
+        ),
+        args_model=JoinLinkArgs,
+        handler=_propose_join_link,
+        level=ActionLevel.CHANGE,
+        category="company",
+        progress_label="Preparing it for your OK…",
+        approval_action="join_link.create",
+        roles=PEOPLE_ADMINS,
+        plain="making company join links",
+    ),
     Tool(
         name="add_employee",
         description=(
@@ -428,6 +479,8 @@ COMPANY_TOOLS += [
         category="company",
         progress_label=_FOR_OK,
         approval_action="employee.create",
+        roles=PEOPLE_ADMINS,
+        plain="adding employees",
     ),
     Tool(
         name="update_employee",
@@ -440,6 +493,8 @@ COMPANY_TOOLS += [
         category="company",
         progress_label=_FOR_OK,
         approval_action="employee.update",
+        roles=PEOPLE_ADMINS,
+        plain="changing someone's job details",
     ),
     Tool(
         name="resend_joining_link",
@@ -450,6 +505,8 @@ COMPANY_TOOLS += [
         category="company",
         progress_label=_FOR_OK,
         approval_action="employee.resend_link",
+        roles=PEOPLE_ADMINS,
+        plain="sending joining links",
     ),
     Tool(
         name="add_department",
@@ -460,6 +517,8 @@ COMPANY_TOOLS += [
         category="company",
         progress_label=_FOR_OK,
         approval_action="department.create",
+        roles=PEOPLE_ADMINS,
+        plain="adding departments",
     ),
     Tool(
         name="add_office",
@@ -470,6 +529,8 @@ COMPANY_TOOLS += [
         category="company",
         progress_label=_FOR_OK,
         approval_action="location.create",
+        roles=PEOPLE_ADMINS,
+        plain="adding offices",
     ),
     Tool(
         name="change_company_settings",
@@ -480,6 +541,8 @@ COMPANY_TOOLS += [
         category="company",
         progress_label=_FOR_OK,
         approval_action="company.settings",
+        roles=PEOPLE_ADMINS,
+        plain="changing company settings",
     ),
     Tool(
         name="create_team",
@@ -492,6 +555,8 @@ COMPANY_TOOLS += [
         category="teams",
         progress_label=_FOR_OK,
         approval_action="team.create",
+        roles=TEAM_CREATORS,
+        plain="creating teams",
     ),
     Tool(
         name="add_team_members",

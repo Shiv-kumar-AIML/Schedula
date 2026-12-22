@@ -24,3 +24,12 @@ export const apiErrorMessage = (error: unknown, fallback: string): string => {
 // A person without a photo gets a steady colour from the brand palette (same name → same colour).
 const AVATAR_COLORS = ['var(--avatar-1)', 'var(--avatar-2)', 'var(--avatar-3)', 'var(--avatar-4)'] as const
 export const avatarColor = (seed: string) => AVATAR_COLORS[[...seed].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 11) % AVATAR_COLORS.length]!
+
+/**
+ * Where to go after signing in: the `next` query value, but only an in-app path we trust
+ * (an invite or the app). Anything else — another site, a protocol-relative URL — is ignored.
+ */
+export const safeNext = (params: URLSearchParams, fallback: string) => {
+  const next = params.get('next') ?? ''
+  return /^\/(invite\/[A-Za-z0-9_-]{20,128}|app(\/[A-Za-z0-9/_?=&-]*)?)$/.test(next) ? next : fallback
+}

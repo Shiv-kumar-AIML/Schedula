@@ -233,7 +233,43 @@ The onboarding design (`claude.ai` artifact "Skedula onboarding design") is buil
 Tests: API jest `tests/app/employees.test.ts`, e2e `e2e/hr.mjs` (48 checks: setup, joining link,
 single use, resend/cancel, personal-detail privacy, loops, and another company seeing none of it).
 
-## 10. Later
+## 10. Built: company join links (2026-12-22, D37)
+
+For a company that already has many people: HR makes **one link**, posts it in the company group,
+and everyone opens it, signs in with their work account and fills in their own job details.
+
+- **Data.** `Invitation` (with `email` null) gets `label`, `maxUses`, `useCount` and
+  `collectProfile`. `EmployeeProfile` gets `needsReview` and `joinedViaInvitationId`, a composite
+  foreign key to the link. Migration `company_join_links`. A CHECK keeps `useCount` between 0 and
+  `maxUses`.
+- **Joining.** The company email domain is still required, so a forwarded link is useless outside
+  the company. A seat is claimed with a conditional update, so two people can't both take the last
+  place, and the CHECK refuses going over the cap regardless. The joiner's record is marked
+  `needsReview`.
+- **The joiner.** `/app/welcome` step 1 becomes an editable form: employee ID, designation,
+  department, manager, office, type, joining date and teams (up to 5; picking a team joins it).
+  `PUT /employees/me/job` works only while `needsReview` is set and the person came through a join
+  link.
+- **HR.** People has a **Join link** button: an optional name, how long it works (1–3 days — never
+  longer, so a link in a group stops working soon after the batch joins) and an optional cap.
+  Everyone joins as a member; HR raises roles later in Access. HR copies the link plus a ready-made group message, and can see and stop open links
+  (with joined and to-review counts). The directory adds a **Needs review** filter and badge, and a
+  **Review** dialog to correct the details and then Save and confirm (`POST /employees/:id/review`).
+  After that, only HR changes job details. The same dialog is the general **Edit** for any
+  employee.
+- **Notifications.** Whoever made the link hears "<person> joined via “<link>” — review their
+  details".
+- **Pimon.**
+  - `create_join_link` is an approval card, and the link is shown once after Confirm. Pimon is told
+    to use it, not one-by-one adds, for a whole team.
+  - `find_employees(needs_review=true)` answers "who still needs review?" from the API. Measured:
+    without it, Pimon guessed the answer from team lists.
+
+Tests: jest (join links, capped seat, own job only before review, review), and `e2e/hr.mjs`
+section G (18 checks, including someone outside the company domain, a full link and a stopped
+link).
+
+## 11. Later
 
 - **Row-level security** as a fourth isolation layer: a `skedula_app` database role, with
   `SET LOCAL app.organization_id` in each transaction through a Prisma extension.

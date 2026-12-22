@@ -2,12 +2,14 @@ import express from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
+import { requireRole } from '../../middleware/auth';
 import { recordAuditEvent } from '../../services/AuditEventService';
-import { canManageTeam, getTeam, listTeams } from '../../services/TeamService';
+import { TEAM_CREATOR_ROLES, canManageTeam, getTeam, listTeams } from '../../services/TeamService';
 import { notifyTeamChannelChanged, removeStoredFiles, teamAttachmentKeys, teamMemberIds } from '../../services/ChatService';
 
-// Teams are small groups inside the workspace, like chat groups. Anyone can start one (they
-// become its LEAD); LEADs and workspace managers manage it; anyone can leave.
+// Teams are groups inside the company. Workspace managers (owner, admin, HR, managers) create them
+// (the creator becomes LEAD); a team's LEADs and workspace managers manage it; anyone can leave.
+// A regular member doesn't create teams or add people (D38).
 
 const router = express.Router();
 
@@ -81,7 +83,8 @@ router.get('/', async (req, res) => {
  * @swagger
  * /api/app/teams:
  *   post:
- *     summary: Create a team. Any member can; the creator becomes its lead. memberIds adds
+ *     summary: Create a team (owner, admin, HR or a manager — not a regular member); the creator
+ *       becomes its lead. memberIds adds
  *       people straight away (workspace members only).
  *     tags: [Teams]
  *     requestBody:
@@ -100,7 +103,7 @@ router.get('/', async (req, res) => {
  *       400: { description: Validation error, or someone in memberIds isn't in the workspace }
  *       409: { description: A team with this name already exists }
  */
-router.post('/', async (req, res) => {
+router.post('/', requireRole(...TEAM_CREATOR_ROLES), async (req, res) => {
   const parsed = createTeamSchema.safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed);
   const { id: userId, organizationId } = req.user!;

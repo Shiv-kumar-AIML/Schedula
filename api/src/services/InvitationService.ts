@@ -88,6 +88,9 @@ export const findUsableInvitation = async (db: Prisma.TransactionClient | typeof
   if (invitation.expiresAt <= new Date() || (invitation.email && invitation.acceptedAt)) {
     throw new InvitationError('INVITE_EXPIRED', 'This invite has expired. Ask for a new one.');
   }
+  if (!invitation.email && invitation.maxUses != null && invitation.useCount >= invitation.maxUses) {
+    throw new InvitationError('INVITE_EXPIRED', 'This link has been used by as many people as it allows. Ask HR for a new one.');
+  }
   return invitation;
 };
 
@@ -144,6 +147,22 @@ const joinFromInvitation = async (
   const existing = await tx.organizationMembership.findUnique({
     where: { organizationId_userId: { organizationId: invitation.organizationId, userId: user.id } },
   });
+  const newlyJoined = !existing || !existing.isActive;
+
+  // A company join link with a cap: claim a seat first. The update only succeeds while the count
+  // is unchanged since we read it, so two people can't both take the last seat; a CHECK
+  // constraint refuses going past the cap even so. Someone already in doesn't use a seat.
+  if (!invitation.email && newlyJoined) {
+    if (invitation.maxUses != null && invitation.useCount >= invitation.maxUses) {
+      throw new InvitationError('INVITE_EXPIRED', 'This link has been used by as many people as it allows. Ask HR for a new one.');
+    }
+    const claimed = await tx.invitation.updateMany({
+      where: { id: invitation.id, useCount: invitation.useCount, revokedAt: null },
+      data: { useCount: { increment: 1 } },
+    });
+    if (claimed.count !== 1) throw new InvitationError('INVITE_EXPIRED', 'Lots of people are joining right now. Open the link again in a moment.');
+  }
+
   if (!existing) {
     await tx.organizationMembership.create({
       data: { organizationId: invitation.organizationId, userId: user.id, role: invitation.role },
@@ -157,7 +176,12 @@ const joinFromInvitation = async (
   if (invitation.employeeId) {
     await linkJoiningEmployee(tx, { id: invitation.id, organizationId: invitation.organizationId, employeeId: invitation.employeeId }, user.id);
   } else {
-    await ensureEmployeeProfile(tx, invitation.organizationId, await profileFor(tx, user.id));
+    const employeeId = await ensureEmployeeProfile(tx, invitation.organizationId, await profileFor(tx, user.id));
+    // Joined through a link that asks for details: they fill in their own job details next, and
+    // HR reviews them (People → Needs review).
+    if (invitation.collectProfile && newlyJoined) {
+      await tx.employeeProfile.update({ where: { id: employeeId }, data: { needsReview: true, joinedViaInvitationId: invitation.id } });
+    }
   }
 
   if (invitation.email) {

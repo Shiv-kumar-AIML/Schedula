@@ -85,6 +85,14 @@ describe('POST /api/app/organizations', () => {
     expect(prismaMock.organization.create).not.toHaveBeenCalled();
   });
 
+  it('a workspace name can’t be an email address', async () => {
+    signedInAs('raj@mindroots.com');
+    const res = await browser(request(app).post('/api/app/organizations')).send({ name: 'raj@mindroots.com', timezone: 'Asia/Kolkata' });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toMatch(/not an email/);
+    expect(prismaMock.organization.create).not.toHaveBeenCalled();
+  });
+
   it('locks a new workspace to the creator’s company domain', async () => {
     signedInAs('raj@mindroots.com');
     prismaMock.organization.create.mockImplementation(({ data }) => ({ id: ORG_ID, name: data.name, slug: data.slug, emailDomain: data.emailDomain }));
@@ -168,5 +176,17 @@ describe('POST /api/app/invitations/accept with a locked workspace', () => {
     expect(res.status).toBe(200);
     expect(res.body.organizationId).toBe(ORG_ID);
     expect(prismaMock.organizationMembership.create).toHaveBeenCalled();
+  });
+});
+
+describe('developer sign-up from a joining link', () => {
+  it('creates just the account (no workspace of their own) and an onboarding session', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    prismaMock.user.create.mockResolvedValue({ id: USER_ID });
+    prismaMock.userSession.create.mockResolvedValue({});
+    const res = await request(app).post('/api/app/auth/register').set('Cookie', 'XSRF-TOKEN=t').set('X-XSRF-TOKEN', 't').send({ firstName: 'Shiv', email: 'shiv@shiva-roots.com', password: 'e2e-pass-1234' });
+    expect(res.status).toBe(201);
+    expect(res.body.organizationId).toBeNull();
+    expect(prismaMock.organization.create).not.toHaveBeenCalled();
   });
 });

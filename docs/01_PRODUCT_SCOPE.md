@@ -66,7 +66,7 @@ panel ("what React experience does the resume show?"), and the candidate never s
 | Reading or summarising Gmail/Outlook mail | Restricted Google scopes need a heavy security review. Scheduling doesn't need it |
 | Email/password accounts | Scheduling requires a connected calendar anyway, so one sign-in does both |
 | Pimon joining Google Meet / Teams calls as a bot | Costly and fragile. We host our own room instead |
-| Projects, Tasks, Knowledge modules | Documents attached to meetings cover the need for v1 |
+| Projects, Knowledge modules | Documents attached to meetings cover the need for v1. (Tasks moved into scope: D36, `16_TASKS.md`) |
 | Live transcription, voice Q&A, meeting summaries from audio | Version 2, on top of the video room |
 
 ## What success looks like

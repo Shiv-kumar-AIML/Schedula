@@ -29,21 +29,37 @@
   colleague's** token, and only to get busy/free.
 - Disconnecting an account revokes the token at the provider and deletes it from our DB.
 
-## Roles and permissions (v1)
+## Roles and permissions (D38)
 
-| Action | Owner | Admin | Manager | Member | Guest |
-|---|---|---|---|---|---|
-| Workspace settings, invite or remove people | ✅ | ✅ (not owners or admins) | ❌ | ❌ | ❌ |
-| Create a team (creator becomes its lead) | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Edit a team, add/remove people, delete it | ✅ | ✅ | ✅ | only teams they lead | ❌ |
-| Leave a team | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Schedule meetings (with Pimon or by hand) | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Reschedule or cancel a meeting | organiser | organiser | organiser | organiser | ❌ |
-| See colleagues' busy/free | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Attach documents | attendee | attendee | attendee | attendee | ❌ |
-| See team-only documents | attendee | attendee | attendee | attendee | ❌ |
-| See All attendees documents | attendee | attendee | attendee | attendee | ✅ |
-| Shared chat / private Pimon panel | ✅ | ✅ | ✅ | ✅ | ✅ (guest-level documents only) |
+A regular **member** does their own work: chat, meetings, their tasks, their calendar, leave (soon)
+and Pimon. HR's and managers' work is neither shown to them nor allowed for them. The API refuses
+it (403), the app hides it, and Pimon isn't even offered those tools.
+
+| Action | Owner | Admin | HR | Manager | Member | Guest |
+|---|---|---|---|---|---|---|
+| Workspace settings, roles, remove people (People → Access) | ✅ | ✅ (not owners or admins) | ❌ | ❌ | ❌ | ❌ |
+| Add employees, joining and join links, review and edit job details, company setup | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| See the directory and org chart (job facts only) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| See someone's personal details | ✅ | ✅ | ✅ | ❌ | own only | ❌ |
+| Create a team (creator becomes its lead) | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Edit a team, add/remove people, delete it | ✅ | ✅ | ✅ | ✅ | only teams they lead | ❌ |
+| Leave a team | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Give someone a task | anyone | anyone | anyone | anyone | themself; their direct reports; their led team's members | ❌ |
+| Chat: direct messages and group chats | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Schedule meetings (with Pimon or by hand) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Reschedule or cancel a meeting | organiser | organiser | organiser | organiser | organiser | ❌ |
+| See colleagues' busy/free | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Attach documents | attendee | attendee | attendee | attendee | attendee | ❌ |
+| See team-only documents | attendee | attendee | attendee | attendee | attendee | ❌ |
+| See All attendees documents | attendee | attendee | attendee | attendee | attendee | ✅ |
+| Shared chat / private Pimon panel | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (guest-level documents only) |
+
+Where these live:
+- People rules: `PEOPLE_ADMIN_ROLES` (`services/EmployeeService.ts`).
+- Team creators: `TEAM_CREATOR_ROLES` (`services/TeamService.ts`).
+- Task rules: `services/TaskService.ts`.
+- In the web app: `PEOPLE_ADMIN_ROLES` and `MANAGER_ROLES` (`web/src/types/auth.ts`).
+- In Pimon: `Tool.roles`, filtered by `select_tools(…, role=…)`.
 
 ## Guests
 

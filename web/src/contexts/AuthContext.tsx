@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import api, { API_URL } from '@/lib/api'
 import type { AuthConfig, Me } from '@/types/auth'
 
@@ -7,7 +7,8 @@ interface RegisterInput {
   lastName?: string
   email: string
   password: string
-  organizationName: string
+  // Omit when signing up from a joining link: just the account, no workspace of their own.
+  organizationName?: string
   timezone: string
 }
 
@@ -29,17 +30,63 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/**
+ * Who a tab is showing: the person and the workspace. A browser holds ONE sign-in (the cookie),
+ * shared by every tab — so when it changes in one tab, the others must not keep showing (and
+ * acting as) someone else.
+ */
+const identityOf = (me: Me | null) => (me ? `${me.user.id}:${me.organization?.id ?? ''}` : 'signed-out')
+const AUTH_CHANNEL = 'skedula-auth'
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [config, setConfig] = useState<AuthConfig | null>(null)
   const [loading, setLoading] = useState(true)
+  const shown = useRef<string | null>(null)
+  const channel = useRef<BroadcastChannel | null>(null)
+
+  /** This tab now shows `me`; tell the other tabs, so any showing someone else reloads. */
+  const show = useCallback((next: Me | null) => {
+    setMe(next)
+    const id = identityOf(next)
+    if (shown.current !== id) {
+      shown.current = id
+      channel.current?.postMessage(id)
+    }
+  }, [])
 
   const refreshMe = useCallback(async () => {
     try {
       const { data } = await api.get<Me>('/auth/me')
-      setMe(data)
+      show(data)
     } catch {
-      setMe(null)
+      show(null)
+    }
+  }, [show])
+
+  useEffect(() => {
+    // Another tab changed who's signed in (or the workspace): reload as that person, so this tab
+    // never shows one account while the browser acts as another.
+    const reloadIfChanged = (id: string) => {
+      if (shown.current !== null && id !== shown.current) window.location.reload()
+    }
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel.current = new BroadcastChannel(AUTH_CHANNEL)
+      channel.current.onmessage = (e: MessageEvent<string>) => reloadIfChanged(e.data)
+    }
+    // Coming back to the tab (also covers a Google/Microsoft sign-in, which reloads its own tab).
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || shown.current === null) return
+      api.get<Me>('/auth/me').then(
+        ({ data }) => reloadIfChanged(identityOf(data)),
+        () => reloadIfChanged('signed-out'),
+      )
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      channel.current?.close()
+      channel.current = null
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])
 
@@ -100,8 +147,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.post('/auth/logout').catch(() => {})
-    setMe(null)
-  }, [])
+    show(null)
+  }, [show])
 
   return (
     <AuthContext.Provider

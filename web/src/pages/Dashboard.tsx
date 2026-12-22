@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, CalendarDays, MessagesSquare, Plus, Users } from 'lucide-react'
 import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
+import { MANAGER_ROLES } from '@/types/auth'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { usePimonStore } from '@/store/usePimonStore'
 import { useChatStore } from '@/store/useChatStore'
@@ -19,6 +20,7 @@ import { ConversationAvatar, TeamGlyph } from '@/components/chat/ChatAvatar'
 import { PIMON_SUGGESTIONS } from '@/lib/pimon'
 import FirstWeekCard from '@/components/home/FirstWeekCard'
 import CompanySetupCard from '@/components/home/CompanySetupCard'
+import TasksCard from '@/components/home/TasksCard'
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -162,6 +164,8 @@ function TodayBlock({ timeZone }: { timeZone: string }) {
 }
 
 function TeamsBlock() {
+  const { me } = useAuth()
+  const canCreate = !!me?.role && MANAGER_ROLES.includes(me.role)
   const [teams, setTeams] = useState<TeamSummary[] | null>(null)
   useEffect(() => {
     api
@@ -176,7 +180,7 @@ function TeamsBlock() {
       {teams === null ? (
         <div className="space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-10 bg-background/60" />)}</div>
       ) : teams.length === 0 ? (
-        <p className="text-sm text-muted-foreground">You’re not in a team yet. Start one for the people you work with most.</p>
+        <p className="text-sm text-muted-foreground">{canCreate ? 'You’re not in a team yet. Start one for the people you work with most.' : 'You’re not in a team yet. Your manager or HR adds you.'}</p>
       ) : (
         <ul className="-mx-1.5 space-y-0.5">
           {teams.slice(0, 4).map((t) => (
@@ -195,9 +199,11 @@ function TeamsBlock() {
           ))}
         </ul>
       )}
-      <Button variant="outline" size="sm" className="mt-auto self-start" nativeButton={false} render={<Link to="/app/teams" />}>
-        {teams?.length ? 'All teams' : 'Create a team'} {teams?.length ? <ArrowRight /> : <Plus />}
-      </Button>
+      {(teams?.length || canCreate) && (
+        <Button variant="outline" size="sm" className="mt-auto self-start" nativeButton={false} render={<Link to="/app/teams" />}>
+          {teams?.length ? 'All teams' : 'Create a team'} {teams?.length ? <ArrowRight /> : <Plus />}
+        </Button>
+      )}
     </section>
   )
 }
@@ -231,6 +237,7 @@ export default function Dashboard() {
 
       <CompanySetupCard />
       <FirstWeekCard onAskPimon={ask} />
+      <TasksCard />
 
       {/* Ask Pimon: the main thing to do from Home. */}
       <section className="tile-4 bento grid items-center gap-4 p-4 md:grid-cols-[1fr_auto] md:p-5" aria-label="Ask Pimon">

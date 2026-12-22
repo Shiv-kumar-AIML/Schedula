@@ -18,6 +18,8 @@ interface Preview {
   email: string | null
   // Only accounts on this company domain can join (null = any).
   emailDomain: string | null
+  // A company join link HR posted in a group (D37): its name; joiners add their details next.
+  joinLink: { label: string | null } | null
   // A joining link HR made for one person: greet them with their job (design C1).
   employee: {
     firstName: string
@@ -45,7 +47,7 @@ function Fact({ label, value }: { label: string; value: string | null }) {
 export default function InviteAccept() {
   const { token = '' } = useParams()
   const [params] = useSearchParams()
-  const { me, acceptInvitation } = useAuth()
+  const { me, config, acceptInvitation, logout } = useAuth()
   const navigate = useNavigate()
   const [preview, setPreview] = useState<Preview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -61,6 +63,16 @@ export default function InviteAccept() {
 
   const alreadyMember = !!preview && !!me?.organizations.some((o) => o.name === preview.organizationName)
   const wrongDomain = !!preview?.emailDomain && !!me && me.user.email.split('@')[1]?.toLowerCase() !== preview.emailDomain && !alreadyMember
+  // A personal link (joining link or email invite) only works for its own email: someone else signed
+  // in here (often HR testing their own link) must sign out first.
+  const wrongPerson = !!preview?.email && !!me && me.user.email.toLowerCase() !== preview.email.toLowerCase()
+  const [signingOut, setSigningOut] = useState(false)
+  const switchAccount = async () => {
+    setSigningOut(true)
+    setJoinError(null)
+    await logout()
+    setSigningOut(false)
+  }
 
   const join = async () => {
     setJoining(true)
@@ -98,7 +110,13 @@ export default function InviteAccept() {
   return (
     <AuthShell
       title={employee ? `Welcome to ${preview.organizationName}, ${employee.firstName}` : `Join ${preview.organizationName}`}
-      subtitle={employee ? `Your joining link${preview.invitedBy ? ` from ${preview.invitedBy}` : ''}. Sign in with your work account to start.` : `${who} to join as ${ROLE_LABELS[preview.role]}.`}
+      subtitle={
+        employee
+          ? `Your joining link${preview.invitedBy ? ` from ${preview.invitedBy}` : ''}. Sign in with your work account to start.`
+          : preview.joinLink
+            ? `${preview.invitedBy ? `${preview.invitedBy} shared` : 'This is'} the company join link${preview.joinLink.label ? ` “${preview.joinLink.label}”` : ''}. Sign in with your work account, then add your employee ID, team and manager.`
+            : `${who} to join as ${ROLE_LABELS[preview.role]}.`
+      }
       greeting={employee ? `Hi ${employee.firstName}! I’m Pimon. I’ll help you settle in: meetings, your team, questions — just ask.` : undefined}
     >
       {employee && <LazyOrb mood="idle" className="-mt-2 mb-3 size-20 lg:hidden" />}
@@ -119,8 +137,25 @@ export default function InviteAccept() {
           </p>
         )
       )}
-      {joinError && <p className="mb-5 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{joinError}</p>}
-      {me ? (
+      {joinError && !wrongPerson && <p className="mb-5 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{joinError}</p>}
+      {me && wrongPerson ? (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-rose/50 bg-rose/10 px-3 py-2.5 text-sm">
+            <p className="font-semibold">This link is for {preview.email}</p>
+            <p className="text-muted-foreground">
+              You’re signed in as {me.user.email}. Sign out, then sign in as {preview.email} — or send this link to them.
+            </p>
+          </div>
+          <Button size="lg" className="w-full" onClick={switchAccount} disabled={signingOut}>
+            {signingOut ? 'Signing out…' : 'Sign out to use this link'}
+          </Button>
+          {alreadyMember && (
+            <Button variant="outline" className="w-full" render={<Link to="/app" />} nativeButton={false}>
+              Back to {preview.organizationName}
+            </Button>
+          )}
+        </div>
+      ) : me ? (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Signed in as {me.user.email}.</p>
           {wrongDomain && (
@@ -133,7 +168,22 @@ export default function InviteAccept() {
           </Button>
         </div>
       ) : (
-        <ProviderButtons inviteToken={token} />
+        <div className="space-y-3">
+          <ProviderButtons inviteToken={token} />
+          {/* Development only (ALLOW_PASSWORD_LOGIN): test a link with a password account; it comes back here. */}
+          {config?.passwordLogin && (
+            <p className="text-center text-xs text-muted-foreground">
+              Developer:{' '}
+              <Link className="text-brand-text hover:underline" to={`/sign-in?next=${encodeURIComponent(`/invite/${token}`)}`}>
+                sign in with a password
+              </Link>{' '}
+              or{' '}
+              <Link className="text-brand-text hover:underline" to={`/sign-up?next=${encodeURIComponent(`/invite/${token}`)}${preview.email ? `&email=${encodeURIComponent(preview.email)}` : ''}`}>
+                create a test account
+              </Link>
+            </p>
+          )}
+        </div>
       )}
     </AuthShell>
   )

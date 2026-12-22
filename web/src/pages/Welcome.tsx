@@ -6,7 +6,10 @@ import api from '@/lib/api'
 import { formatDay } from '@/lib/employees'
 import { apiErrorMessage, cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
-import { EMPLOYMENT_LABELS, type EmployeePersonal, type MyEmployee } from '@/types/employee'
+import { EMPLOYMENT_LABELS, type Department, type Employee, type EmployeePersonal, type EmploymentType, type MyEmployee, type WorkLocation } from '@/types/employee'
+import type { TeamSummary } from '@/types/team'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { MyCalendar } from '@/types/calendar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -117,6 +120,173 @@ function JobStep({ data, onNext }: { data: MyEmployee; onNext: () => void }) {
         </Button>
       </div>
     </div>
+  )
+}
+
+interface JobOptions {
+  departments: Department[]
+  locations: WorkLocation[]
+  people: Employee[]
+  teams: TeamSummary[]
+}
+
+/**
+ * Step 1 for someone who joined through a company join link (D37): they fill in their own job
+ * details and pick their teams. HR reviews them later in People.
+ */
+function JobFormStep({ data, onSaved }: { data: MyEmployee; onSaved: (employee: Employee) => void }) {
+  const e = data.employee
+  const [code, setCode] = useState(e.employeeCode ?? '')
+  const [designation, setDesignation] = useState(e.designation ?? '')
+  const [departmentId, setDepartmentId] = useState(e.department?.id ?? '')
+  const [managerId, setManagerId] = useState(e.manager?.id ?? '')
+  const [locationId, setLocationId] = useState(e.location?.id ?? '')
+  const [employmentType, setEmploymentType] = useState<EmploymentType>(e.employmentType)
+  const [joiningDate, setJoiningDate] = useState(e.joiningDate ?? '')
+  const [teamIds, setTeamIds] = useState<string[]>([])
+  const [errors, setErrors] = useState<{ code?: string; designation?: string; managerId?: string }>({})
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [options, setOptions] = useState<JobOptions | null>(null)
+
+  useEffect(() => {
+    let live = true
+    Promise.all([
+      api.get<{ departments: Department[] }>('/company/departments'),
+      api.get<{ locations: WorkLocation[] }>('/company/locations'),
+      api.get<{ employees: Employee[] }>('/employees', { params: { status: 'ACTIVE' } }),
+      api.get<{ teams: TeamSummary[] }>('/teams'),
+    ])
+      .then(([d, l, p, t]) => {
+        if (!live) return
+        setOptions({ departments: d.data.departments, locations: l.data.locations, people: p.data.employees.filter((x) => x.id !== e.id), teams: t.data.teams })
+        setTeamIds(t.data.teams.filter((team) => team.myRole).map((team) => team.id))
+      })
+      .catch((err) => live && setFormError(apiErrorMessage(err, 'Could not load the form.')))
+    return () => {
+      live = false
+    }
+  }, [e.id])
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    const errs: typeof errors = {}
+    if (code && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(code.trim())) errs.code = 'Use letters, numbers and - _ . /'
+    if (!designation.trim()) errs.designation = 'What’s your role? e.g. Backend Engineer'
+    setErrors(errs)
+    if (Object.values(errs).some(Boolean)) return
+    setSaving(true)
+    try {
+      const { data: res } = await api.put<{ employee: Employee }>('/employees/me/job', {
+        employeeCode: code.trim() || null,
+        designation: designation.trim(),
+        departmentId: departmentId || null,
+        managerId: managerId || null,
+        locationId: locationId || null,
+        employmentType,
+        ...(joiningDate ? { joiningDate } : {}),
+        teamIds,
+      })
+      onSaved(res.employee)
+    } catch (err) {
+      const message = apiErrorMessage(err, 'Could not save your details.')
+      const errCode = (err as { response?: { data?: { code?: string } } }).response?.data?.code
+      if (errCode === 'CODE_TAKEN') setErrors({ code: message })
+      else if (errCode === 'MANAGER_LOOP') setErrors({ managerId: message })
+      else setFormError(message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-5">
+      <div>
+        <h1 className="font-heading text-2xl">Your job</h1>
+        <p className="text-sm text-muted-foreground">Tell us your role and team. HR will check these once.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField id="job-code" label="Employee ID (if you have one)" value={code} error={errors.code} onChange={(ev) => (setCode(ev.target.value), setErrors((x) => ({ ...x, code: undefined })))} />
+        <FormField id="job-designation" label="Designation" placeholder="e.g. Backend Engineer" value={designation} error={errors.designation} onChange={(ev) => (setDesignation(ev.target.value), setErrors((x) => ({ ...x, designation: undefined })))} />
+        <div className="space-y-1.5">
+          <Label htmlFor="job-department">Department</Label>
+          <NativeSelect id="job-department" value={departmentId} onChange={(ev) => setDepartmentId(ev.target.value)}>
+            <NativeSelectOption value="">Not sure</NativeSelectOption>
+            {options?.departments.map((d) => (
+              <NativeSelectOption key={d.id} value={d.id}>
+                {d.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="job-manager">Your manager</Label>
+          <NativeSelect id="job-manager" value={managerId} aria-invalid={!!errors.managerId} onChange={(ev) => (setManagerId(ev.target.value), setErrors((x) => ({ ...x, managerId: undefined })))}>
+            <NativeSelectOption value="">Not sure</NativeSelectOption>
+            {options?.people.map((p) => (
+              <NativeSelectOption key={p.id} value={p.id}>
+                {p.name}
+                {p.designation ? ` — ${p.designation}` : ''}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          {errors.managerId && <p className="text-xs text-destructive">{errors.managerId}</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="job-office">Office</Label>
+          <NativeSelect id="job-office" value={locationId} onChange={(ev) => setLocationId(ev.target.value)}>
+            <NativeSelectOption value="">Not set</NativeSelectOption>
+            {options?.locations.map((l) => (
+              <NativeSelectOption key={l.id} value={l.id}>
+                {l.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="job-type">Employment</Label>
+          <NativeSelect id="job-type" value={employmentType} onChange={(ev) => setEmploymentType(ev.target.value as EmploymentType)}>
+            {(Object.keys(EMPLOYMENT_LABELS) as EmploymentType[]).map((t) => (
+              <NativeSelectOption key={t} value={t}>
+                {EMPLOYMENT_LABELS[t]}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <FormField id="job-joining" label="Joining date" type="date" value={joiningDate} onChange={(ev) => setJoiningDate(ev.target.value)} />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Your teams</Label>
+        {options && options.teams.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No teams yet. You can join one later from Teams.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Teams">
+            {options?.teams.map((t) => {
+              const on = teamIds.includes(t.id)
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={!on && teamIds.length >= 5}
+                  onClick={() => setTeamIds((ids) => (on ? ids.filter((x) => x !== t.id) : [...ids, t.id]))}
+                  className={cn('min-h-9 rounded-lg border px-3 text-sm font-medium', on ? 'border-transparent bg-brand-soft text-brand-text' : 'border-edge bg-card hover:bg-muted')}
+                >
+                  {on && <Check className="mr-1 inline size-3.5" />}
+                  {t.name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+      {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}
+      <div className="flex justify-end">
+        <Button type="submit" size="lg" disabled={saving || !options}>
+          {saving ? 'Saving…' : 'Continue'}
+        </Button>
+      </div>
+    </form>
   )
 }
 
@@ -298,7 +468,17 @@ export default function Welcome() {
           ) : !data ? (
             <div className="space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10" />)}</div>
           ) : step === 0 ? (
-            <JobStep data={data} onNext={() => setStep(1)} />
+            data.canEditJob ? (
+              <JobFormStep
+                data={data}
+                onSaved={(employee) => {
+                  setData({ ...data, employee })
+                  setStep(1)
+                }}
+              />
+            ) : (
+              <JobStep data={data} onNext={() => setStep(1)} />
+            )
           ) : step === 1 ? (
             <AboutStep
               personal={data.personal}

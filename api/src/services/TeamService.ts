@@ -93,6 +93,12 @@ export const getTeam = async (organizationId: string, teamId: string) => {
 };
 
 /** Workspace managers manage every team; a team's LEADs manage their own team. */
+/**
+ * Who may create teams: workspace managers (owner, admin, HR, managers). A regular member works in
+ * the teams they're put in; they don't create teams or add people (D38).
+ */
+export const TEAM_CREATOR_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN', 'HR', 'MANAGER'];
+
 export const canManageTeam = async (actor: { id: string; role: OrganizationRole }, teamId: string) => {
   // HR places people into teams (joining links), so HR manages team membership too.
   if (actor.role === 'OWNER' || actor.role === 'ADMIN' || actor.role === 'HR' || actor.role === 'MANAGER') return true;

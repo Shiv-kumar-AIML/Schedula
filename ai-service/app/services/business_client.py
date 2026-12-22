@@ -135,15 +135,25 @@ class BusinessClient:
 
     # ── Company: employees, org chart, departments (reads only) ─────────────
 
-    async def list_employees(self, query: str | None = None) -> dict[str, Any]:
+    async def list_employees(self, query: str | None = None, needs_review: bool = False) -> dict[str, Any]:
         # Job facts only: the API never returns personal details in the directory.
-        return await self.request("GET", "/employees", params={"q": query} if query else None)
+        params: dict[str, str] = {}
+        if query:
+            params["q"] = query
+        if needs_review:
+            params["needsReview"] = "true"
+        return await self.request("GET", "/employees", params=params or None)
 
     async def list_departments(self) -> dict[str, Any]:
         return await self.request("GET", "/company/departments")
 
     async def list_locations(self) -> dict[str, Any]:
         return await self.request("GET", "/company/locations")
+
+    # ── Tasks (reads only; changes go through approvals) ────────────────────
+
+    async def list_tasks(self, view: str, status: str) -> dict[str, Any]:
+        return await self.request("GET", "/tasks", params={"view": view, "status": status})
 
     # ── People & calendar (reads only; times come back in UTC ISO) ──────────
 

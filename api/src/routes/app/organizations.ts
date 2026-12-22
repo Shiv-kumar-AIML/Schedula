@@ -12,13 +12,14 @@ const router = express.Router();
 const timezoneSchema = z.string().max(64).refine(isValidTimeZone, 'Invalid timezone');
 
 const createSchema = z.object({
-  name: z.string().trim().min(2, 'Workspace name is required').max(120),
+  // The company's name, shown everywhere (joining links say "Welcome to <name>") — never an email.
+  name: z.string().trim().min(2, 'Workspace name is required').max(120).refine((v) => !v.includes('@'), 'Use your company’s name (like Shiva Roots), not an email address.'),
   timezone: timezoneSchema.optional().default('UTC'),
 });
 
 const settingsSchema = z
   .object({
-    name: z.string().trim().min(2).max(120).optional(),
+    name: z.string().trim().min(2).max(120).refine((v) => !v.includes('@'), 'Use your company’s name (like Shiva Roots), not an email address.').optional(),
     timezone: timezoneSchema.optional(),
     autoJoinEnabled: z.boolean().optional(),
   })

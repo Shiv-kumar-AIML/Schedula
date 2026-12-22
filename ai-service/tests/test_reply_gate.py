@@ -190,3 +190,27 @@ def test_a_refused_action_is_explained_with_the_apis_own_reason():
         text
         == "I couldn't do that: Only HR, admins and the owner can change departments. Nothing was changed."
     )
+
+
+def test_handing_over_a_link_before_confirm_is_caught():
+    from app.agent.reply_gate import DONE_NUDGE
+
+    text = "Here’s the join link you can post in the group: <label>."
+    assert check_reply(text, {"create_join_link"}, {"create_join_link"}) == DONE_NUDGE
+
+
+def test_offering_work_the_role_cant_do_is_caught():
+    from app.agent.reply_gate import ROLE_NUDGE, ROLE_REPLY, honest_replacement, role_terms
+
+    terms = role_terms({"creating teams", "adding employees"})
+    assert terms == {"team", "employee"}
+    draft = "I don't see that team. Would you like me to create a new team for you?"
+    assert check_reply(draft, {"list_teams"}, set(), withheld_terms=terms) == ROLE_NUDGE
+    assert check_reply(draft, {"list_teams"}, set()) is None
+    assert check_reply("That's done by your HR or manager.", set(), set(), withheld_terms=terms) is None
+    # Offering work they may do is fine, even when the message also touched withheld work.
+    assert (
+        check_reply("I'll add a busy block at 5 pm.", {"add_to_calendar"}, set(), withheld_terms=terms)
+        != ROLE_NUDGE
+    )
+    assert honest_replacement(ROLE_NUDGE, draft, None) == ROLE_REPLY

@@ -6,6 +6,11 @@ import { recordAuditEvent } from '../../services/AuditEventService';
 import {
   EmployeeError,
   PEOPLE_ADMIN_ROLES,
+  createJoinLink,
+  listJoinLinks,
+  markReviewed,
+  revokeJoinLink,
+  saveOwnJob,
   PERSONAL_SELECT,
   cancelJoiningLink,
   createEmployeeWithJoiningLink,
@@ -32,7 +37,32 @@ const idParams = z.object({ id: z.string().uuid('Invalid employee ID format') })
 const listQuery = z.object({
   q: z.string().trim().max(100).optional(),
   status: z.enum(['INVITED', 'ACTIVE', 'NOTICE', 'EXITED']).optional(),
+  needsReview: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
 });
+
+const joinLinkSchema = z
+  .object({
+    // Optional: People shows "Join link · <date>" when it's left out.
+    label: z.string().trim().max(80).optional(),
+    // A join link is short-lived on purpose (D37): at most 3 days, so a link posted in a group
+    // can't keep working for weeks after the batch has joined.
+    expiresInDays: z.number().int().min(1).max(3, 'A join link works for at most 3 days').optional().default(3),
+    maxUses: z.number().int().min(1).max(5000).nullish(),
+  })
+  .strict();
+
+const ownJobSchema = z
+  .object({
+    employeeCode: text(40).regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/, 'Use letters, numbers and - _ . /').nullish(),
+    designation: text(120).nullish(),
+    departmentId: z.string().uuid().nullish(),
+    managerId: z.string().uuid().nullish(),
+    locationId: z.string().uuid().nullish(),
+    employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'CONSULTANT']).optional(),
+    joiningDate: daySchema.optional(),
+    teamIds: z.array(z.string().uuid()).max(5).optional(),
+  })
+  .strict();
 
 const phone = z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, 'Enter a full phone number').refine((v) => v.replace(/\D/g, '').length >= 10, 'Enter a full phone number with at least 10 digits');
 const personalSchema = z
@@ -123,11 +153,12 @@ router.get('/me', async (req, res) => {
   try {
     const id = await myEmployeeId(organizationId, userId);
     if (!id) return res.status(404).json({ message: 'You have no employee record in this workspace yet.' });
-    const [employee, personal, teamCount, prefs] = await Promise.all([
+    const [employee, personal, teamCount, prefs, self] = await Promise.all([
       getEmployee(organizationId, id),
       prisma.employeePersonal.findFirst({ where: { employeeId: id, organizationId }, select: PERSONAL_SELECT }),
       prisma.teamMembership.count({ where: { userId, team: { organizationId } } }),
       prisma.userPreference.findUnique({ where: { organizationId_userId: { organizationId, userId } }, select: { id: true } }),
+      prisma.employeeProfile.findFirst({ where: { id, organizationId }, select: { needsReview: true, joinedViaInvitationId: true } }),
     ]);
     const managerUserId = employee?.manager?.userId ?? null;
     const [metManager, saidHi] = await Promise.all([
@@ -153,7 +184,9 @@ router.get('/me', async (req, res) => {
       ...(managerUserId ? [{ key: 'meetManager', done: metManager > 0 }] : []),
       ...(teamCount > 0 ? [{ key: 'sayHi', done: saidHi > 0 }] : []),
     ];
-    return res.json({ employee, personal: toPersonal(personal), checklist });
+    // Joined by a company join link and not reviewed yet: they fill in their own job details.
+    const canEditJob = !!self?.needsReview && !!self.joinedViaInvitationId;
+    return res.json({ employee, personal: toPersonal(personal), checklist, canEditJob });
   } catch (error) {
     return fail(res, error, 'GET /api/app/employees/me', 'Failed to load your profile');
   }
@@ -219,6 +252,89 @@ router.post('/me/report', async (req, res) => {
     return res.status(201).json({ ok: true });
   } catch (error) {
     return fail(res, error, 'POST /api/app/employees/me/report', 'Failed to tell HR');
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/employees/me/job:
+ *   put:
+ *     summary: Fill in your own job details (employee ID, designation, department, manager, office,
+ *       teams) — only after joining through a company join link and until HR reviews them
+ *     tags: [Employees]
+ *     responses:
+ *       200: { description: "{ employee }" }
+ *       403: { description: Job details are set by HR }
+ *       409: { description: Employee ID already in use }
+ */
+router.put('/me/job', async (req, res) => {
+  const parsed = ownJobSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return badRequest(res, parsed.error);
+  try {
+    const employee = await saveOwnJob(req.user!.organizationId, req.user!.id, parsed.data);
+    await recordAuditEvent(req, { action: 'employee.self_job_saved', entityType: 'EmployeeProfile', entityId: employee.id, metadata: { fields: Object.keys(parsed.data) } });
+    return res.json({ employee });
+  } catch (error) {
+    return fail(res, error, 'PUT /api/app/employees/me/job', 'Failed to save your job details');
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/employees/join-links:
+ *   get:
+ *     summary: Open company join links, with how many joined and how many wait for review (people admins)
+ *     tags: [Employees]
+ *     responses:
+ *       200: { description: "{ links }" }
+ *   post:
+ *     summary: Make a company join link to post in a group — anyone on the company domain who opens it
+ *       joins and fills in their own job details for HR to review. Returns the URL once.
+ *     tags: [Employees]
+ *     responses:
+ *       201: { description: "{ link, url }" }
+ */
+router.get('/join-links', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
+  try {
+    return res.json({ links: await listJoinLinks(req.user!.organizationId) });
+  } catch (error) {
+    return fail(res, error, 'GET /api/app/employees/join-links', 'Failed to load join links');
+  }
+});
+
+router.post('/join-links', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
+  const parsed = joinLinkSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return badRequest(res, parsed.error);
+  try {
+    const result = await createJoinLink(req.user!, parsed.data);
+    await recordAuditEvent(req, { action: 'join_link.created', entityType: 'Invitation', entityId: result.link.id, metadata: { label: parsed.data.label, maxUses: parsed.data.maxUses ?? null } });
+    return res.status(201).json(result);
+  } catch (error) {
+    return fail(res, error, 'POST /api/app/employees/join-links', 'Failed to make the link');
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/employees/join-links/{id}:
+ *   delete:
+ *     summary: Stop a company join link (people who joined stay)
+ *     tags: [Employees]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *     responses:
+ *       200: { description: Stopped }
+ *       404: { description: Not found }
+ */
+router.delete('/join-links/:id', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
+  const parsed = idParams.safeParse(req.params);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  try {
+    await revokeJoinLink(req.user!.organizationId, parsed.data.id);
+    await recordAuditEvent(req, { action: 'join_link.revoked', entityType: 'Invitation', entityId: parsed.data.id });
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error, 'DELETE /api/app/employees/join-links/:id', 'Failed to stop the link');
   }
 });
 
@@ -333,6 +449,32 @@ router.patch('/:id', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
  *       404: { description: Not found }
  *       409: { description: No open link }
  */
+/**
+ * @swagger
+ * /api/app/employees/{id}/review:
+ *   post:
+ *     summary: Confirm details someone entered themselves after a join link (people admins).
+ *       Correct them first with PATCH if needed; afterwards only HR changes them.
+ *     tags: [Employees]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *     responses:
+ *       200: { description: Reviewed }
+ *       404: { description: Not found }
+ *       409: { description: Already reviewed }
+ */
+router.post('/:id/review', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
+  const parsed = idParams.safeParse(req.params);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  try {
+    await markReviewed(req.user!.organizationId, parsed.data.id);
+    await recordAuditEvent(req, { action: 'employee.reviewed', entityType: 'EmployeeProfile', entityId: parsed.data.id });
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error, 'POST /api/app/employees/:id/review', 'Failed to confirm the details');
+  }
+});
+
 router.post('/:id/joining-link', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
   const parsed = idParams.safeParse(req.params);
   if (!parsed.success) return badRequest(res, parsed.error);

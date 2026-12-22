@@ -12,12 +12,13 @@ import {
   assertRefsInCompany,
   checkNewEmployee,
   createEmployeeWithJoiningLink,
+  createJoinLink,
   isPeopleAdmin,
   resendJoiningLink,
   updateEmployeeJob,
 } from './EmployeeService';
 import { createEmployeeSchema, departmentSchema, locationSchema, settingsSchema, updateEmployeeSchema } from './hrSchemas';
-import { canManageTeam } from './TeamService';
+import { TEAM_CREATOR_ROLES, canManageTeam } from './TeamService';
 
 // Pimon's HR actions (docs/06 "Built: company"). Each goes through the approval flow: Pimon
 // proposes, the API checks it with the SAME schema and rules as the manual route and with the
@@ -324,7 +325,9 @@ const teamCreate: ActionDef<TeamCreateOk> = {
   validate: async (organizationId, userId, payload) => {
     const parsed = teamCreatePayload.safeParse(payload);
     if (!parsed.success) return fail(firstIssue(parsed.error));
-    if (!(await roleOf(organizationId, userId))) return fail('You are no longer in this workspace.');
+    const role = await roleOf(organizationId, userId);
+    if (!role) return fail('You are no longer in this workspace.');
+    if (!TEAM_CREATOR_ROLES.includes(role)) return fail('Teams are created by managers, HR, admins or the owner.');
     const input = { ...parsed.data, memberIds: [...new Set(parsed.data.memberIds)].filter((id) => id !== userId) };
     const taken = await prisma.team.findFirst({ where: { organizationId, name: { equals: input.name, mode: 'insensitive' } }, select: { id: true } });
     if (taken) return fail(`There’s already a team called ${input.name}.`);
@@ -383,7 +386,49 @@ const teamAddMembers: ActionDef<AddMembersOk> = {
   },
 };
 
+// ─── join_link.create ───────────────────────────────────────────────────────
+
+const joinLinkPayload = z
+  .object({
+    label: z.string().trim().max(80).optional(),
+    expiresInDays: z.number().int().min(1).max(3, 'A join link works for at most 3 days').optional().default(3),
+    maxUses: z.number().int().min(1).max(5000).nullish(),
+  })
+  .strict();
+interface JoinLinkOk {
+  ok: true;
+  input: z.infer<typeof joinLinkPayload>;
+  names: { domain: string | null };
+}
+
+const joinLinkCreate: ActionDef<JoinLinkOk> = {
+  validate: async (organizationId, userId, payload) => {
+    const parsed = joinLinkPayload.safeParse(payload);
+    if (!parsed.success) return fail(firstIssue(parsed.error));
+    const role = await roleOf(organizationId, userId);
+    if (!role || !isPeopleAdmin(role)) return fail('Only HR, admins and the owner can make join links.');
+    const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { emailDomain: true } });
+    return { ok: true, input: parsed.data, names: { domain: org?.emailDomain ?? null } };
+  },
+  describe: ({ input, names }) => ({
+    summary: input.label ? `Make a company join link: “${input.label}”` : 'Make a company join link',
+    details: [
+      `Works for ${input.expiresInDays} day${input.expiresInDays === 1 ? '' : 's'}${input.maxUses ? ` · up to ${input.maxUses} people` : ' · no limit on people'}`,
+      names.domain ? `Only @${names.domain} accounts can use it, even if it’s forwarded` : 'Anyone with the link can join (this workspace has no company domain)',
+      'Everyone joins as a member and fills in their own position and team; you review them in People',
+      'You’ll see the link once, right after you confirm — post it in your group.',
+    ],
+  }),
+  execute: async (req, { input }) => {
+    const result = await createJoinLink(req.user!, input);
+    await recordAuditEvent(req, { action: 'join_link.created', entityType: 'Invitation', entityId: result.link.id, metadata: { label: input.label, via: 'pimon_approval' } });
+    const name = result.link.label ?? 'Join link';
+    return { entityId: result.link.id, text: `“${name}” is ready — copy it below, it’s shown only now.`, reveal: { label: name, url: result.url } };
+  },
+};
+
 export const HR_ACTIONS: Record<string, AnyActionDef> = {
+  'join_link.create': joinLinkCreate,
   'employee.create': employeeCreate,
   'employee.update': employeeUpdate,
   'employee.resend_link': employeeResendLink,
