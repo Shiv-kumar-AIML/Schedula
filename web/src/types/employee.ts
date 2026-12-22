@@ -24,6 +24,8 @@ export interface Employee {
   employmentType: EmploymentType
   status: EmployeeStatus
   joiningDate: string | null
+  // false = only the day they arrived in Skedula; the person (once) or HR confirms the real day.
+  joiningDateConfirmed: boolean
   probationEndsOn: string | null
   department: { id: string; name: string } | null
   location: { id: string; name: string; timezone: string } | null
@@ -109,4 +111,16 @@ export interface AppNotification {
   entityId: string | null
   readAt: string | null
   createdAt: string
+}
+
+/** One row of Settings → Notifications (GET /notifications/preferences). */
+export interface NotificationPreference {
+  kind: string
+  label: string
+  hint: string | null
+  bell: boolean
+  popup: boolean
+  // Always in the bell (it asks you to act), or never in it (chat and calendar have their own).
+  bellLocked: boolean
+  popupOnly: boolean
 }

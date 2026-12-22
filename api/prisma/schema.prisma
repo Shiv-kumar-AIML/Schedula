@@ -83,6 +83,7 @@ model Organization {
   policyAcknowledgements PolicyAcknowledgement[]
   holidays               Holiday[]
   notifications          Notification[]
+  notificationPrefs      NotificationPreference[]
 }
 
 model User {
@@ -130,13 +131,14 @@ model OrganizationMembership {
   // HR records point at (organizationId, userId) — the person AS A MEMBER OF THIS COMPANY — so
   // the database itself refuses a task, leave decision or notice for someone outside it.
   employee               EmployeeProfile?
-  tasksAssigned          Task[]                  @relation("TaskAssignee")
-  tasksCreated           Task[]                  @relation("TaskCreator")
+  tasksAssigned          Task[]                   @relation("TaskAssignee")
+  tasksCreated           Task[]                   @relation("TaskCreator")
   taskComments           TaskComment[]
-  leaveToApprove         LeaveRequest[]          @relation("LeaveApprover")
-  leaveDecided           LeaveRequest[]          @relation("LeaveDecider")
+  leaveToApprove         LeaveRequest[]           @relation("LeaveApprover")
+  leaveDecided           LeaveRequest[]           @relation("LeaveDecider")
   policyAcknowledgements PolicyAcknowledgement[]
   notifications          Notification[]
+  notificationPrefs      NotificationPreference[]
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -249,6 +251,11 @@ model UserSession {
   organizationId String?
   tokenHash      String   @unique
   expiresAt      DateTime
+  // "Chrome on Linux", from the browser's User-Agent when the session started (Settings →
+  // Sign-in & security). Never used for anything but showing the person their devices.
+  deviceLabel    String?
+  // Bumped on each refresh (about every 15 minutes while the app is open).
+  lastSeenAt     DateTime @default(now())
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -661,6 +668,10 @@ model EmployeeProfile {
   employmentType        EmploymentType @default(FULL_TIME)
   status                EmployeeStatus @default(ACTIVE)
   joiningDate           DateTime       @db.Date
+  // False when the record was made automatically (owner, plain invite, auto-join, join link) and
+  // the date is just the day they arrived in Skedula. The person or HR confirms the real first day,
+  // which drives leave proration and work anniversaries (docs/18_LEAVE.md, D41).
+  joiningDateConfirmed  Boolean        @default(true)
   probationEndsOn       DateTime?      @db.Date
   confirmedOn           DateTime?      @db.Date
   exitDate              DateTime?      @db.Date
@@ -808,37 +819,65 @@ model TaskComment {
 enum LeaveAccrual {
   // The whole yearly allowance is granted on the first day of the leave year.
   YEARLY_UPFRONT
-  // allowance / 12 is granted each month (a scheduled job, idempotent per month).
+  // allowance / 12 is credited at the start of each month ("1 a month").
   MONTHLY
+  // allowance / 4 at the start of each quarter of the leave year.
+  QUARTERLY
+  // allowance / 2 at the start of each half of the leave year.
+  HALF_YEARLY
   // Nothing automatic: HR grants it (e.g. comp-off).
   MANUAL
 }
 
+// A stretch of the leave year, for "at most 2 days a month" style limits.
+enum LeavePeriod {
+  MONTH
+  QUARTER
+  HALF_YEAR
+  YEAR
+}
+
 // A kind of leave and its rules, set per company: "Casual leave, 12 days a year, after 3 months".
 model LeaveType {
-  id                 String           @id @default(uuid())
-  organizationId     String
-  name               String
+  id                     String           @id @default(uuid())
+  organizationId         String
+  name                   String
   // Short code shown on calendars ("CL", "SL", "EL").
-  code               String
-  color              String?
-  isPaid             Boolean          @default(true)
-  annualAllowance    Decimal          @default(0) @db.Decimal(6, 2)
-  accrual            LeaveAccrual     @default(YEARLY_UPFRONT)
+  code                   String
+  color                  String?
+  isPaid                 Boolean          @default(true)
+  annualAllowance        Decimal          @default(0) @db.Decimal(6, 2)
+  accrual                LeaveAccrual     @default(YEARLY_UPFRONT)
   // Eligibility: days since joining before it can be used ("after one year" = 365).
-  minTenureDays      Int              @default(0)
+  minTenureDays          Int              @default(0)
   // Unused days carried into the next leave year, at most this many.
-  carryForwardMax    Decimal          @default(0) @db.Decimal(6, 2)
-  allowHalfDay       Boolean          @default(true)
-  allowNegative      Boolean          @default(false)
-  maxConsecutiveDays Int?
+  carryForwardMax        Decimal          @default(0) @db.Decimal(6, 2)
+  allowHalfDay           Boolean          @default(true)
+  allowNegative          Boolean          @default(false)
+  maxConsecutiveDays     Int?
   // Apply at least this many days ahead (0 = same day is fine).
-  noticeDays         Int              @default(0)
+  noticeDays             Int              @default(0)
   // Empty = every employment type.
-  employmentTypes    EmploymentType[] @default([])
-  archivedAt         DateTime?
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  employmentTypes        EmploymentType[] @default([])
+  // Shown to people when they apply ("For illness. A doctor's note after 2 days.").
+  description            String?
+  // No balance at all (loss of pay, unpaid leave): only the other rules apply.
+  unlimited              Boolean          @default(false)
+  // Someone who joins mid-year gets a share of the grant for the part of the period left.
+  prorate                Boolean          @default(true)
+  // false = can't be taken on a day before probationEndsOn ("no leave on probation").
+  allowedDuringProbation Boolean          @default(true)
+  // Sandwich rule: weekends and holidays between two leave days count as leave, also when the
+  // leave days are in two back-to-back requests.
+  sandwich               Boolean          @default(false)
+  // false = approved as soon as it's applied.
+  requiresApproval       Boolean          @default(true)
+  // "At most limitDays per limitPeriod" (e.g. 2 a month), counted by each request's start day.
+  limitDays              Decimal?         @db.Decimal(6, 2)
+  limitPeriod            LeavePeriod?
+  archivedAt             DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
 
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   ledger       LeaveLedgerEntry[]
@@ -911,6 +950,8 @@ model LeaveRequest {
   startHalf       Boolean            @default(false)
   endHalf         Boolean            @default(false)
   days            Decimal            @db.Decimal(6, 2)
+  // Of `days`, the weekends/holidays counted by the sandwich rule (0 when it doesn't apply).
+  sandwichDays    Decimal            @default(0) @db.Decimal(6, 2)
   reason          String?
   status          LeaveRequestStatus @default(PENDING)
   // Who must decide: the employee's manager when it was applied (HR can decide any).
@@ -1020,6 +1061,9 @@ model Notification {
   body           String?
   entityType     String?
   entityId       String?
+  // Set by scheduled jobs (e.g. "anniversary:<employee>:<user>:2027") so a run repeated on two
+  // instances writes one notification.
+  dedupeKey      String?
   readAt         DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -1027,5 +1071,26 @@ model Notification {
   organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   member       OrganizationMembership @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: NoAction)
 
+  @@unique([organizationId, dedupeKey])
   @@index([organizationId, userId, readAt, createdAt])
+}
+
+// What reaches someone, per kind of notification (Settings → Notifications). No row = the
+// default: in the bell and as a pop-up. Kinds that ask the person to act (a task given to them)
+// always reach the bell — NotificationService.NOTIFICATION_KINDS decides, not this table.
+model NotificationPreference {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  // A key of NOTIFICATION_KINDS: "task.assigned", "chat.message", …
+  kind           String
+  bell           Boolean  @default(true)
+  popup          Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member       OrganizationMembership @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: NoAction)
+
+  @@unique([organizationId, userId, kind])
 }

@@ -47,8 +47,17 @@ export const updateEmployeeSchema = z
 
 export const nameField = z.string().trim().min(1, 'Name is required').max(80);
 
+// The company's name, shown everywhere (joining links say "Welcome to <name>") — never an email.
+export const companyNameField = z
+  .string()
+  .trim()
+  .min(2, 'Company name is too short')
+  .max(120)
+  .refine((v) => !v.includes('@'), 'Use your company’s name (like Shiva Roots), not an email address.');
+
 export const settingsSchema = z
   .object({
+    name: companyNameField.optional(),
     timezone: z.string().max(64).refine(isValidTimeZone, 'Invalid timezone').optional(),
     leaveYearStartMonth: z.number().int().min(1).max(12).optional(),
     weekendDays: z.array(z.number().int().min(0).max(6)).max(6).optional().transform((v) => (v ? [...new Set(v)].sort() : v)),

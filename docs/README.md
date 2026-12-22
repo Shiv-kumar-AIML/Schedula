@@ -26,6 +26,8 @@ is **Built** (in the code today) or **Planned**.
 | 13 | [Local development](13_LOCAL_DEVELOPMENT.md) | running everything, env variables, tests |
 | 14 | [Team chat](14_TEAM_CHAT.md) | team channels, direct messages, groups, files, realtime |
 | 16 | [Tasks](16_TASKS.md) | give work, finish it, who's told; Pimon's task tools |
+| 17 | [Settings](17_SETTINGS.md) | you (profile, hours, notifications, devices) and the company by role; ownership, closing |
+| 18 | [Leave](18_LEAVE.md) | each company's own leave rules (credits, probation, sandwich, limits, holidays), balances, approvals; Pimon's leave tools |
 | 15 | [HR data model](15_HR_DATA_MODEL.md) | company isolation, employees & org tree, joining link, tasks, leave ledger, policies, holidays |
 
 Related:

@@ -31,13 +31,19 @@
 
 ## Roles and permissions (D38)
 
-A regular **member** does their own work: chat, meetings, their tasks, their calendar, leave (soon)
+A regular **member** does their own work: chat, meetings, their tasks, their calendar, their leave
 and Pimon. HR's and managers' work is neither shown to them nor allowed for them. The API refuses
 it (403), the app hides it, and Pimon isn't even offered those tools.
 
 | Action | Owner | Admin | HR | Manager | Member | Guest |
 |---|---|---|---|---|---|---|
-| Workspace settings, roles, remove people (People → Access) | ✅ | ✅ (not owners or admins) | ❌ | ❌ | ❌ | ❌ |
+| Roles, remove people, auto-join (Settings → People & roles, Join rules) | ✅ | ✅ (not owners or admins) | ❌ | ❌ | ❌ | ❌ |
+| Transfer ownership, close the workspace (Settings → Danger zone) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Company name, timezone, leave year, weekend, departments, offices (Settings → Company) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Leave types and rules, holidays, balance adjustments, everyone's leave (Settings → Leave policy) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Apply for leave, see own balances | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Approve or decline leave | anyone's | anyone's | anyone's | their direct reports' | their direct reports' | ❌ |
+| Own profile, working hours, notifications, devices (Settings → You) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Add employees, joining and join links, review and edit job details, company setup | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | See the directory and org chart (job facts only) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | See someone's personal details | ✅ | ✅ | ✅ | ❌ | own only | ❌ |

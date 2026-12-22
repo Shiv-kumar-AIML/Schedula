@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma';
 import { requireRole } from '../../middleware/auth';
 import { recordAuditEvent } from '../../services/AuditEventService';
 import {
+  confirmOwnJoiningDate,
   EmployeeError,
   PEOPLE_ADMIN_ROLES,
   createJoinLink,
@@ -25,6 +26,7 @@ import {
 } from '../../services/EmployeeService';
 import { notify } from '../../services/NotificationService';
 import { daySchema } from '../../services/SchedulingService';
+import { todayIn } from '../../services/LeaveService';
 import { createEmployeeSchema, text, updateEmployeeSchema } from '../../services/hrSchemas';
 
 // Employees: the company's record of each person (docs/15_HR_DATA_MODEL.md). Everyone can read
@@ -276,6 +278,38 @@ router.put('/me/job', async (req, res) => {
     return res.json({ employee });
   } catch (error) {
     return fail(res, error, 'PUT /api/app/employees/me/job', 'Failed to save your job details');
+  }
+});
+
+const joiningDateSchema = z.object({ joiningDate: daySchema.refine((d) => d >= '1950-01-01', 'Pick your real first day') }).strict();
+
+/**
+ * @swagger
+ * /api/app/employees/me/joining-date:
+ *   put:
+ *     summary: Tell Skedula your real first day at the company — once, when your record was made
+ *       automatically (owner, invite, join link). Drives leave proration and work anniversaries.
+ *       A member's answer waits for HR's review.
+ *     tags: [Employees]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema: { type: object, required: [joiningDate], properties: { joiningDate: { type: string, example: '2021-04-12' } } }
+ *     responses:
+ *       200: { description: "{ employee }" }
+ *       400: { description: In the future, or not a date }
+ *       403: { description: Already confirmed — HR changes it now }
+ */
+router.put('/me/joining-date', async (req, res) => {
+  const parsed = joiningDateSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return badRequest(res, parsed.error);
+  try {
+    const org = await prisma.organization.findUniqueOrThrow({ where: { id: req.user!.organizationId }, select: { timezone: true } });
+    const employee = await confirmOwnJoiningDate(req.user!.organizationId, req.user!.id, req.user!.role, parsed.data.joiningDate, todayIn(org.timezone));
+    await recordAuditEvent(req, { action: 'employee.joining_date_confirmed', entityType: 'EmployeeProfile', entityId: employee.id, metadata: { joiningDate: parsed.data.joiningDate } });
+    return res.json({ employee });
+  } catch (error) {
+    return fail(res, error, 'PUT /api/app/employees/me/joining-date', 'Failed to save your joining date');
   }
 });
 

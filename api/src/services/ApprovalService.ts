@@ -7,6 +7,7 @@ import { createEntry, notifyEntry, organizerName, validateEntry, type EntryInput
 import { ActionError, type ActionDef, type AnyActionDef } from './approvalTypes';
 import { HR_ACTIONS } from './HrApprovalActions';
 import { TASK_ACTIONS } from './TaskApprovalActions';
+import { LEAVE_ACTIONS } from './LeaveApprovalActions';
 
 // Pimon's approval flow (docs/06 "Approval flow"). A CHANGE tool never runs: Pimon proposes the
 // exact operation, the API validates it and stores it with a hash and a plain-words summary,
@@ -58,6 +59,7 @@ const ACTIONS: Record<string, AnyActionDef> = {
   'calendar_entry.create': calendarEntryCreate,
   ...HR_ACTIONS,
   ...TASK_ACTIONS,
+  ...LEAVE_ACTIONS,
 };
 
 export const APPROVAL_ACTIONS = Object.keys(ACTIONS);

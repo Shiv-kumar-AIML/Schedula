@@ -11,8 +11,10 @@
     "calendar": "node calendar.mjs",
     "hr": "node hr.mjs",
     "tasks": "node tasks.mjs",
+    "settings": "node settings.mjs",
+    "leave": "node leave.mjs",
     "scale": "node scale.mjs",
-    "all": "npm run seed && npm run api && npm run pimon && npm run ui && npm run chat && npm run calendar && npm run hr && npm run tasks",
+    "all": "npm run seed && npm run api && npm run pimon && npm run ui && npm run chat && npm run calendar && npm run hr && npm run tasks && npm run settings && npm run leave",
     "cleanup": "cd ../api && npx tsx scripts/e2e-cleanup.ts"
   },
   "devDependencies": {

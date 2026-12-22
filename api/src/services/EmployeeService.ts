@@ -43,6 +43,7 @@ const EMPLOYEE_SELECT = {
   employmentType: true,
   status: true,
   joiningDate: true,
+  joiningDateConfirmed: true,
   probationEndsOn: true,
   createdAt: true,
   department: { select: { id: true, name: true } },
@@ -68,6 +69,7 @@ export const toEmployee = (e: EmployeeRow) => ({
   employmentType: e.employmentType,
   status: e.status,
   joiningDate: fromDbDate(e.joiningDate),
+  joiningDateConfirmed: e.joiningDateConfirmed,
   probationEndsOn: fromDbDate(e.probationEndsOn),
   department: e.department,
   location: e.location,
@@ -120,7 +122,9 @@ export const ensureEmployeeProfile = async (
       lastName: user.lastName,
       workEmail,
       status: 'ACTIVE',
+      // Only the day they arrived in Skedula: they (or HR) confirm the real first day (D41).
       joiningDate: toDbDate(new Date().toISOString().slice(0, 10)),
+      joiningDateConfirmed: false,
     },
     select: { id: true },
   });
@@ -427,7 +431,7 @@ export const updateEmployeeJob = async (organizationId: string, id: string, inpu
       where: { id },
       data: {
         ...rest,
-        ...(joiningDate ? { joiningDate: toDbDate(joiningDate) } : {}),
+        ...(joiningDate ? { joiningDate: toDbDate(joiningDate), joiningDateConfirmed: true } : {}),
         ...(probationEndsOn !== undefined ? { probationEndsOn: probationEndsOn ? toDbDate(probationEndsOn) : null } : {}),
       },
       select: EMPLOYEE_SELECT,
@@ -654,7 +658,7 @@ export const saveOwnJob = async (organizationId: string, userId: string, input: 
     const { teamIds, joiningDate, ...rest } = input;
     const row = await tx.employeeProfile.update({
       where: { id: me.id },
-      data: { ...rest, ...(joiningDate ? { joiningDate: toDbDate(joiningDate) } : {}) },
+      data: { ...rest, ...(joiningDate ? { joiningDate: toDbDate(joiningDate), joiningDateConfirmed: true } : {}) },
       select: EMPLOYEE_SELECT,
     });
     for (const teamId of teamIds ?? []) {
@@ -670,4 +674,28 @@ export const markReviewed = async (organizationId: string, id: string) => {
     const exists = await prisma.employeeProfile.findFirst({ where: { id, organizationId }, select: { id: true } });
     throw exists ? new EmployeeError(409, 'Already reviewed.', 'ALREADY_REVIEWED') : new EmployeeError(404, 'Employee not found');
   }
+};
+
+/**
+ * Someone whose record was made automatically (the owner, a plain invite, auto-join, a join link)
+ * tells Skedula their real first day — once. It drives leave proration and work anniversaries.
+ * A regular member's answer waits for HR's review like other self-entered details (D37); people
+ * admins confirm their own. After that only HR changes it.
+ */
+export const confirmOwnJoiningDate = async (organizationId: string, userId: string, role: OrganizationRole, joiningDate: string, today: string) => {
+  if (joiningDate > today) throw new EmployeeError(400, 'Your joining date can’t be in the future.');
+  const me = await prisma.employeeProfile.findUnique({ where: { organizationId_userId: { organizationId, userId } }, select: { id: true, joiningDateConfirmed: true } });
+  if (!me) throw new EmployeeError(404, 'You have no employee record in this workspace yet.');
+  if (me.joiningDateConfirmed) throw new EmployeeError(403, 'Your joining date is set by HR. Use “Tell HR” if it’s wrong.', 'HR_OWNS_JOB');
+  const { count } = await prisma.employeeProfile.updateMany({
+    where: { id: me.id, organizationId, joiningDateConfirmed: false },
+    data: {
+      joiningDate: toDbDate(joiningDate),
+      joiningDateConfirmed: true,
+      ...(isPeopleAdmin(role) ? {} : { needsReview: true }),
+    },
+  });
+  if (!count) throw new EmployeeError(403, 'Your joining date is set by HR. Use “Tell HR” if it’s wrong.', 'HR_OWNS_JOB');
+  const row = await prisma.employeeProfile.findUniqueOrThrow({ where: { id: me.id }, select: EMPLOYEE_SELECT });
+  return toEmployee(row);
 };

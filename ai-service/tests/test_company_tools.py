@@ -217,3 +217,10 @@ async def test_who_needs_review_asks_the_api_not_the_model(actor):
     assert Client.params == (None, True)
     assert "Nobody is waiting" in out["next_step"]
     assert "find_employees" in {t.name for t in select_tools("who still needs their details reviewed?")}
+
+
+async def test_settings_can_rename_the_company():
+    from app.tools.company_tools import CompanySettingsArgs, _propose_settings
+
+    out = await _propose_settings(None, CompanySettingsArgs(name="Shiva Roots"))
+    assert out == {"name": "Shiva Roots"}

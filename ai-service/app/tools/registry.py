@@ -3,10 +3,11 @@
 from app.tools.base import Tool
 from app.tools.calendar_tools import CALENDAR_TOOLS
 from app.tools.company_tools import COMPANY_TOOLS
+from app.tools.leave_tools import LEAVE_TOOLS
 from app.tools.task_tools import TASK_TOOLS
 from app.tools.team_tools import TEAM_TOOLS
 
-ALL_TOOLS: list[Tool] = [*TEAM_TOOLS, *CALENDAR_TOOLS, *COMPANY_TOOLS, *TASK_TOOLS]
+ALL_TOOLS: list[Tool] = [*TEAM_TOOLS, *CALENDAR_TOOLS, *COMPANY_TOOLS, *TASK_TOOLS, *LEAVE_TOOLS]
 
 _BY_NAME: dict[str, Tool] = {tool.name: tool for tool in ALL_TOOLS}
 

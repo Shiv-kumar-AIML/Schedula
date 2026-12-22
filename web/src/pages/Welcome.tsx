@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Check, MessageSquareWarning } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
-import { formatDay } from '@/lib/employees'
+import { formatDay, todayDay } from '@/lib/employees'
+import JoiningDateCard from '@/components/people/JoiningDateCard'
 import { apiErrorMessage, cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMPLOYMENT_LABELS, type Department, type Employee, type EmployeePersonal, type EmploymentType, type MyEmployee, type WorkLocation } from '@/types/employee'
@@ -19,12 +20,11 @@ import Wordmark from '@/components/shared/Wordmark'
 import ThemeToggle from '@/components/shared/ThemeToggle'
 import WorkingHoursCard from '@/components/calendar/WorkingHoursCard'
 import LazyOrb from '@/components/pimon/orb/LazyOrb'
+import PersonalDetailsForm from '@/components/people/PersonalDetailsForm'
 
 type Step = 0 | 1 | 2
 const STEPS = ['Your job', 'About you', 'Working hours']
 
-const PHONE = /^\+?[0-9 ()-]{7,20}$/
-const phoneError = (v: string) => (!v.trim() ? undefined : !PHONE.test(v.trim()) || v.replace(/\D/g, '').length < 10 ? 'Enter a full phone number with at least 10 digits.' : undefined)
 
 function Stepper({ step }: { step: Step }) {
   return (
@@ -57,8 +57,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Step 1: what HR filled in, read-only. "Something wrong?" sends HR a note. */
-function JobStep({ data, onNext }: { data: MyEmployee; onNext: () => void }) {
+function JobStep({ data, onNext, onSaved }: { data: MyEmployee; onNext: () => void; onSaved: (employee: Employee) => void }) {
   const e = data.employee
+  const { me } = useAuth()
   const [reporting, setReporting] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -90,9 +91,10 @@ function JobStep({ data, onNext }: { data: MyEmployee; onNext: () => void }) {
         <Fact label="Reports to">{e.manager?.name ?? '—'}</Fact>
         <Fact label="Office">{e.location?.name ?? '—'}</Fact>
         <Fact label="Employment">{EMPLOYMENT_LABELS[e.employmentType]}</Fact>
-        <Fact label="Joining date">{e.joiningDate ? formatDay(e.joiningDate) : '—'}</Fact>
+        {e.joiningDateConfirmed && <Fact label="Joining date">{e.joiningDate ? formatDay(e.joiningDate) : '—'}</Fact>}
         {e.probationEndsOn && <Fact label="Probation until">{formatDay(e.probationEndsOn)}</Fact>}
       </div>
+      {!e.joiningDateConfirmed && <JoiningDateCard company={me?.organization?.name ?? 'the company'} className="panel p-4" onSaved={onSaved} />}
       {reporting ? (
         <div className="space-y-2">
           <label htmlFor="report-note" className="text-sm font-medium">
@@ -142,9 +144,10 @@ function JobFormStep({ data, onSaved }: { data: MyEmployee; onSaved: (employee: 
   const [managerId, setManagerId] = useState(e.manager?.id ?? '')
   const [locationId, setLocationId] = useState(e.location?.id ?? '')
   const [employmentType, setEmploymentType] = useState<EmploymentType>(e.employmentType)
-  const [joiningDate, setJoiningDate] = useState(e.joiningDate ?? '')
+  // Only the day they arrived in Skedula until confirmed: ask, don't prefill (D41).
+  const [joiningDate, setJoiningDate] = useState(e.joiningDateConfirmed ? (e.joiningDate ?? '') : '')
   const [teamIds, setTeamIds] = useState<string[]>([])
-  const [errors, setErrors] = useState<{ code?: string; designation?: string; managerId?: string }>({})
+  const [errors, setErrors] = useState<{ code?: string; designation?: string; managerId?: string; joiningDate?: string }>({})
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const [options, setOptions] = useState<JobOptions | null>(null)
@@ -173,6 +176,8 @@ function JobFormStep({ data, onSaved }: { data: MyEmployee; onSaved: (employee: 
     const errs: typeof errors = {}
     if (code && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(code.trim())) errs.code = 'Use letters, numbers and - _ . /'
     if (!designation.trim()) errs.designation = 'What’s your role? e.g. Backend Engineer'
+    if (!joiningDate) errs.joiningDate = 'Your real first day at the company — even years ago.'
+    else if (joiningDate > todayDay()) errs.joiningDate = 'That’s in the future.'
     setErrors(errs)
     if (Object.values(errs).some(Boolean)) return
     setSaving(true)
@@ -253,7 +258,18 @@ function JobFormStep({ data, onSaved }: { data: MyEmployee; onSaved: (employee: 
             ))}
           </NativeSelect>
         </div>
-        <FormField id="job-joining" label="Joining date" type="date" value={joiningDate} onChange={(ev) => setJoiningDate(ev.target.value)} />
+        <div className="space-y-1">
+          <FormField
+            id="job-joining"
+            label="When did you start here?"
+            type="date"
+            max={todayDay()}
+            value={joiningDate}
+            error={errors.joiningDate}
+            onChange={(ev) => (setJoiningDate(ev.target.value), setErrors((x) => ({ ...x, joiningDate: undefined })))}
+          />
+          {!errors.joiningDate && <p className="text-xs text-muted-foreground">Your real first day, not today. Used for leave and your work anniversary.</p>}
+        </div>
       </div>
       <div className="space-y-1.5">
         <Label>Your teams</Label>
@@ -290,98 +306,40 @@ function JobFormStep({ data, onSaved }: { data: MyEmployee; onSaved: (employee: 
   )
 }
 
-type PersonalForm = Record<'phone' | 'personalEmail' | 'dateOfBirth' | 'pronouns' | 'emergencyContactName' | 'emergencyContactRelation' | 'emergencyContactPhone', string>
-
-const fromPersonal = (p: EmployeePersonal | null): PersonalForm => ({
-  phone: p?.phone ?? '',
-  personalEmail: p?.personalEmail ?? '',
-  dateOfBirth: p?.dateOfBirth ?? '',
-  pronouns: p?.pronouns ?? '',
-  emergencyContactName: p?.emergencyContactName ?? '',
-  emergencyContactRelation: p?.emergencyContactRelation ?? '',
-  emergencyContactPhone: p?.emergencyContactPhone ?? '',
-})
-
 /** Step 2: the employee's own details. Only the emergency contact is asked for strongly. */
 function AboutStep({ personal, onSaved, onBack, onSkip }: { personal: EmployeePersonal | null; onSaved: (p: EmployeePersonal) => void; onBack: () => void; onSkip: () => void }) {
-  const [form, setForm] = useState<PersonalForm>(() => fromPersonal(personal))
-  const [errors, setErrors] = useState<Partial<PersonalForm>>({})
-  const [formError, setFormError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const set = (key: keyof PersonalForm, value: string) => {
-    setForm((f) => ({ ...f, [key]: value }))
-    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }))
-    setFormError('')
-  }
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    const e: Partial<PersonalForm> = {
-      phone: phoneError(form.phone),
-      emergencyContactPhone: phoneError(form.emergencyContactPhone),
-      personalEmail: form.personalEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.personalEmail.trim()) ? 'Enter a valid email.' : undefined,
-      dateOfBirth: form.dateOfBirth && form.dateOfBirth >= new Date().toISOString().slice(0, 10) ? 'Your date of birth must be in the past.' : undefined,
-    }
-    if (form.emergencyContactName.trim() && !form.emergencyContactPhone.trim()) e.emergencyContactPhone = 'Add their phone number too.'
-    setErrors(e)
-    if (Object.values(e).some(Boolean)) return
-    setSaving(true)
-    const blankToNull = (v: string) => v.trim() || null
-    try {
-      const { data } = await api.put<{ personal: EmployeePersonal }>('/employees/me/personal', {
-        phone: blankToNull(form.phone),
-        personalEmail: blankToNull(form.personalEmail),
-        dateOfBirth: blankToNull(form.dateOfBirth),
-        pronouns: blankToNull(form.pronouns),
-        emergencyContactName: blankToNull(form.emergencyContactName),
-        emergencyContactRelation: blankToNull(form.emergencyContactRelation),
-        emergencyContactPhone: blankToNull(form.emergencyContactPhone),
-      })
-      onSaved(data.personal)
-    } catch (err) {
-      setFormError(apiErrorMessage(err, 'Could not save your details.'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
   return (
-    <form onSubmit={submit} noValidate className="space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="font-heading text-2xl">About you</h1>
-        <p className="text-sm text-muted-foreground">Only you and HR can see these. You can change them any time.</p>
+        <p className="text-sm text-muted-foreground">Only you and HR can see these. You can change them any time in Settings.</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField id="me-phone" label="Phone" type="tel" autoComplete="tel" value={form.phone} error={errors.phone} onChange={(e) => set('phone', e.target.value)} />
-        <FormField id="me-email" label="Personal email (optional)" type="email" value={form.personalEmail} error={errors.personalEmail} onChange={(e) => set('personalEmail', e.target.value)} />
-        <FormField id="me-dob" label="Date of birth (optional)" type="date" value={form.dateOfBirth} error={errors.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} />
-        <FormField id="me-pronouns" label="Pronouns (optional)" placeholder="e.g. she/her" value={form.pronouns} onChange={(e) => set('pronouns', e.target.value)} />
-        <p className="col-span-full pt-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Emergency contact</p>
-        <FormField id="me-ec-name" label="Name" value={form.emergencyContactName} onChange={(e) => set('emergencyContactName', e.target.value)} />
-        <FormField id="me-ec-relation" label="Relation" placeholder="e.g. Father" value={form.emergencyContactRelation} onChange={(e) => set('emergencyContactRelation', e.target.value)} />
-        <div className="col-span-full">
-          <FormField id="me-ec-phone" label="Their phone" type="tel" value={form.emergencyContactPhone} error={errors.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} />
-        </div>
-      </div>
-      <div className="flex items-start gap-3">
-        <LazyOrb mood="idle" className="size-12 shrink-0" />
-        <p className="panel px-3 py-2 text-sm">Your emergency contact is only used if something happens at work. Everything else is optional.</p>
-      </div>
-      {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}
-      <div className="flex flex-wrap justify-between gap-2">
-        <Button type="button" variant="outline" onClick={onBack}>
-          Back
-        </Button>
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" onClick={onSkip}>
-            Skip for now
-          </Button>
-          <Button type="submit" size="lg" disabled={saving}>
-            {saving ? 'Saving…' : 'Continue'}
-          </Button>
-        </div>
-      </div>
-    </form>
+      <PersonalDetailsForm
+        personal={personal}
+        onSaved={onSaved}
+        note={
+          <div className="flex items-start gap-3">
+            <LazyOrb mood="idle" className="size-12 shrink-0" />
+            <p className="panel px-3 py-2 text-sm">Your emergency contact is only used if something happens at work. Everything else is optional.</p>
+          </div>
+        }
+        actions={({ saving }) => (
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button type="button" variant="outline" onClick={onBack}>
+              Back
+            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={onSkip}>
+                Skip for now
+              </Button>
+              <Button type="submit" size="lg" disabled={saving}>
+                {saving ? 'Saving…' : 'Continue'}
+              </Button>
+            </div>
+          </div>
+        )}
+      />
+    </div>
   )
 }
 
@@ -477,7 +435,7 @@ export default function Welcome() {
                 }}
               />
             ) : (
-              <JobStep data={data} onNext={() => setStep(1)} />
+              <JobStep data={data} onNext={() => setStep(1)} onSaved={(employee) => setData({ ...data, employee })} />
             )
           ) : step === 1 ? (
             <AboutStep

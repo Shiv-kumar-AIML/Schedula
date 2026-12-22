@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
-import { Check, ChevronsUpDown, LogOut, Menu, Monitor, Moon, Sun, X } from 'lucide-react'
+import { Check, ChevronsUpDown, LogOut, Menu, Monitor, Moon, Settings, Sun, UserRound, X } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { NAV_ITEMS } from '@/lib/navigation'
 import { avatarColor, cn, fullName, initials } from '@/lib/utils'
@@ -111,6 +111,7 @@ const THEME_OPTIONS: { value: ThemeChoice; label: string; icon: typeof Sun }[] =
 function UserBlock({ onLogout }: { onLogout: () => void }) {
   const { me } = useAuth()
   const theme = useThemeChoice()
+  const navigate = useNavigate()
   const name = fullName(me?.user.firstName, me?.user.lastName)
   return (
     <div className="flex items-center gap-1 border-t border-sidebar-border pt-3">
@@ -128,6 +129,13 @@ function UserBlock({ onLogout }: { onLogout: () => void }) {
           </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" className="w-56">
+          <DropdownMenuItem onClick={() => navigate('/app/settings/profile')}>
+            <UserRound /> Your profile
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate('/app/settings')}>
+            <Settings /> Settings
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuLabel>Appearance</DropdownMenuLabel>
             {THEME_OPTIONS.map((option) => (

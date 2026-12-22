@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { deleteFile } from '../services/StorageService';
+import { sendWorkAnniversaries } from '../services/AnniversaryService';
 
 // Database upkeep (docs/00_BLUEPRINT.md §8.2). Each job is idempotent: running it twice, or on
 // two instances at once, gives the same result as running it once. Each returns how many rows
@@ -90,6 +91,8 @@ export const MAINTENANCE_JOBS: MaintenanceJob[] = [
   { name: 'purge-orphan-attachments', everyMs: HOUR, run: purgeOrphanAttachments },
   { name: 'purge-sessions', everyMs: DAY, run: purgeSessions },
   { name: 'purge-invitations', everyMs: DAY, run: purgeInvitations },
+  // Hourly so each company gets it soon after its own midnight; dedupeKey keeps it to one a year.
+  { name: 'work-anniversaries', everyMs: HOUR, run: sendWorkAnniversaries },
 ];
 
 /** Run one job by name, logging what it did. Throws for an unknown name (BullMQ retries). */

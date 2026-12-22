@@ -1,3 +1,4 @@
+import { myWorkAnniversary } from '../../services/AnniversaryService';
 import express from 'express';
 import bcrypt from 'bcrypt';
 import { z } from 'zod';
@@ -9,7 +10,7 @@ import { isProviderConfigured } from '../../services/oauth/providers';
 import { PERSONAL_EMAIL_WORKSPACE_MESSAGE, pendingInvitationsFor, workspaceDomainFor } from '../../services/InvitationService';
 import { authLimiter } from '../../middleware/rateLimiters';
 import { createOrganizationWithOwner, isValidTimeZone } from '../../services/OrganizationService';
-import { startSession, switchSessionOrganization } from '../../services/SessionService';
+import { currentSessionId, startSession, switchSessionOrganization } from '../../services/SessionService';
 import {
   REFRESH_COOKIE,
   clearAuthCookies,
@@ -176,7 +177,7 @@ router.post('/refresh', async (req, res) => {
     // Rotate: the old refresh token stops working the moment a new one is issued. The swap only
     // succeeds for the request that still holds the old hash, so two refreshes can't both win.
     const next = generateSessionToken();
-    const swapped = await prisma.userSession.updateMany({ where: { id: session.id, tokenHash: oldHash }, data: { tokenHash: next.hash } });
+    const swapped = await prisma.userSession.updateMany({ where: { id: session.id, tokenHash: oldHash }, data: { tokenHash: next.hash, lastSeenAt: new Date() } });
     if (swapped.count === 0) return res.status(401).json({ message: 'Unauthorized' });
     setAuthCookies(res, signAccessToken({ sub: session.userId, org: session.organizationId }), next.raw);
     return res.json({ ok: true });
@@ -262,11 +263,14 @@ router.get('/me', authenticateMe, async (req, res) => {
     // The session's workspace only counts while the membership is still active.
     const active = memberships.find((m) => m.organization.id === activeOrgId) ?? null;
     const organization = active?.organization ?? null;
+    // Today's work anniversary in this workspace, if it is one — the app and Pimon congratulate (D41).
+    const workAnniversary = organization ? await myWorkAnniversary(organization.id, userId, organization.timezone).catch(() => null) : null;
 
     return res.json({
       user: { ...user, timezone: user.timezone ?? organization?.timezone ?? 'UTC' },
       organization,
       role: active?.role ?? null,
+      workAnniversary,
       organizations: memberships.map((m) => ({ id: m.organization.id, name: m.organization.name, role: m.role })),
       connectedAccounts: accounts.map((a) => ({
         provider: a.provider,
@@ -309,6 +313,87 @@ router.post('/switch-organization', authenticateIdentity, async (req, res) => {
   } catch (error) {
     console.error('Error in POST /api/app/auth/switch-organization:', error);
     return res.status(500).json({ message: 'Failed to switch workspace' });
+  }
+});
+
+const sessionParams = z.object({ id: z.string().uuid('Invalid session ID format') });
+
+/**
+ * @swagger
+ * /api/app/auth/sessions:
+ *   get:
+ *     summary: Where you are signed in — one row per browser, newest first, with the device,
+ *       when it was last active and which one is this browser. Browser session only (never Pimon).
+ *     tags: [Auth]
+ *     responses:
+ *       200: { description: "{ sessions: [{ id, deviceLabel, createdAt, lastSeenAt, current }] }" }
+ *       401: { description: Unauthorized }
+ */
+router.get('/sessions', authenticateIdentity, async (req, res) => {
+  const { userId } = req.identity!;
+  try {
+    const [rows, currentId] = await Promise.all([
+      prisma.userSession.findMany({
+        where: { userId, expiresAt: { gt: new Date() } },
+        orderBy: { lastSeenAt: 'desc' },
+        take: 50,
+        select: { id: true, deviceLabel: true, createdAt: true, lastSeenAt: true },
+      }),
+      currentSessionId(req, userId),
+    ]);
+    return res.json({ sessions: rows.map((r) => ({ ...r, current: r.id === currentId })) });
+  } catch (error) {
+    console.error('Error in GET /api/app/auth/sessions:', error);
+    return res.status(500).json({ message: 'Failed to load your devices' });
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/auth/sessions/{id}:
+ *   delete:
+ *     summary: Sign out one of your other devices. Use /logout for this browser.
+ *     tags: [Auth]
+ *     responses:
+ *       200: { description: Signed out }
+ *       400: { description: That is this browser }
+ *       404: { description: Not one of your sessions }
+ */
+router.delete('/sessions/:id', authenticateIdentity, async (req, res) => {
+  const parsed = sessionParams.safeParse(req.params);
+  if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
+  const { userId } = req.identity!;
+  try {
+    if ((await currentSessionId(req, userId)) === parsed.data.id) {
+      return res.status(400).json({ message: 'That’s this browser — use Sign out instead.' });
+    }
+    const { count } = await prisma.userSession.deleteMany({ where: { id: parsed.data.id, userId } });
+    if (count === 0) return res.status(404).json({ message: 'Session not found' });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error('Error in DELETE /api/app/auth/sessions/:id:', error);
+    return res.status(500).json({ message: 'Failed to sign that device out' });
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/auth/sessions/sign-out-others:
+ *   post:
+ *     summary: Sign out every device except this browser
+ *     tags: [Auth]
+ *     responses:
+ *       200: { description: "{ signedOut }" }
+ */
+router.post('/sessions/sign-out-others', authenticateIdentity, async (req, res) => {
+  const { userId } = req.identity!;
+  try {
+    const currentId = await currentSessionId(req, userId);
+    const { count } = await prisma.userSession.deleteMany({ where: { userId, ...(currentId ? { id: { not: currentId } } : {}) } });
+    return res.json({ signedOut: count });
+  } catch (error) {
+    console.error('Error in POST /api/app/auth/sessions/sign-out-others:', error);
+    return res.status(500).json({ message: 'Failed to sign out your other devices' });
   }
 });
 

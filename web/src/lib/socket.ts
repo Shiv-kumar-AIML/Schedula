@@ -19,6 +19,8 @@ export type RealtimeEvent =
   | 'notification:new'
   // A task you're part of changed (api services/TaskService.ts): task lists reload.
   | 'task:changed'
+  // A leave you're part of changed (api services/LeaveService.ts): leave pages reload.
+  | 'leave:changed'
 
 export const REALTIME_EVENTS: RealtimeEvent[] = [
   'message:new',
@@ -32,6 +34,7 @@ export const REALTIME_EVENTS: RealtimeEvent[] = [
   'calendar:changed',
   'notification:new',
   'task:changed',
+  'leave:changed',
 ]
 
 const SOCKET_URL = new URL(API_URL, window.location.href).origin

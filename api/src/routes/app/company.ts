@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { requireRole } from '../../middleware/auth';
 import { recordAuditEvent } from '../../services/AuditEventService';
 import { PEOPLE_ADMIN_ROLES } from '../../services/EmployeeService';
+import { daySchema } from '../../services/SchedulingService';
 import { departmentSchema, departmentUpdateSchema, locationSchema, locationUpdateSchema, settingsSchema } from '../../services/hrSchemas';
 
 // The company's structure (docs/15_HR_DATA_MODEL.md): settings HR needs, departments (the org
@@ -308,6 +309,97 @@ router.delete('/locations/:id', requireRole(...PEOPLE_ADMIN_ROLES), async (req, 
     return res.json({ ok: true });
   } catch (error) {
     return fail(res, error, 'DELETE /api/app/company/locations/:id', 'Failed to delete the office');
+  }
+});
+
+const holidaySchema = z
+  .object({
+    name: z.string().trim().min(2, 'Name the holiday').max(80),
+    date: daySchema,
+    locationId: z.string().uuid().nullish(),
+    isOptional: z.boolean().default(false),
+  })
+  .strict();
+const holidayQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() }).strict();
+const HOLIDAY_SELECT = { id: true, name: true, date: true, isOptional: true, location: { select: { id: true, name: true } } } as const;
+const toHoliday = (h: { id: string; name: string; date: Date; isOptional: boolean; location: { id: string; name: string } | null }) => ({ ...h, date: h.date.toISOString().slice(0, 10) });
+
+/**
+ * @swagger
+ * /api/app/company/holidays:
+ *   get:
+ *     summary: Company holidays for a calendar year (default this year) — leave doesn't count them
+ *     tags: [Company]
+ *     parameters:
+ *       - { in: query, name: year, schema: { type: integer, example: 2027 } }
+ *     responses:
+ *       200: { description: "{ holidays: [{ id, name, date, isOptional, location }] }" }
+ *   post:
+ *     summary: Add a holiday (people admins). locationId = only that office; isOptional = people may pick it (it isn't off for everyone)
+ *     tags: [Company]
+ *     responses:
+ *       201: { description: "{ holiday }" }
+ *       409: { description: Already on that day }
+ */
+router.get('/holidays', async (req, res) => {
+  const q = holidayQuery.safeParse(req.query);
+  if (!q.success) return badRequest(res, q.error);
+  const year = q.data.year ?? new Date().getUTCFullYear();
+  try {
+    const rows = await prisma.holiday.findMany({
+      where: { organizationId: req.user!.organizationId, date: { gte: new Date(`${year}-01-01T00:00:00Z`), lte: new Date(`${year}-12-31T00:00:00Z`) } },
+      orderBy: { date: 'asc' },
+      select: HOLIDAY_SELECT,
+    });
+    return res.json({ holidays: rows.map(toHoliday) });
+  } catch (error) {
+    return fail(res, error, 'GET /api/app/company/holidays', 'Failed to load holidays');
+  }
+});
+
+router.post('/holidays', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
+  const parsed = holidaySchema.safeParse(req.body ?? {});
+  if (!parsed.success) return badRequest(res, parsed.error);
+  const { organizationId } = req.user!;
+  try {
+    if (parsed.data.locationId && !(await prisma.workLocation.findFirst({ where: { id: parsed.data.locationId, organizationId }, select: { id: true } }))) {
+      return res.status(400).json({ message: 'That office doesn’t exist.' });
+    }
+    const holiday = await prisma.holiday.create({
+      data: { organizationId, name: parsed.data.name, date: new Date(`${parsed.data.date}T00:00:00Z`), locationId: parsed.data.locationId ?? null, isOptional: parsed.data.isOptional },
+      select: HOLIDAY_SELECT,
+    });
+    await recordAuditEvent(req, { action: 'holiday.created', entityType: 'Holiday', entityId: holiday.id, metadata: { name: holiday.name, date: parsed.data.date } });
+    return res.status(201).json({ holiday: toHoliday(holiday) });
+  } catch (error) {
+    if (/Holiday_organizationId_date_location_name_key/.test(error instanceof Error ? error.message : '')) {
+      return res.status(409).json({ message: 'That holiday is already on the calendar.', code: 'NAME_TAKEN' });
+    }
+    return fail(res, error, 'POST /api/app/company/holidays', 'Failed to add the holiday');
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/company/holidays/{id}:
+ *   delete:
+ *     summary: Remove a holiday (people admins). Leave already applied keeps the days it counted.
+ *     tags: [Company]
+ *     responses:
+ *       200: { description: Removed }
+ *       404: { description: Not found }
+ */
+router.delete('/holidays/:id', requireRole(...PEOPLE_ADMIN_ROLES), async (req, res) => {
+  const params = idParams.safeParse(req.params);
+  if (!params.success) return badRequest(res, params.error);
+  const { organizationId } = req.user!;
+  try {
+    const { count } = await prisma.holiday.deleteMany({ where: { id: params.data.id, organizationId } });
+    if (!count) return res.status(404).json({ message: 'Holiday not found' });
+    await recordAuditEvent(req, { action: 'holiday.deleted', entityType: 'Holiday', entityId: params.data.id });
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error, 'DELETE /api/app/company/holidays/:id', 'Failed to remove the holiday');
   }
 });
 

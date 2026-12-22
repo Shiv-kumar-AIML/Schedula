@@ -82,6 +82,7 @@ Browser ──REST (cookie + CSRF)──▶ api ──▶ PostgreSQL
 | `message:updated` | `{conversationId, message}` | Edited or deleted |
 | `reaction:updated` | `{conversationId, messageId, reactions}` | Someone reacted or removed a reaction |
 | `conversation:read` | `{conversationId, userId, lastReadAt}` | Someone read up to now (your other tabs clear their badge; others see "Seen") |
+| `leave:changed` | `{id}` | A leave you're part of was applied, decided, cancelled or adjusted (`services/LeaveService.ts`). The Leave page reloads |
 | `task:changed` | `{taskId}` | A task you're part of was created, changed, finished or commented on (`services/TaskService.ts`). Task lists, the open task and Home's tasks card reload |
 | `notification:new` | `{notification}` | A new entry in your bell (someone joined, a detail to fix…), saved by `services/NotificationService.ts`. The bell updates and a toast shows it |
 | `calendar:changed` | `{action: added\|changed\|removed, entryId, title, by}` | A Skedula meeting you're on was added/changed/removed (sent to the people invited, not the organiser). The Calendar page reloads and a toast says who did what |

@@ -155,6 +155,17 @@ class BusinessClient:
     async def list_tasks(self, view: str, status: str) -> dict[str, Any]:
         return await self.request("GET", "/tasks", params={"view": view, "status": status})
 
+    # ── Leave (reads only; applying goes through approvals) ─────────────────
+
+    async def leave_balances(self) -> dict[str, Any]:
+        return await self.request("GET", "/leave/balances")
+
+    async def leave_types(self) -> dict[str, Any]:
+        return await self.request("GET", "/leave/types")
+
+    async def list_leave_requests(self, view: str) -> dict[str, Any]:
+        return await self.request("GET", "/leave/requests", params={"view": view})
+
     # ── People & calendar (reads only; times come back in UTC ISO) ──────────
 
     async def resolve_people(self, names: list[str]) -> dict[str, Any]:

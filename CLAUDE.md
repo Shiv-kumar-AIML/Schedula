@@ -120,8 +120,13 @@ file current: when a new convention is agreed, add it here.
   someone enters themselves (company join link, D37) carry `needsReview` until HR confirms them.
 - Task rules (who may give, see, edit, finish or cancel a task) live only in
   `services/TaskService.ts`; routes and Pimon's `TaskApprovalActions.ts` call them (D36).
+- Leave rules are the company's data (`LeaveType`), never constants in code (D40). Counting and
+  every check live in `services/LeaveService.ts` (`countLeave`, `quoteLeave`); the Apply preview,
+  the route and Pimon's `leave.apply` all use the same quote. Balances are only ledger rows.
 - A change someone should hear about writes a `Notification` through `notify()`
-  (`services/NotificationService.ts`), which also pushes it.
+  (`services/NotificationService.ts`), which also pushes it. A new kind is added to
+  `NOTIFICATION_KINDS` in the same change (label, `roles`, `required` if it asks the person to
+  act), so it appears in Settings → Notifications and respects what people switched off.
 - Sign-in is Google/Microsoft OAuth (`routes/app/oauth.ts`: PKCE + signed state cookie). Provider
   tokens are stored only through `encryptSecret`. Email/password exists only behind
   `ALLOW_PASSWORD_LOGIN` (development) and must stay off in production.
@@ -198,6 +203,9 @@ file current: when a new convention is agreed, add it here.
   once pulled in an unrelated npm package called `cn`), and Base UI marks state with
   `data-orientation=…`, `data-active` etc. — Tailwind variants must match those attributes.
 - A `<Button render={<Link/>}>` or `render={<a/>}` needs `nativeButton={false}`.
+- Settings live in `/app/settings/:section` (`docs/17_SETTINGS.md`); a new setting goes in a
+  section from `lib/settingsSections.ts` (with `roles` for company ones), not on a module's own
+  page. Closing a workspace deactivates it (`isActive = false`) and never deletes data.
 - Sidebar and routes come from `lib/navigation.ts`. Unbuilt modules use `comingSoon` and render
   `<ComingSoon>`.
 - Forms validate before submit, and a field's error clears as soon as the user edits it

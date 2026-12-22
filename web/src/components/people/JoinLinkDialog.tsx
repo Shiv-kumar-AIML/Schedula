@@ -153,7 +153,7 @@ export default function JoinLinkDialog({ onOpenChange, onChanged }: { onOpenChan
               </div>
             </div>
             {errors.cap && <p className="text-xs text-destructive">{errors.cap}</p>}
-            <p className="text-xs text-muted-foreground">Everyone joins as a member and adds their own position and team. Give anyone a bigger role later in Access.</p>
+            <p className="text-xs text-muted-foreground">Everyone joins as a member and adds their own position and team. Give anyone a bigger role later in Settings → People &amp; roles.</p>
             {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

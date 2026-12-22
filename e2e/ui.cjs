@@ -48,7 +48,7 @@ const check = (name, ok, detail = '') => {
   await d.getByRole('button', { name: 'Sign in', exact: true }).click()
   await d.waitForURL('**/app', { timeout: 15000 })
   check('dev sign-in lands on /app', true)
-  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/calendar', '/app/pimon']) {
+  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/calendar', '/app/pimon', '/app/leave']) {
     await d.goto(WEB + path, { waitUntil: 'networkidle' })
     await d.waitForTimeout(900)
     const text = await d.locator('main').innerText()
@@ -60,7 +60,7 @@ const check = (name, ok, detail = '') => {
   await d.waitForURL('**/app/teams/*')
   await d.waitForTimeout(800)
   check('team page lists members with lead badge', /Lead/.test(await d.locator('main').innerText()))
-  // People: directory, org chart, Add employee (HR) and Access (roles + plain invites).
+  // People: directory, org chart and Add employee (HR). Roles and plain invites are in Settings.
   await d.goto(`${WEB}/app/people`, { waitUntil: 'networkidle' })
   await d.getByRole('tab', { name: 'Directory' }).click()
   await d.waitForTimeout(500)
@@ -74,12 +74,80 @@ const check = (name, ok, detail = '') => {
   const addText = await d.locator('[role=dialog]').innerText()
   check('add employee validates name and work email before submitting', /first name/i.test(addText) && /work email/i.test(addText))
   await d.keyboard.press('Escape')
-  await d.getByRole('tab', { name: 'Access' }).click()
+  check('people: Access moved to Settings', (await d.getByRole('tab', { name: 'Access' }).count()) === 0 && (await d.getByRole('link', { name: /Roles & access/ }).count()) === 1)
+
+  // Settings (docs/17_SETTINGS.md): the owner sees You and Company.
+  await d.goto(`${WEB}/app/settings`, { waitUntil: 'networkidle' })
+  const nav = d.locator('nav[aria-label="Settings"]')
+  const navText = await nav.innerText()
+  check('settings: the owner sees You and Company sections', /Profile/.test(navText) && /Notifications/.test(navText) && /General/.test(navText) && /Danger zone/.test(navText))
+  check('settings: Profile opens first with your name', (await d.locator('#me-first').inputValue()) === 'Olivia')
+  await nav.getByRole('link', { name: 'People & roles' }).click()
   await d.getByRole('button', { name: 'Invite by link' }).click()
   await d.getByRole('button', { name: 'Create invite' }).click()
   check('invite form validates the email before submitting', /valid email/i.test(await d.locator('[role=dialog]').innerText()))
   await d.keyboard.press('Escape')
-  await d.getByRole('tab', { name: 'Directory' }).click()
+  await nav.getByRole('link', { name: 'Notifications' }).click()
+  const comments = d.getByRole('switch', { name: 'Comments on your tasks: pop-up' })
+  await comments.waitFor({ timeout: 8000 })
+  const before = await comments.getAttribute('aria-checked')
+  await comments.click()
+  await d.waitForTimeout(600)
+  await d.reload({ waitUntil: 'networkidle' })
+  const after = await d.getByRole('switch', { name: 'Comments on your tasks: pop-up' }).getAttribute('aria-checked')
+  check('settings: a notification switch is saved', before !== after)
+  await d.getByRole('switch', { name: 'Comments on your tasks: pop-up' }).click()
+  await d.waitForTimeout(400)
+  check('settings: a task given to you can’t be silenced', await d.getByRole('switch', { name: 'A task is given to you: in the bell' }).isDisabled())
+  await nav.getByRole('link', { name: 'Sign-in & security' }).click()
+  await d.getByText('This device').waitFor({ timeout: 8000 })
+  check('settings: this device is listed', true)
+  await nav.getByRole('link', { name: 'Danger zone' }).click()
+  await d.getByRole('button', { name: 'Close workspace' }).click()
+  check('settings: closing asks for the company name', await d.getByRole('dialog').getByRole('button', { name: 'Close the workspace' }).isDisabled())
+  await d.keyboard.press('Escape')
+
+  // Leave policy (Settings) and the Leave page (docs/18_LEAVE.md).
+  await d.goto(`${WEB}/app/settings/leave`, { waitUntil: 'networkidle' })
+  await d.getByRole('button', { name: 'Add leave type' }).click()
+  const preset = d.getByRole('button', { name: 'Casual leave', exact: true })
+  if (await preset.isEnabled()) {
+    await preset.click()
+    await d.getByRole('dialog').getByRole('button', { name: 'Add leave type' }).click()
+    await d.getByRole('dialog').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {})
+  }
+  const policy = await d.locator('main').innerText()
+  check('leave policy: HR adds Casual leave from a preset, rules shown in words', /Casual leave/.test(policy) && /Sandwich rule/.test(policy) && /Max 2 per month/.test(policy), policy.replace(/\s+/g, ' ').slice(0, 300))
+  await d.goto(`${WEB}/app/leave`, { waitUntil: 'networkidle' })
+  await d.waitForTimeout(800)
+  check('leave: the balance card shows Casual leave', /Casual leave/.test(await d.locator('main').innerText()))
+  await d.getByRole('button', { name: 'Apply', exact: true }).first().click()
+  const wed = (() => { const x = new Date(); x.setDate(x.getDate() + 14); while (x.getDay() !== 3) x.setDate(x.getDate() + 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` })()
+  await d.fill('#leave-start', wed)
+  await d.waitForTimeout(1200)
+  const quoteText = await d.getByRole('dialog').innerText()
+  check('leave: the apply dialog counts the days live (from the API)', /1 day of Casual leave/.test(quoteText), quoteText.replace(/\s+/g, ' ').slice(0, 300))
+  await d.keyboard.press('Escape')
+
+  // A regular member (Raj in E2E Org A) gets only the You group (D38).
+  const r = await newPage({ width: 1280, height: 900 })
+  await r.goto(`${WEB}/sign-in`, { waitUntil: 'networkidle' })
+  await r.getByText('Developer sign-in with a password').click()
+  await r.fill('#email', 'raj@skedula.test')
+  await r.fill('#password', 'e2e-pass-1234')
+  await r.click('button[type=submit]')
+  await r.waitForURL('**/app**')
+  const switcher = r.locator('aside').first().getByRole('button', { name: /Owner|Member|Admin|Manager|HR/ }).first()
+  if (!/E2E Org A/.test(await switcher.innerText())) {
+    await switcher.click()
+    await r.getByRole('menuitem', { name: /E2E Org A/ }).click()
+    await r.waitForTimeout(1500)
+  }
+  await r.goto(`${WEB}/app/settings/company`, { waitUntil: 'networkidle' })
+  const memberNav = await r.locator('nav[aria-label="Settings"]').innerText()
+  check('settings: a member sees only their own sections', /Profile/.test(memberNav) && !/General|Danger zone|People & roles|Leave policy/.test(memberNav), memberNav.replace(/\s+/g, ' '))
+  check('settings: a member is sent away from company settings', r.url().endsWith('/app/settings'))
+  await r.context().close()
 
   // Team chat: the team's channel is there, and a message shows up once sent.
   await d.goto(`${WEB}/app/chat`, { waitUntil: 'networkidle' })
@@ -167,7 +235,7 @@ const check = (name, ok, detail = '') => {
   // Phone: app layout and menu.
   const m = await newPage({ width: 390, height: 844 }, true)
   await m.context().addCookies((await d.context().cookies()).map((c) => ({ ...c })))
-  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/pimon']) {
+  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/pimon', '/app/settings', '/app/settings/notifications', '/app/settings/roles', '/app/leave', '/app/settings/leave']) {
     await m.goto(WEB + path, { waitUntil: 'networkidle' })
     await m.waitForTimeout(900)
     check(`phone ${path} fits the screen`, (await overflow(m)) <= 0, `overflow ${await overflow(m)}px`)

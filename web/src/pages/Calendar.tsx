@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, CalendarCheck, CalendarClock, CalendarPlus, CalendarX, Clock, RefreshCw, Search, Settings2, Sparkles, Users } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CalendarPlus, Clock, Search, Settings2, Sparkles, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
@@ -15,6 +15,7 @@ import PageHeader from '@/components/shared/PageHeader'
 import PeoplePicker from '@/components/people/PeoplePicker'
 import MySchedule from '@/components/calendar/MySchedule'
 import WorkingHoursCard from '@/components/calendar/WorkingHoursCard'
+import ConnectionCard from '@/components/calendar/ConnectionCard'
 import EntryDialog from '@/components/calendar/EntryDialog'
 import { draftFrom, newDraft } from '@/components/calendar/entryDraft'
 import { zonedParts } from '@/lib/zonedDate'
@@ -39,57 +40,6 @@ const spanText = (start: string, end: string, timeZone: string) => {
   const day = new Intl.DateTimeFormat([], { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(start))
   const t = new Intl.DateTimeFormat([], { timeZone, hour: 'numeric', minute: '2-digit' })
   return { day, time: `${t.format(new Date(start))} – ${t.format(new Date(end))}` }
-}
-
-const PROVIDER_LABEL = { GOOGLE: 'Google Calendar', MICROSOFT: 'Outlook Calendar' } as const
-
-function ConnectionCard({ data }: { data: MyCalendar }) {
-  const { continueWith } = useAuth()
-  const { status, provider, email } = data.calendar
-  const slug = provider === 'MICROSOFT' ? 'microsoft' : 'google'
-  return (
-    <section className="panel p-5" aria-label="Your calendar">
-      <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Your calendar</h2>
-      {status === 'connected' ? (
-        <div className="mt-3 flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-mint/15 text-mint">
-            <CalendarCheck className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-bold">{provider ? PROVIDER_LABEL[provider] : 'Calendar'} connected</p>
-            <p className="truncate text-sm text-muted-foreground">{email}</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Your meeting details are shown only to you (and to Pimon when you ask it). Colleagues and the scheduler only see when you’re busy.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-rose/15 text-rose">
-            {status === 'reconnect' ? <AlertTriangle className="size-5" /> : <CalendarX className="size-5" />}
-          </span>
-          <div className="min-w-0">
-            <p className="font-bold">{status === 'reconnect' ? 'Your calendar needs reconnecting' : 'No calendar connected'}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {status === 'reconnect'
-                ? 'Access to your calendar stopped working. Sign in again to give Pimon access back.'
-                : 'Sign in with Google or Microsoft so Pimon can see when you’re free. Until then, colleagues see your calendar as unknown.'}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => continueWith(slug)}>
-                {status === 'reconnect' ? <RefreshCw /> : <CalendarCheck />} {status === 'reconnect' ? 'Reconnect' : 'Connect Google'}
-              </Button>
-              {status !== 'reconnect' && (
-                <Button size="sm" variant="outline" onClick={() => continueWith('microsoft')}>
-                  Connect Microsoft
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
-  )
 }
 
 /** Busy blocks per person across one day (07:00–21:00 in your timezone), with the found slots marked. */

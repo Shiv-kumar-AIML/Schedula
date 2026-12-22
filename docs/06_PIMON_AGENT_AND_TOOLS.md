@@ -123,7 +123,7 @@ words are written by `api/src/services/HrApprovalActions.ts`, and it runs on Con
 | `resend_joining_link` | `employee.resend_link` | only for someone not joined yet (API) |
 | `add_department` | `department.create` | unique name, parent and head in this company (API) |
 | `add_office` | `location.create` | unique name (API) |
-| `change_company_settings` | `company.settings` | something to change; month 1–12 (API) |
+| `change_company_settings` | `company.settings` | something to change (rename, leave year, weekend, timezone); month 1–12, a name that isn’t an email (API) |
 | `create_team` (category teams) | `team.create` | members must be active members (API) |
 | `add_team_members` (category teams) | `team.add_members` | the user must be able to manage that team (API) |
 
@@ -156,6 +156,15 @@ Separately, `add_to_calendar` refuses an all-day block unless the user asked for
 `list_tasks` (READ), `assign_task` (CHANGE → `task.create`) and `update_task_status` (CHANGE →
 `task.status`), in planner category `tasks`. `assign_task` refuses a `due_on` unless the user named
 a day. Details: `16_TASKS.md`.
+
+### Built: leave (D40)
+
+`get_leave_balance` (READ: available/used/pending per type, next credit, and the company's rules
+in words, written by `rules_text` in code), `list_leave_requests` (READ: mine / approvals / team) and
+`apply_leave` (CHANGE → `leave.apply`), in planner category `leave` (leave, sick, holiday, chutti,
+…). `apply_leave` refuses dates unless the user named a day. The API runs the full leave quote on
+the card and on Confirm, so every company rule applies. Pimon can't approve leave or change rules.
+Details: `18_LEAVE.md`.
 
 ### Planned: booking (Phase 3)
 

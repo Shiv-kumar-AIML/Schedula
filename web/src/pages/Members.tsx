@@ -185,8 +185,8 @@ type Member = Person & { teams?: { id: string; name: string }[] }
 type RoleFilter = 'ALL' | OrganizationRole
 
 /**
- * Workspace access: roles, deactivating people and plain invite links. Shown as the People
- * page's "Access" tab (embedded) — the directory and org chart are the other tabs.
+ * Workspace access: roles, deactivating people and plain invite links. Shown embedded in
+ * Settings → People & roles (D39).
  */
 export default function Members({ embedded = false }: { embedded?: boolean }) {
   const { me } = useAuth()

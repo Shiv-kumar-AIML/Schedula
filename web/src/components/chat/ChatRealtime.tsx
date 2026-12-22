@@ -10,6 +10,7 @@ import { useChatStore } from '@/store/useChatStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import type { AppNotification } from '@/types/employee'
 import { TASKS_CHANGED_EVENT } from '@/types/task'
+import { LEAVE_CHANGED_EVENT } from '@/types/leave'
 import type { ChatMessage } from '@/types/chat'
 
 // Mounted once in the app shell: keeps the realtime connection for the active workspace, feeds
@@ -48,6 +49,7 @@ export default function ChatRealtime() {
     void store.loadConversations().catch(() => {})
     useNotificationStore.getState().reset()
     void useNotificationStore.getState().load()
+    void useNotificationStore.getState().loadPreferences()
 
     let connectedBefore = false
     const disconnect = connectRealtime(
@@ -57,7 +59,12 @@ export default function ChatRealtime() {
           const p = payload as { action: 'added' | 'changed' | 'removed'; title: string; by: string }
           window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT, { detail: p }))
           const what = p.action === 'added' ? 'added you to' : p.action === 'changed' ? 'changed' : 'removed'
+          if (!useNotificationStore.getState().wantsPopup('calendar.changed')) return
           toast(`${p.by} ${what} “${p.title}”`, { id: `calendar-${p.title}`, action: { label: 'Calendar', onClick: () => go.current('/app/calendar') } })
+          return
+        }
+        if (event === 'leave:changed') {
+          window.dispatchEvent(new CustomEvent(LEAVE_CHANGED_EVENT, { detail: payload }))
           return
         }
         if (event === 'task:changed') {
@@ -67,6 +74,7 @@ export default function ChatRealtime() {
         if (event === 'notification:new') {
           const { notification } = payload as { notification: AppNotification }
           useNotificationStore.getState().push(notification)
+          if (!useNotificationStore.getState().wantsPopup(notification.kind)) return
           toast(notification.title, { id: `notification-${notification.id}`, description: notification.body ?? undefined })
           return
         }
@@ -74,7 +82,7 @@ export default function ChatRealtime() {
         if (event !== 'message:new') return
         const { conversationId, message } = payload as { conversationId: string; message: ChatMessage }
         const viewing = path.current === `/app/chat/${conversationId}` && document.visibilityState === 'visible'
-        if (message.author.userId === userId || viewing) return
+        if (message.author.userId === userId || viewing || !useNotificationStore.getState().wantsPopup('chat.message')) return
         const conversation = useChatStore.getState().conversations.find((c) => c.id === conversationId)
         const where = conversation && conversation.kind !== 'DIRECT' ? ` in ${conversation.kind === 'TEAM' ? '#' : ''}${conversationTitle(conversation)}` : ''
         const text = message.body.trim() || (message.attachments.length ? `📎 ${message.attachments[0]!.fileName}` : '')

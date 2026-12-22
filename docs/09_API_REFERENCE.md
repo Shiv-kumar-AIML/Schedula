@@ -35,12 +35,18 @@ on each route is the detailed contract. This page is the map.
 | POST | `/organizations` | signed in (onboarding) | ✅: create workspace. The caller becomes OWNER and the session switches to it. Locked to the caller's company email domain; a personal address → 400 `PERSONAL_EMAIL` |
 | GET | `/organization` | any | ✅: active workspace settings |
 | PATCH | `/organization` | OWNER, ADMIN | ✅: name, timezone, auto-join (domain = the admin's own company domain, never free mail) |
+| POST | `/organization/transfer-ownership` | OWNER | ✅: `{userId}` an active member becomes OWNER, you become ADMIN (one transaction) |
+| POST | `/organization/close` | OWNER | ✅: `{confirmName}` must match the name. Deactivates the workspace (data kept), revokes open invites, moves your session → `{organizationId}` of another workspace or null |
+| GET | `/auth/sessions` | signed in (browser only) | ✅: your devices `{id, deviceLabel, createdAt, lastSeenAt, current}` |
+| DELETE | `/auth/sessions/{id}` | signed in (browser only) | ✅: sign out another device of yours (this one → 400; not yours → 404) |
+| POST | `/auth/sessions/sign-out-others` | signed in (browser only) | ✅: `{signedOut}` |
+| GET / PUT | `/notifications/preferences` | any | ✅: per kind `{kind, label, hint, bell, popup, bellLocked, popupOnly}`; PUT `{kind, bell?, popup?}`. A kind that asks you to act can't leave the bell (400) |
 | POST | `/invitations` | OWNER, ADMIN | ✅: `{email?, role}`. No email = a link anyone **on the company domain** can use for 7 days. An email outside the domain → 400 `DOMAIN_MISMATCH`. Only the owner can invite admins. The URL is returned once |
 | GET | `/invitations` | OWNER, ADMIN | ✅: pending |
 | DELETE | `/invitations/{id}` | OWNER, ADMIN | ✅: revoke |
 | GET | `/invitations/preview/{token}` | public | ✅: workspace name, inviter, role |
 | POST | `/invitations/accept` | signed in | ✅: `{token}` (link) or `{invitationId}` (an email invite addressed to you) |
-| GET / PATCH | `/me/preferences` | any | 🔜 P2: working hours, timezone |
+| PATCH | `/profile` | any | ✅: your name and timezone. Working hours: `PUT /calendar/working-hours` |
 | GET | `/me/connected-accounts` | any | ✅ (as `connectedAccounts` in `/auth/me`) |
 | DELETE | `/me/connected-accounts/{id}` | any | 🔜 P2: disconnect and revoke at the provider |
 
@@ -95,6 +101,10 @@ that record, activates it and adds the teams in the same transaction; every othe
 invite, auto-join, creating a workspace) creates the person's record. New joiners are sent to
 `/app/welcome`.
 
+| PUT | `/employees/me/joining-date` | the person, once (D41) | ✅: `{joiningDate}` — the real first day when the record was made automatically; a member's answer waits for HR's review; 403 `HR_OWNS_JOB` once confirmed |
+
+`GET /auth/me` also returns `workAnniversary: {years, since} | null` (today, in the workspace's timezone).
+
 ## Tasks (docs/16, D36)
 
 | Method | Path | Who | Status |
@@ -106,6 +116,20 @@ invite, auto-join, creating a workspace) creates the person's record. New joiner
 | PATCH | `/tasks/{id}` | giver or a manager | ✅: title, notes, due, priority, person, team |
 | POST | `/tasks/{id}/status` | assignee, giver, a manager (cancel: giver or a manager) | ✅: `{status, note?}`. DONE notifies the giver, team leads and the manager |
 | POST | `/tasks/{id}/comments` | involved people | ✅: notifies the other side |
+
+## Leave (docs/18, D40)
+
+| Method | Path | Who | Status |
+|---|---|---|---|
+| GET | `/leave/types?all=` | any (`all=true`: people admins) | ✅: the company's leave types and rules |
+| POST · PUT · PATCH | `/leave/types`, `/leave/types/{id}`, `/leave/types/{id}` `{archived}` | people admins | ✅: 409 `CODE_TAKEN` |
+| GET | `/leave/balances?employeeId=` | self, their manager, people admins | ✅: this leave year's balances (404 for anyone else) |
+| GET | `/leave/ledger?leaveTypeId&employeeId=` | same | ✅: the lines behind a balance |
+| POST | `/leave/quote` | any | ✅: `{days, sandwichDays, offDays, balanceAfter, approver, problems}`, nothing saved |
+| GET · POST | `/leave/requests?view=mine\|approvals\|team\|all` | any (`all`: people admins) | ✅: list with `approvalsWaiting` · apply (400 with the rule broken, 409 overlap) |
+| POST | `/leave/requests/{id}/decision` · `/leave/requests/{id}/cancel` | approver or people admins · the person (before it starts) or people admins | ✅ |
+| POST | `/leave/adjustments` | people admins | ✅: `{employeeId, leaveTypeId, days, note}` |
+| GET · POST · DELETE | `/company/holidays?year`, `/company/holidays/{id}` | any · people admins | ✅ |
 
 ## Team chat
 

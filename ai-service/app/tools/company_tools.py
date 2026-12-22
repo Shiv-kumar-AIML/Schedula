@@ -374,6 +374,12 @@ async def _propose_office(_ctx: ToolContext, args: AddOfficeArgs) -> dict[str, A
 
 
 class CompanySettingsArgs(BaseModel):
+    name: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=120,
+        description="The company's new name, only if the user asked to rename it",
+    )
     leave_year_start_month: int | None = Field(default=None, ge=1, le=12, description="1 = January")
     weekend_days: list[int] | None = Field(default=None, description="0 = Sunday … 6 = Saturday")
     timezone: str | None = Field(default=None, max_length=64)
@@ -383,6 +389,7 @@ class CompanySettingsArgs(BaseModel):
 async def _propose_settings(_ctx: ToolContext, args: CompanySettingsArgs) -> dict[str, Any]:
     out = _drop_none(
         {
+            "name": args.name,
             "leaveYearStartMonth": args.leave_year_start_month,
             "weekendDays": args.weekend_days,
             "timezone": args.timezone,
@@ -534,7 +541,10 @@ COMPANY_TOOLS += [
     ),
     Tool(
         name="change_company_settings",
-        description="Change when the leave year starts, the weekend days, or the company timezone.",
+        description=(
+            "Rename the company, or change when the leave year starts, the weekend days, "
+            "or the company timezone."
+        ),
         args_model=CompanySettingsArgs,
         handler=_propose_settings,
         level=ActionLevel.CHANGE,

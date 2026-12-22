@@ -9,6 +9,8 @@ export interface Me {
   role: OrganizationRole | null
   organizations: { id: string; name: string; role: OrganizationRole }[]
   connectedAccounts: { provider: AuthProviderName; email: string; status: string; calendarConnected: boolean }[]
+  // Today is their N-year work anniversary in this workspace (from the confirmed joining date).
+  workAnniversary?: { years: number; since: string } | null
   pendingInvitations: { id: string; role: OrganizationRole; expiresAt: string; organization: { id: string; name: string } }[]
 }
 

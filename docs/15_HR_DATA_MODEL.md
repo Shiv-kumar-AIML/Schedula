@@ -68,6 +68,7 @@ Organization ─┬─ Department (tree: parentId, headId → EmployeeProfile)
 | `LeaveRequest` | A leave application and its decision | no overlap (exclusion constraint); `endDate ≥ startDate`; decided ⇔ `decidedAt` |
 | `CompanyPolicy`, `PolicyAcknowledgement` | Policy documents. Editing a published policy bumps `version`, so people acknowledge the new version | one acknowledgement per person per version |
 | `Holiday` | The company calendar's holidays, all offices or one office, optional or not | one per name per day per location |
+| `EmployeeProfile.joiningDateConfirmed` | false while the joining date is only the day they arrived in Skedula (D41) | set true by the person (once) or HR |
 | `Notification` | "Asha marked the Q4 report done", "Your leave was approved" | written by the route that made the change, then pushed over the socket |
 
 **New fields on existing tables:**
@@ -111,7 +112,12 @@ walks up the manager chain before saving. Department parents get the same check.
 | Field | Meaning |
 |---|---|
 | `annualAllowance` | days per year |
-| `accrual` | `YEARLY_UPFRONT`, `MONTHLY` or `MANUAL` (e.g. comp-off) |
+| `accrual` | `YEARLY_UPFRONT`, `MONTHLY`, `QUARTERLY`, `HALF_YEARLY` or `MANUAL` (e.g. comp-off); `prorate` for joiners |
+| `unlimited`, `isPaid` | no balance (loss of pay); paid or not |
+| `allowedDuringProbation` | leave on probation or not |
+| `limitDays` + `limitPeriod` | at most N days per `MONTH`/`QUARTER`/`HALF_YEAR`/`YEAR` (both or neither, CHECK) |
+| `sandwich` | weekends/holidays between leave days count |
+| `requiresApproval` | off = approved on apply |
 | `minTenureDays` | eligibility; "after one year" is 365 |
 | `carryForwardMax` | most unused days carried into the next leave year |
 | `allowHalfDay`, `allowNegative` | allowed or not |
@@ -142,6 +148,8 @@ two API instances (CLAUDE.md job rule).
    transaction. **Reject** sets `REJECTED`; no ledger row is written.
 3. **Cancel.** The status becomes `CANCELLED`. If it was already approved, a `REVERSAL` row gives
    the days back.
+
+`sandwichDays` (CHECK `0 ≤ sandwichDays < days`) records how many counted days were weekends or holidays. A `CANCELLED` request keeps its `decidedAt` if it had been decided (`LeaveRequest_decision_check`: PENDING has none, APPROVED/REJECTED have one). Full rules: `18_LEAVE.md`.
 
 Two pending or approved requests for one person can never overlap. A Postgres **exclusion
 constraint** enforces this, so two requests sent at the same moment can't both get in. `days` is
@@ -215,7 +223,7 @@ The onboarding design (`claude.ai` artifact "Skedula onboarding design") is buil
   sub-departments), leave year, weekend, and an HR person. Home shows a reminder to owners,
   admins and HR until the steps are done.
 - **People** `/app/people`: Directory (status, joining countdown, link actions), Org chart (the
-  reporting tree), Access (roles and plain invites; owner and admin). **Add employee** creates the
+  reporting tree), and a link to Settings → People & roles (roles and plain invites; owner and admin, D39). **Add employee** creates the
   record and the joining link, with a preview of what the new person will see.
 - **Joining link** `/invite/:token`: greets them by name with role, manager, teams and start
   date. Sign-in with the work account; any other account is refused.
@@ -252,7 +260,7 @@ and everyone opens it, signs in with their work account and fills in their own j
   link.
 - **HR.** People has a **Join link** button: an optional name, how long it works (1–3 days — never
   longer, so a link in a group stops working soon after the batch joins) and an optional cap.
-  Everyone joins as a member; HR raises roles later in Access. HR copies the link plus a ready-made group message, and can see and stop open links
+  Everyone joins as a member; HR raises roles later in Settings → People & roles. HR copies the link plus a ready-made group message, and can see and stop open links
   (with joined and to-review counts). The directory adds a **Needs review** filter and badge, and a
   **Review** dialog to correct the details and then Save and confirm (`POST /employees/:id/review`).
   After that, only HR changes job details. The same dialog is the general **Edit** for any

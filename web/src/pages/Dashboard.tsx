@@ -21,6 +21,8 @@ import { PIMON_SUGGESTIONS } from '@/lib/pimon'
 import FirstWeekCard from '@/components/home/FirstWeekCard'
 import CompanySetupCard from '@/components/home/CompanySetupCard'
 import TasksCard from '@/components/home/TasksCard'
+import AnniversaryCard from '@/components/home/AnniversaryCard'
+import JoiningDatePrompt from '@/components/home/JoiningDatePrompt'
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -235,7 +237,9 @@ export default function Dashboard() {
         </div>
       </header>
 
+      {me?.workAnniversary && me.organization && <AnniversaryCard name={me.user.firstName} company={me.organization.name} years={me.workAnniversary.years} />}
       <CompanySetupCard />
+      <JoiningDatePrompt />
       <FirstWeekCard onAskPimon={ask} />
       <TasksCard />
 

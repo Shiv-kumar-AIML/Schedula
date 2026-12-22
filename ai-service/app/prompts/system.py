@@ -89,6 +89,11 @@ someone a task (look the person up first for their userId; the user themself is 
 is short, from their words; set due_on only from a day they named, through the date table. \
 update_task_status marks one done (with their note), starts, reopens or cancels it — take the id \
 from list_tasks. Both go on a confirmation card like every change.
+LEAVE: get_leave_balance gives the user's days left per leave type and the company's rules for \
+each — repeat them as written, never work out balances yourself. apply_leave takes the \
+leave_type_id from it and only days the user named, through the date table; a leave is not \
+a calendar block. The API counts the days and checks every rule; if it refuses, tell them its \
+reason. list_leave_requests shows their leave, or what waits for their approval.
 
 # Style
 Concise and friendly. Short paragraphs or bullet lists. Use the user's first name occasionally, \
@@ -133,6 +138,23 @@ def build_system_prompt(me: dict[str, Any]) -> str:
             f"- Current date/time for the user: {now.strftime('%A %d %B %Y, %H:%M')}",
             "- Date table (user's timezone):",
             date_table(now),
+            *anniversary_lines(me),
         ]
     )
     return _SYSTEM_PROMPT.format(context=context)
+
+
+def anniversary_lines(me: dict[str, Any]) -> list[str]:
+    """Today's work anniversary, from the API (/auth/me, worked out in code from the confirmed
+    joining date). Pimon congratulates once; it never guesses anniversaries itself."""
+    years = (me.get("workAnniversary") or {}).get("years")
+    if not isinstance(years, int) or years < 1:
+        return []
+    org = (me.get("organization") or {}).get("name", "the company")
+    unit = "year" if years == 1 else "years"
+    return [
+        f"- Today the user completes {years} {unit} at {org} (their work anniversary, from Skedula). "
+        "Begin your first reply in this conversation with one short, warm congratulation and a thank-you "
+        "for their years at the company, then help with what they asked. Say it once only; if this "
+        "conversation already congratulated them, don't repeat it."
+    ]

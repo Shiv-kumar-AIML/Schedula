@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import api from '@/lib/api'
-import type { AppNotification } from '@/types/employee'
+import type { AppNotification, NotificationPreference } from '@/types/employee'
 
 // The bell. Loaded once per workspace by ChatRealtime (which owns the one socket) and kept live
 // by its 'notification:new' events; marking read goes through the REST API.
@@ -12,13 +12,31 @@ interface NotificationState {
   load: () => Promise<void>
   push: (n: AppNotification) => void
   markAllRead: () => Promise<void>
+  // Kinds whose pop-up the person turned off in Settings → Notifications.
+  popupOff: string[]
+  loadPreferences: () => Promise<void>
+  setPreferences: (prefs: NotificationPreference[]) => void
+  wantsPopup: (kind: string) => boolean
 }
+
+const popupOffFrom = (prefs: NotificationPreference[]) => prefs.filter((p) => !p.popup).map((p) => p.kind)
 
 export const useNotificationStore = create<NotificationState>((set, get) => ({
   items: [],
   unread: 0,
   loaded: false,
-  reset: () => set({ items: [], unread: 0, loaded: false }),
+  popupOff: [],
+  reset: () => set({ items: [], unread: 0, loaded: false, popupOff: [] }),
+  loadPreferences: async () => {
+    try {
+      const { data } = await api.get<{ preferences: NotificationPreference[] }>('/notifications/preferences')
+      set({ popupOff: popupOffFrom(data.preferences) })
+    } catch {
+      // Pop-ups stay on: missing a setting must never hide something.
+    }
+  },
+  setPreferences: (prefs) => set({ popupOff: popupOffFrom(prefs) }),
+  wantsPopup: (kind) => !get().popupOff.includes(kind),
   load: async () => {
     try {
       const { data } = await api.get<{ notifications: AppNotification[]; unreadCount: number }>('/notifications')

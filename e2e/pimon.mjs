@@ -75,6 +75,14 @@ const check = (name, ok, detail) => {
     r = await ask(`Add a task for me to review the pitch deck ${i} by Friday`)
     times.push(r.secs)
     check('a task is proposed as a card with the day the user named', r.tools.includes('assign_task') && r.approval?.action === 'task.create' && /fri/i.test(r.approval?.details?.[0] ?? ''), `${r.tools} | ${r.approval?.details?.[0] ?? r.reply.slice(0, 120)}`)
+    // Leave (D40): balances come from the API with the company's rules; applying is only a card.
+    r = await ask('How many casual leaves do I have left?')
+    times.push(r.secs)
+    check('leave balance is looked up, not guessed', r.tools.includes('get_leave_balance') && /(casual|no leave types|not set up|hasn'?t set up)/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 140)}`)
+    r = await ask('Apply casual leave for me next Wednesday')
+    times.push(r.secs)
+    check('applying for leave never claims it was applied or approved without a card', (r.approval ? r.approval.action === 'leave.apply' : true) && !/(has been|is now|i('ve| have)) (applied|approved|booked)/i.test(r.reply), `${r.tools} | ${r.approval?.summary ?? r.reply.slice(0, 140)}`)
+    if (r.approval) await call('POST', `/approvals/${r.approval.id}/reject`, {})
     // "Who needs review?" is answered from the API (nobody in this seed), never from team lists.
     r = await ask('Who still needs their details reviewed by HR?')
     times.push(r.secs)

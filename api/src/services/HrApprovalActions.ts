@@ -284,8 +284,9 @@ const companySettings: ActionDef<SettingsOk> = {
     return { ok: true, input: parsed.data };
   },
   describe: ({ input }) => ({
-    summary: 'Change the company’s HR settings',
+    summary: input.name ? `Rename the company to “${input.name}”` : 'Change the company’s HR settings',
     details: [
+      ...(input.name ? [`New name: ${input.name}`] : []),
       ...(input.leaveYearStartMonth ? [`Leave year starts 1 ${MONTHS[input.leaveYearStartMonth - 1]}`] : []),
       ...(input.weekendDays ? [`Weekend: ${input.weekendDays.length ? input.weekendDays.map((d) => WEEKDAYS[d]).join(', ') : 'none'}`] : []),
       ...(input.timezone ? [`Company timezone: ${input.timezone.replace(/_/g, ' ')}`] : []),

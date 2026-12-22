@@ -19,9 +19,11 @@ const People = lazy(() => import('@/pages/People'))
 const Welcome = lazy(() => import('@/pages/Welcome'))
 const CompanySetup = lazy(() => import('@/pages/CompanySetup'))
 const Tasks = lazy(() => import('@/pages/Tasks'))
+const Leave = lazy(() => import('@/pages/Leave'))
 const Chat = lazy(() => import('@/pages/Chat'))
 const Calendar = lazy(() => import('@/pages/Calendar'))
 const ComingSoon = lazy(() => import('@/pages/ComingSoon'))
+const Settings = lazy(() => import('@/pages/Settings'))
 
 function FullPageLoader() {
   return <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">Loading…</div>
@@ -81,7 +83,10 @@ export default function App() {
               <Route path="people" element={<People />} />
               <Route path="company/setup" element={<CompanySetup />} />
               <Route path="tasks" element={<Tasks />} />
+              <Route path="leave" element={<Leave />} />
               <Route path="calendar" element={<Calendar />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="settings/:section" element={<Settings />} />
               <Route path="chat" element={<Chat />} />
               <Route path="chat/:conversationId" element={<Chat />} />
               {NAV_ITEMS.filter((item) => item.comingSoon).map((item) => (

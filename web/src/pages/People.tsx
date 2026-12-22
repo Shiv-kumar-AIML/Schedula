@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link2, UserPlus } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Link2, ShieldCheck, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { apiErrorMessage } from '@/lib/utils'
@@ -13,21 +14,20 @@ import OrgChart from '@/components/people/OrgChart'
 import AddEmployeeDialog from '@/components/people/AddEmployeeDialog'
 import EditEmployeeDialog from '@/components/people/EditEmployeeDialog'
 import JoinLinkDialog from '@/components/people/JoinLinkDialog'
-import Members from '@/pages/Members'
 
-type Tab = 'directory' | 'chart' | 'access'
+type Tab = 'directory' | 'chart'
 const TAB_KEY = 'skedula.peopleTab'
 
 const savedTab = (): Tab => {
   try {
     const t = localStorage.getItem(TAB_KEY)
-    return t === 'chart' || t === 'access' ? t : 'directory'
+    return t === 'chart' ? t : 'directory'
   } catch {
     return 'directory'
   }
 }
 
-/** The company section: everyone, the org chart, and (admins) workspace access. */
+/** The company section: everyone and the org chart. Roles and access live in Settings. */
 export default function People() {
   const { me } = useAuth()
   const [employees, setEmployees] = useState<Employee[] | null>(null)
@@ -40,7 +40,10 @@ export default function People() {
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get<{ employees: Employee[]; canManage: boolean }>('/employees')
+      const { data } = await api.get<{
+        employees: Employee[]
+        canManage: boolean
+      }>('/employees')
       setEmployees(data.employees)
       setCanManage(data.canManage)
     } catch (err) {
@@ -103,22 +106,23 @@ export default function People() {
         }
       />
       <Tabs value={tab} onValueChange={(v) => choose(v as Tab)}>
-        <TabsList className="mb-4">
-          <TabsTrigger value="directory">Directory</TabsTrigger>
-          <TabsTrigger value="chart">Org chart</TabsTrigger>
-          {isAdmin && <TabsTrigger value="access">Access</TabsTrigger>}
-        </TabsList>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger value="directory">Directory</TabsTrigger>
+            <TabsTrigger value="chart">Org chart</TabsTrigger>
+          </TabsList>
+          {isAdmin && (
+            <Link to="/app/settings/roles" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-text hover:underline">
+              <ShieldCheck className="size-4" /> Roles & access
+            </Link>
+          )}
+        </div>
         <TabsContent value="directory">
           <EmployeeDirectory employees={employees} canManage={canManage} onChanged={load} onEdit={setEditing} />
         </TabsContent>
         <TabsContent value="chart">
           <OrgChart employees={employees} meId={me?.user.id ?? null} />
         </TabsContent>
-        {isAdmin && (
-          <TabsContent value="access">
-            <Members embedded />
-          </TabsContent>
-        )}
       </Tabs>
       {adding && <AddEmployeeDialog open onOpenChange={setAdding} onAdded={load} />}
       {linking && <JoinLinkDialog onOpenChange={setLinking} onChanged={load} />}

@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, CheckSquare, Contact, FileText, LayoutDashboard, MessagesSquare, Settings, Users, Video, type LucideIcon } from 'lucide-react'
+import { Bot, CalendarDays, CheckSquare, Contact, FileText, LayoutDashboard, MessagesSquare, Plane, Settings, Users, Video, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   label: string
@@ -17,6 +17,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Pimon', path: '/app/pimon', icon: Bot },
   { label: 'Chat', path: '/app/chat', icon: MessagesSquare },
   { label: 'Tasks', path: '/app/tasks', icon: CheckSquare },
+  { label: 'Leave', path: '/app/leave', icon: Plane },
   { label: 'Teams', path: '/app/teams', icon: Users },
   { label: 'People', path: '/app/people', icon: Contact },
   { label: 'Calendar', path: '/app/calendar', icon: CalendarDays },
@@ -38,7 +39,5 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Settings',
     path: '/app/settings',
     icon: Settings,
-    comingSoon: true,
-    promise: 'Your profile, working hours and connected calendars, and for admins the workspace, its domain and billing.',
   },
 ]

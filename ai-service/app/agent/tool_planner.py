@@ -148,6 +148,30 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "khatam",
         "dedo",
     ),
+    # Leave (leave_tools.py): balances, the company's rules, applying.
+    "leave": (
+        "leave",
+        "leaves",
+        "vacation",
+        "holiday",
+        "holidays",
+        "pto",
+        "sick",
+        "off",
+        "half day",
+        "half-day",
+        "balance",
+        "probation",
+        "sandwich",
+        "approve",
+        "approvals",
+        # Hinglish.
+        "chutti",
+        "chhutti",
+        "chuti",
+        "chuttiyan",
+        "bimar",
+    ),
     # Availability and slots. Scheduling words also pull in "teams" above (resolving people).
     "calendar": (
         "calendar",
