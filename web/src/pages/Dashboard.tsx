@@ -17,6 +17,8 @@ import Composer from '@/components/pimon/Composer'
 import LazyOrb from '@/components/pimon/orb/LazyOrb'
 import { ConversationAvatar, TeamGlyph } from '@/components/chat/ChatAvatar'
 import { PIMON_SUGGESTIONS } from '@/lib/pimon'
+import FirstWeekCard from '@/components/home/FirstWeekCard'
+import CompanySetupCard from '@/components/home/CompanySetupCard'
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -226,6 +228,9 @@ export default function Dashboard() {
           </h1>
         </div>
       </header>
+
+      <CompanySetupCard />
+      <FirstWeekCard onAskPimon={ask} />
 
       {/* Ask Pimon: the main thing to do from Home. */}
       <section className="tile-4 bento grid items-center gap-4 p-4 md:grid-cols-[1fr_auto] md:p-5" aria-label="Ask Pimon">

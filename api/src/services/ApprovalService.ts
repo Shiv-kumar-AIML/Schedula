@@ -4,6 +4,8 @@ import type { Request } from 'express';
 import { prisma } from '../lib/prisma';
 import { recordAuditEvent } from './AuditEventService';
 import { createEntry, notifyEntry, organizerName, validateEntry, type EntryInput } from './CalendarEntryService';
+import { ActionError, type ActionDef, type AnyActionDef } from './approvalTypes';
+import { HR_ACTIONS } from './HrApprovalActions';
 
 // Pimon's approval flow (docs/06 "Approval flow"). A CHANGE tool never runs: Pimon proposes the
 // exact operation, the API validates it and stores it with a hash and a plain-words summary,
@@ -11,19 +13,6 @@ import { createEntry, notifyEntry, organizerName, validateEntry, type EntryInput
 // re-validates and runs it once. Each action is registered here; nothing else can be approved.
 
 export const APPROVAL_TTL_MS = 15 * 60 * 1000;
-
-interface Described {
-  summary: string;
-  details: string[];
-}
-
-type Checked = { ok: true; input: EntryInput; timeZone: string; names: Map<string, string> } | { ok: false; message: string };
-
-interface ActionDef {
-  validate: (organizationId: string, userId: string, payload: unknown) => Promise<Checked>;
-  describe: (checked: Extract<Checked, { ok: true }>) => Described;
-  execute: (req: Request, checked: Extract<Checked, { ok: true }>) => Promise<{ entityId: string; text: string }>;
-}
 
 const dayFmt = (date: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
@@ -39,29 +28,34 @@ export const describeWhen = (input: EntryInput) => {
   return `${dayFmt(input.date)}, ${clock(input.start!)} – ${clock(input.end!)}`;
 };
 
-const ACTIONS: Record<string, ActionDef> = {
-  'calendar_entry.create': {
-    validate: (organizationId, userId, payload) => validateEntry(organizationId, userId, payload),
-    describe: ({ input, timeZone, names }) => {
-      const guests = input.attendeeIds.map((id) => names.get(id) ?? 'someone');
-      const summary = input.kind === 'BUSY' ? `Add busy time “${input.title}” to your calendar` : `Add the meeting “${input.title}” to your calendar`;
-      const details = [
-        `${describeWhen(input)} · ${timeZone.replace(/_/g, ' ')}`,
-        ...(input.kind === 'MEETING' ? [guests.length ? `With ${guests.join(', ')} — it shows on their Skedula calendars too` : 'Just you'] : ['Others only see that you’re busy']),
-        ...(input.location ? [`Where: ${input.location}`] : []),
-        ...(input.notes ? [`Notes: ${input.notes}`] : []),
-        'Only on Skedula’s calendar. No emails are sent.',
-      ];
-      return { summary, details };
-    },
-    execute: async (req, { input, timeZone }) => {
-      const { id, organizationId } = req.user!;
-      const entry = await createEntry(organizationId, id, input, timeZone);
-      await recordAuditEvent(req, { action: 'calendar_entry.created', entityType: 'CalendarEntry', entityId: entry.id, metadata: { kind: entry.kind, attendees: input.attendeeIds.length, via: 'pimon_approval' } });
-      notifyEntry(req.user!, organizerName(entry), input.attendeeIds, { action: 'added', entryId: entry.id, title: entry.title });
-      return { entityId: entry.id, text: `${entry.kind === 'BUSY' ? 'Busy time' : 'Meeting'} “${entry.title}” added to your calendar: ${describeWhen(input)}.` };
-    },
+type CalendarOk = { ok: true; input: EntryInput; timeZone: string; names: Map<string, string> };
+
+const calendarEntryCreate: ActionDef<CalendarOk> = {
+  validate: (organizationId, userId, payload) => validateEntry(organizationId, userId, payload),
+  describe: ({ input, timeZone, names }) => {
+    const guests = input.attendeeIds.map((id) => names.get(id) ?? 'someone');
+    const summary = input.kind === 'BUSY' ? `Add busy time “${input.title}” to your calendar` : `Add the meeting “${input.title}” to your calendar`;
+    const details = [
+      `${describeWhen(input)} · ${timeZone.replace(/_/g, ' ')}`,
+      ...(input.kind === 'MEETING' ? [guests.length ? `With ${guests.join(', ')} — it shows on their Skedula calendars too` : 'Just you'] : ['Others only see that you’re busy']),
+      ...(input.location ? [`Where: ${input.location}`] : []),
+      ...(input.notes ? [`Notes: ${input.notes}`] : []),
+      'Only on Skedula’s calendar. No emails are sent.',
+    ];
+    return { summary, details };
   },
+  execute: async (req, { input, timeZone }) => {
+    const { id, organizationId } = req.user!;
+    const entry = await createEntry(organizationId, id, input, timeZone);
+    await recordAuditEvent(req, { action: 'calendar_entry.created', entityType: 'CalendarEntry', entityId: entry.id, metadata: { kind: entry.kind, attendees: input.attendeeIds.length, via: 'pimon_approval' } });
+    notifyEntry(req.user!, organizerName(entry), input.attendeeIds, { action: 'added', entryId: entry.id, title: entry.title });
+    return { entityId: entry.id, text: `${entry.kind === 'BUSY' ? 'Busy time' : 'Meeting'} “${entry.title}” added to your calendar: ${describeWhen(input)}.` };
+  },
+};
+
+const ACTIONS: Record<string, AnyActionDef> = {
+  'calendar_entry.create': calendarEntryCreate,
+  ...HR_ACTIONS,
 };
 
 export const APPROVAL_ACTIONS = Object.keys(ACTIONS);
@@ -84,7 +78,7 @@ export async function propose(organizationId: string, requesterId: string, conve
   const checked = await def.validate(organizationId, requesterId, payload);
   if (!checked.ok) return { ok: false, message: checked.message };
   // Store the normalised input (what will really run), not the raw proposal.
-  const stored = checked.input as unknown as Prisma.InputJsonValue;
+  const stored = JSON.parse(JSON.stringify(checked.input)) as Prisma.InputJsonValue;
   const { summary, details } = def.describe(checked);
   const approval = await prisma.approvalRequest.create({
     data: {
@@ -102,7 +96,7 @@ export async function propose(organizationId: string, requesterId: string, conve
   return { ok: true, approval };
 }
 
-export type DecideResult = { status: number; approval?: ApprovalRequest; message?: string };
+export type DecideResult = { status: number; approval?: ApprovalRequest; message?: string; reveal?: { label: string; url: string } };
 
 /**
  * Runs an approval once. The status moves PENDING → EXECUTING in one conditional update, so a
@@ -133,8 +127,13 @@ export async function approve(req: Request, approval: ApprovalRequest): Promise<
   try {
     const result = await def.execute(req, checked);
     const done = await prisma.approvalRequest.update({ where: { id: approval.id }, data: { status: 'APPROVED', decidedAt: new Date(), resultEntityId: result.entityId, resultText: result.text } });
-    return { status: 200, approval: done };
+    // `reveal` (e.g. a joining link) goes only into this response — it's never stored.
+    return { status: 200, approval: done, ...(result.reveal ? { reveal: result.reveal } : {}) };
   } catch (error) {
+    if (error instanceof ActionError) {
+      const failed = await prisma.approvalRequest.update({ where: { id: approval.id }, data: { status: 'FAILED', decidedAt: new Date(), resultText: error.message } });
+      return { status: 409, approval: failed, message: `Nothing was changed: ${error.message}` };
+    }
     console.error('Approval execution failed', error);
     const failed = await prisma.approvalRequest.update({ where: { id: approval.id }, data: { status: 'FAILED', decidedAt: new Date(), resultText: 'Something went wrong. Nothing was changed.' } });
     return { status: 500, approval: failed, message: 'Something went wrong. Nothing was changed.' };

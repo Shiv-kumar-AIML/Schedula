@@ -15,14 +15,14 @@ const listQuerySchema = z.object({
 const userParams = z.object({ userId: z.string().uuid('Invalid user ID format') });
 const updateSchema = z
   .object({
-    role: z.enum(['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']).optional(),
+    role: z.enum(['OWNER', 'ADMIN', 'HR', 'MANAGER', 'MEMBER']).optional(),
     isActive: z.boolean().optional(),
   })
   .refine((v) => v.role !== undefined || v.isActive !== undefined, 'Nothing to update');
 
-// Who may change whom: an owner manages everyone; an admin manages managers and members only.
+// Who may change whom: an owner manages everyone; an admin manages HR, managers and members.
 const canManage = (actor: OrganizationRole, target: OrganizationRole) =>
-  actor === 'OWNER' || (actor === 'ADMIN' && (target === 'MANAGER' || target === 'MEMBER'));
+  actor === 'OWNER' || (actor === 'ADMIN' && (target === 'HR' || target === 'MANAGER' || target === 'MEMBER'));
 
 /**
  * @swagger

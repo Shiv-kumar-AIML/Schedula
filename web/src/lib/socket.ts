@@ -15,6 +15,8 @@ export type RealtimeEvent =
   | 'presence:snapshot'
   | 'presence:update'
   | 'calendar:changed'
+  // A new entry in your bell (api services/NotificationService.ts).
+  | 'notification:new'
 
 export const REALTIME_EVENTS: RealtimeEvent[] = [
   'message:new',
@@ -26,6 +28,7 @@ export const REALTIME_EVENTS: RealtimeEvent[] = [
   'presence:snapshot',
   'presence:update',
   'calendar:changed',
+  'notification:new',
 ]
 
 const SOCKET_URL = new URL(API_URL, window.location.href).origin

@@ -7,6 +7,8 @@ import { CALENDAR_CHANGED_EVENT } from '@/components/calendar/entryDraft'
 import { conversationTitle } from '@/lib/chatFormat'
 import { fullName } from '@/lib/utils'
 import { useChatStore } from '@/store/useChatStore'
+import { useNotificationStore } from '@/store/useNotificationStore'
+import type { AppNotification } from '@/types/employee'
 import type { ChatMessage } from '@/types/chat'
 
 // Mounted once in the app shell: keeps the realtime connection for the active workspace, feeds
@@ -43,6 +45,8 @@ export default function ChatRealtime() {
     const store = useChatStore.getState()
     store.reset({ userId, ...profile.current })
     void store.loadConversations().catch(() => {})
+    useNotificationStore.getState().reset()
+    void useNotificationStore.getState().load()
 
     let connectedBefore = false
     const disconnect = connectRealtime(
@@ -53,6 +57,12 @@ export default function ChatRealtime() {
           window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT, { detail: p }))
           const what = p.action === 'added' ? 'added you to' : p.action === 'changed' ? 'changed' : 'removed'
           toast(`${p.by} ${what} “${p.title}”`, { id: `calendar-${p.title}`, action: { label: 'Calendar', onClick: () => go.current('/app/calendar') } })
+          return
+        }
+        if (event === 'notification:new') {
+          const { notification } = payload as { notification: AppNotification }
+          useNotificationStore.getState().push(notification)
+          toast(notification.title, { id: `notification-${notification.id}`, description: notification.body ?? undefined })
           return
         }
         useChatStore.getState().handleEvent(event, payload)
@@ -71,7 +81,10 @@ export default function ChatRealtime() {
       },
       (connected) => {
         useChatStore.getState().setConnected(connected)
-        if (connected && connectedBefore) useChatStore.getState().resync()
+        if (connected && connectedBefore) {
+          useChatStore.getState().resync()
+          void useNotificationStore.getState().load()
+        }
         if (connected) connectedBefore = true
       },
     )

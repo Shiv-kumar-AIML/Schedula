@@ -60,6 +60,37 @@ on each route is the detailed contract. This page is the map.
 | PATCH | `/teams/{id}/members/{userId}` | team LEAD or workspace manager | ✅: make lead or member. At least one lead remains |
 | DELETE | `/teams/{id}/members/{userId}` | team LEAD or workspace manager, **or yourself (leave)** | ✅ |
 
+## Company: employees, structure, notifications (docs/15, D33/D34)
+
+"People admin" = OWNER, ADMIN or HR. Every id from another company reads as 404; a department,
+manager, office or team from another company is refused (400) — and the database's composite
+foreign keys refuse it even if a check were missed.
+
+| Method | Path | Who | Status |
+|---|---|---|---|
+| GET | `/employees?q=&status=` | any | ✅: the directory — job facts only, never personal details. `q` matches every word (a full name works). Exited people hidden unless `status=EXITED`. People admins also get each invited person's `invite {state: pending\|expired\|cancelled}`. Returns `{employees, canManage}` |
+| GET | `/employees/next-code` | people admin | ✅: next ID in the company's pattern (`EMP-0141` → `EMP-0142`) |
+| POST | `/employees` | people admin | ✅: add an employee + joining link in one transaction: record `INVITED`, single-use link to the work email (14 days), `InvitationTeam` rows. Work email must be on the company domain; email and employee ID unique (case-insensitive); only the owner adds admins. Returns `{employee, invitation, url}` — the URL only here |
+| GET | `/employees/{id}` | any | ✅: job facts; `personal` too for yourself or a people admin |
+| PATCH | `/employees/{id}` | people admin | ✅: job facts. No reporting loops (400 `MANAGER_LOOP`) |
+| POST / DELETE | `/employees/{id}/joining-link` | people admin | ✅: new link (old one dies, same teams and role) / cancel (record stays) |
+| GET | `/employees/me` | any | ✅: your record, personal details and the first-week checklist (computed from real data) |
+| PUT | `/employees/me/personal` | any | ✅: your own phone, birthday, emergency contact… (validated) |
+| POST | `/employees/me/report` | any | ✅: "Something wrong? Tell HR" → a notification to whoever sent your link (or HR) |
+| GET | `/company/setup` | any | ✅: settings, departments, offices, `hasHrPerson`, four step flags |
+| PATCH | `/company/settings` | people admin | ✅: `{timezone?, leaveYearStartMonth? 1–12, weekendDays?}` |
+| GET / POST | `/company/departments` | any / people admin | ✅: flat list with `parentId`, head, headcount. Names unique per company (case-insensitive) |
+| PATCH / DELETE | `/company/departments/{id}` | people admin | ✅: no loops (400 `DEPARTMENT_LOOP`); delete only when empty (409) |
+| GET / POST / PATCH / DELETE | `/company/locations[/{id}]` | any / people admin | ✅: offices; delete only when unused (409) |
+| GET | `/notifications` | any | ✅: your latest 30 + `unreadCount` |
+| POST | `/notifications/read` | any | ✅: `{ids?}` — yours only; omit ids for all |
+
+Joining: `GET /invitations/preview/{token}` now includes `employee {firstName, designation,
+department, manager, joiningDate, teams[]}` for a joining link. Accepting links the account to
+that record, activates it and adds the teams in the same transaction; every other way in (plain
+invite, auto-join, creating a workspace) creates the person's record. New joiners are sent to
+`/app/welcome`.
+
 ## Team chat
 
 Details, rules and realtime events: [14_TEAM_CHAT.md](14_TEAM_CHAT.md). Every route: a member of
@@ -146,9 +177,9 @@ Approve and reject **refuse the internal key**. Only a person can approve, never
 
 | Method | Path | Who | Status |
 |---|---|---|---|
-| POST | `/approvals` | any (Pimon proposes) | ✅: `{action: calendar_entry.create, conversationId, payload}` → validated like the action's own route, stored PENDING for 15 min with a code-written `summary`/`details` → 201 `{approval}`. Changes nothing |
+| POST | `/approvals` | any (Pimon proposes) | ✅: `{action, conversationId, payload}` — `action` is one of `calendar_entry.create`, `employee.create`, `employee.update`, `employee.resend_link`, `department.create`, `location.create`, `company.settings`, `team.create`, `team.add_members`. Each is checked with the same schema as its manual route **and the requester's own role** (a member can't get Pimon to add an employee) → validated like the action's own route, stored PENDING for 15 min with a code-written `summary`/`details` → 201 `{approval}`. Changes nothing |
 | GET | `/approvals?conversationId=` | your own | ✅: your approvals in one Pimon conversation (cards after reload). Unanswered and past due reads as `EXPIRED` |
-| POST | `/approvals/{id}/approve` | **you, in the app** (internal key → 403) | ✅: hash + expiry + re-validation, runs once → `{approval}` with `APPROVED` + `resultText`. 409 already decided / no longer valid, 410 expired, 404 not yours |
+| POST | `/approvals/{id}/approve` | **you, in the app** (internal key → 403) | ✅: hash + expiry + re-validation, runs once → `{approval, reveal?}` with `APPROVED` + `resultText`. `reveal {label, url}` carries a one-time secret (a joining link) **only in this response** — it is never stored on the approval, so Pimon can't read it. A rule that fails on confirm (e.g. the email got taken meanwhile) → 409 `FAILED` with that rule's words. 409 already decided / no longer valid, 410 expired, 404 not yours |
 | POST | `/approvals/{id}/reject` | you, in the app | ✅: `REJECTED`, nothing happens |
 
 ## Pimon chat

@@ -32,6 +32,12 @@ export interface PimonApproval {
   resultEntityId: string | null
 }
 
+/** A secret shown once after Confirm (e.g. a joining link). Kept in memory only, never stored. */
+export interface ApprovalReveal {
+  label: string
+  url: string
+}
+
 export interface PimonConversation {
   id: string
   title: string | null

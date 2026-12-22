@@ -9,8 +9,9 @@
     "ui": "node ui.cjs",
     "chat": "node chat.mjs",
     "calendar": "node calendar.mjs",
+    "hr": "node hr.mjs",
     "scale": "node scale.mjs",
-    "all": "npm run seed && npm run api && npm run pimon && npm run ui && npm run chat && npm run calendar",
+    "all": "npm run seed && npm run api && npm run pimon && npm run ui && npm run chat && npm run calendar && npm run hr",
     "cleanup": "cd ../api && npx tsx scripts/e2e-cleanup.ts"
   },
   "devDependencies": {

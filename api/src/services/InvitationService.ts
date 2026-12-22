@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { OrganizationRole, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { ensureEmployeeProfile, linkJoiningEmployee } from './EmployeeService';
 
 export const INVITE_TTL_DAYS = 7;
 
@@ -152,11 +153,21 @@ const joinFromInvitation = async (
   }
   // An already-active member keeps their current role — an invite never demotes anyone.
 
+  // Their company record: the one HR prepared (joining link), or a new one.
+  if (invitation.employeeId) {
+    await linkJoiningEmployee(tx, { id: invitation.id, organizationId: invitation.organizationId, employeeId: invitation.employeeId }, user.id);
+  } else {
+    await ensureEmployeeProfile(tx, invitation.organizationId, await profileFor(tx, user.id));
+  }
+
   if (invitation.email) {
     await tx.invitation.update({ where: { id: invitation.id }, data: { acceptedAt: new Date(), acceptedById: user.id } });
   }
   return invitation.organizationId;
 };
+
+const profileFor = async (tx: Prisma.TransactionClient, userId: string) =>
+  tx.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, firstName: true, lastName: true } });
 
 /** Joins the first workspace that auto-admits this email's domain. Returns its id, or null. */
 export const autoJoinByDomain = async (tx: Prisma.TransactionClient, user: { id: string; email: string }) => {
@@ -174,6 +185,7 @@ export const autoJoinByDomain = async (tx: Prisma.TransactionClient, user: { id:
     create: { organizationId: organization.id, userId: user.id, role: 'MEMBER' },
     update: {},
   });
+  await ensureEmployeeProfile(tx, organization.id, await profileFor(tx, user.id));
   return organization.id;
 };
 

@@ -30,6 +30,12 @@ additions. The rules are in [CLAUDE.md](../CLAUDE.md#database-rules):
 | `ApprovalRequest` | A change Pimon proposed: `action`, exact `payload` + `payloadHash`, code-written `summary`/`details`, `status` (PENDING, EXECUTING, APPROVED, REJECTED, EXPIRED, FAILED), `expiresAt` (15 min), `resultEntityId`/`resultText` | Only the requester confirms, from the app. Indexed by (organization, requester, conversation) |
 | `UserPreference` | A person's working hours in one workspace: `workDays` (0 = Sunday), `workStart`/`workEnd` "HH:MM" | Unique per (organization, user). No row = 09:00–18:00 Mon–Fri. Timezone stays on `User.timezone` (fallback: the workspace's) |
 
+## HR (company management)
+
+Employees, the org tree, joining links, tasks, leave, policies, holidays and notifications are
+designed in [15_HR_DATA_MODEL.md](15_HR_DATA_MODEL.md) (D33). The tables are built; the API
+and screens come step by step.
+
 ## Planned additions
 
 ### Identity and workspace

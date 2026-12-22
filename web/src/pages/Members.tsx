@@ -24,7 +24,7 @@ interface PendingInvite {
   expiresAt: string
 }
 
-const ROLE_OPTIONS: OrganizationRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']
+const ROLE_OPTIONS: OrganizationRole[] = ['OWNER', 'ADMIN', 'HR', 'MANAGER', 'MEMBER']
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // The invite form: used inline at the bottom of the page and in the header's dialog.
@@ -78,7 +78,7 @@ function InviteForm({
     toast.success('Invite link copied')
   }
 
-  const roles = (isOwner ? ['ADMIN', 'MANAGER', 'MEMBER'] : ['MANAGER', 'MEMBER']) as OrganizationRole[]
+  const roles = (isOwner ? ['ADMIN', 'HR', 'MANAGER', 'MEMBER'] : ['HR', 'MANAGER', 'MEMBER']) as OrganizationRole[]
 
   if (link) {
     return (
@@ -184,7 +184,11 @@ function MessageButton({ person }: { person: Person }) {
 type Member = Person & { teams?: { id: string; name: string }[] }
 type RoleFilter = 'ALL' | OrganizationRole
 
-export default function Members() {
+/**
+ * Workspace access: roles, deactivating people and plain invite links. Shown as the People
+ * page's "Access" tab (embedded) — the directory and org chart are the other tabs.
+ */
+export default function Members({ embedded = false }: { embedded?: boolean }) {
   const { me } = useAuth()
   const [members, setMembers] = useState<Member[] | null>(null)
   const [invites, setInvites] = useState<PendingInvite[]>([])
@@ -210,7 +214,7 @@ export default function Members() {
     void load()
   }, [load])
 
-  const canChange = (target: OrganizationRole) => isOwner || (me?.role === 'ADMIN' && (target === 'MANAGER' || target === 'MEMBER'))
+  const canChange = (target: OrganizationRole) => isOwner || (me?.role === 'ADMIN' && (target === 'HR' || target === 'MANAGER' || target === 'MEMBER'))
 
   const update = async (person: Person, body: { role?: OrganizationRole; isActive?: boolean }, done: string) => {
     try {
@@ -233,7 +237,7 @@ export default function Members() {
   }
 
   const counts = useMemo(() => {
-    const c: Record<RoleFilter, number> = { ALL: 0, OWNER: 0, ADMIN: 0, MANAGER: 0, MEMBER: 0 }
+    const c: Record<RoleFilter, number> = { ALL: 0, OWNER: 0, ADMIN: 0, HR: 0, MANAGER: 0, MEMBER: 0 }
     for (const m of members ?? []) {
       c.ALL += 1
       c[m.role as OrganizationRole] += 1
@@ -278,7 +282,17 @@ export default function Members() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className={embedded ? '' : 'mx-auto max-w-6xl'}>
+      {embedded ? (
+        isAdmin && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">Roles, removing access and plain invite links. To add a new hire with their job and teams, use Add employee.</p>
+            <Button variant="outline" onClick={() => setInviting(true)}>
+              <UserPlus /> Invite by link
+            </Button>
+          </div>
+        )
+      ) : (
       <PageHeader
         title="People"
         subtitle={
@@ -294,6 +308,7 @@ export default function Members() {
           )
         }
       />
+      )}
 
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center">
         <label className="relative min-w-0 flex-1">

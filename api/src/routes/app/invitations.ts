@@ -13,6 +13,7 @@ import {
   emailAllowedIn,
   findUsableInvitation,
 } from '../../services/InvitationService';
+import { EmployeeError, announceJoin, fromDbDate } from '../../services/EmployeeService';
 import { switchSessionOrganization } from '../../services/SessionService';
 
 const router = express.Router();
@@ -22,7 +23,7 @@ const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{20,128}$/, 'Invalid invite 
 const createSchema = z.object({
   // Omit for a shareable link anyone can use until it expires.
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254).nullish(),
-  role: z.enum(['ADMIN', 'MANAGER', 'MEMBER']).optional().default('MEMBER'),
+  role: z.enum(['ADMIN', 'HR', 'MANAGER', 'MEMBER']).optional().default('MEMBER'),
 });
 
 const acceptSchema = z.union([z.object({ token: tokenSchema }), z.object({ invitationId: z.string().uuid() })]);
@@ -151,6 +152,24 @@ router.get('/preview/:token', authLimiter, async (req, res) => {
   try {
     const invitation = await findUsableInvitation(prisma, token.data);
     const inviter = await prisma.user.findUnique({ where: { id: invitation.invitedById }, select: { firstName: true, lastName: true } });
+    // A joining link greets the person by name with their job, so they know it's real before
+    // signing in. Only what HR wrote for THEM; the token is the secret that unlocks it.
+    const employee = invitation.employeeId
+      ? await prisma.employeeProfile.findFirst({
+          where: { id: invitation.employeeId, organizationId: invitation.organizationId },
+          select: {
+            firstName: true,
+            lastName: true,
+            designation: true,
+            joiningDate: true,
+            department: { select: { name: true } },
+            manager: { select: { firstName: true, lastName: true } },
+          },
+        })
+      : null;
+    const teams = invitation.employeeId
+      ? await prisma.invitationTeam.findMany({ where: { invitationId: invitation.id, organizationId: invitation.organizationId }, select: { team: { select: { name: true } } } })
+      : [];
     return res.json({
       organizationName: invitation.organization.name,
       invitedBy: inviter ? [inviter.firstName, inviter.lastName].filter(Boolean).join(' ') : null,
@@ -159,6 +178,17 @@ router.get('/preview/:token', authLimiter, async (req, res) => {
       // Only accounts on this domain can accept (null = any email).
       emailDomain: invitation.organization.emailDomain,
       expiresAt: invitation.expiresAt,
+      employee: employee
+        ? {
+            firstName: employee.firstName,
+            lastName: employee.lastName,
+            designation: employee.designation,
+            department: employee.department?.name ?? null,
+            manager: employee.manager ? [employee.manager.firstName, employee.manager.lastName].filter(Boolean).join(' ') : null,
+            joiningDate: fromDbDate(employee.joiningDate),
+            teams: teams.map((t) => t.team.name),
+          }
+        : null,
     });
   } catch (error) {
     if (error instanceof InvitationError) return res.status(invitationErrorStatus(error)).json({ message: error.message, code: error.code });
@@ -202,9 +232,11 @@ router.post('/accept', authenticateIdentity, async (req, res) => {
     await switchSessionOrganization(req, res, userId, organizationId);
     req.user = { id: userId, organizationId, role: 'MEMBER', source: 'manual' };
     await recordAuditEvent(req, { action: 'member.joined', entityType: 'User', entityId: userId, metadata: { via: 'invite' } });
+    void announceJoin(organizationId, userId);
     return res.json({ organizationId });
   } catch (error) {
     if (error instanceof InvitationError) return res.status(invitationErrorStatus(error)).json({ message: error.message, code: error.code });
+    if (error instanceof EmployeeError) return res.status(error.status).json({ message: error.message, code: error.code });
     console.error('Error in POST /api/app/invitations/accept:', error);
     return res.status(500).json({ message: 'Failed to accept invitation' });
   }

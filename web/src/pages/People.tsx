@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useState } from 'react'
+import { UserPlus } from 'lucide-react'
+import { toast } from 'sonner'
+import api from '@/lib/api'
+import { apiErrorMessage } from '@/lib/utils'
+import { useAuth } from '@/contexts/AuthContext'
+import type { Employee } from '@/types/employee'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import PageHeader from '@/components/shared/PageHeader'
+import EmployeeDirectory from '@/components/people/EmployeeDirectory'
+import OrgChart from '@/components/people/OrgChart'
+import AddEmployeeDialog from '@/components/people/AddEmployeeDialog'
+import Members from '@/pages/Members'
+
+type Tab = 'directory' | 'chart' | 'access'
+const TAB_KEY = 'skedula.peopleTab'
+
+const savedTab = (): Tab => {
+  try {
+    const t = localStorage.getItem(TAB_KEY)
+    return t === 'chart' || t === 'access' ? t : 'directory'
+  } catch {
+    return 'directory'
+  }
+}
+
+/** The company section: everyone, the org chart, and (admins) workspace access. */
+export default function People() {
+  const { me } = useAuth()
+  const [employees, setEmployees] = useState<Employee[] | null>(null)
+  const [canManage, setCanManage] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [tab, setTab] = useState<Tab>(savedTab)
+  const isAdmin = me?.role === 'OWNER' || me?.role === 'ADMIN'
+
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api.get<{ employees: Employee[]; canManage: boolean }>('/employees')
+      setEmployees(data.employees)
+      setCanManage(data.canManage)
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not load people.'))
+      setEmployees([])
+    }
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    api
+      .get<{ employees: Employee[]; canManage: boolean }>('/employees')
+      .then(({ data }) => {
+        if (!live) return
+        setEmployees(data.employees)
+        setCanManage(data.canManage)
+      })
+      .catch((err) => {
+        if (!live) return
+        toast.error(apiErrorMessage(err, 'Could not load people.'))
+        setEmployees([])
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const choose = (value: Tab) => {
+    setTab(value)
+    try {
+      localStorage.setItem(TAB_KEY, value)
+    } catch {
+      /* remembering the tab is only a convenience */
+    }
+  }
+
+  const active = employees?.filter((e) => e.status !== 'INVITED').length ?? 0
+  const waiting = (employees?.length ?? 0) - active
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader
+        title="People"
+        subtitle={
+          employees
+            ? `${active} ${active === 1 ? 'person' : 'people'} at ${me?.organization?.name ?? 'your company'}${waiting ? ` · ${waiting} waiting to join` : ''}`
+            : `Everyone at ${me?.organization?.name ?? 'your company'}.`
+        }
+        actions={
+          canManage && (
+            <Button size="lg" onClick={() => setAdding(true)}>
+              <UserPlus /> Add employee
+            </Button>
+          )
+        }
+      />
+      <Tabs value={tab} onValueChange={(v) => choose(v as Tab)}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="directory">Directory</TabsTrigger>
+          <TabsTrigger value="chart">Org chart</TabsTrigger>
+          {isAdmin && <TabsTrigger value="access">Access</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="directory">
+          <EmployeeDirectory employees={employees} canManage={canManage} onChanged={load} />
+        </TabsContent>
+        <TabsContent value="chart">
+          <OrgChart employees={employees} meId={me?.user.id ?? null} />
+        </TabsContent>
+        {isAdmin && (
+          <TabsContent value="access">
+            <Members embedded />
+          </TabsContent>
+        )}
+      </Tabs>
+      {adding && <AddEmployeeDialog open onOpenChange={setAdding} onAdded={load} />}
+    </div>
+  )
+}

@@ -67,13 +67,16 @@ file current: when a new convention is agreed, add it here.
   SENSITIVE need approval: such a tool declares an `approval_action`, its handler only BUILDS the
   operation, and the loop proposes it via `POST /approvals` (the person confirms in the app; the
   internal key can never approve). A CHANGE tool without an `approval_action` is refused. New
-  approvable actions are registered in `api/src/services/ApprovalService.ts`. Don't lower a
-  tool's level to get around this.
+  approvable actions are registered in `api/src/services/ApprovalService.ts` (HR ones in
+  `HrApprovalActions.ts`, shape in `approvalTypes.ts`): `validate` parses with the SAME zod schema
+  as the manual route (`services/hrSchemas.ts`) and checks the requester's own role; `describe`
+  writes the card in code; a secret made on Confirm goes in `reveal`, never in `resultText`. Don't
+  lower a tool's level to get around this.
 - **Checks in code, not prose** (after ai-tradesman's ask gate). `agent/reply_gate.py` checks every
   final reply once per turn: a promise without the action tool, "added/on your calendar" while a
   proposal waits for Confirm, or a quoted internal note → one more round; a second untrue draft is
-  replaced by a reply written in code (`honest_replacement`: the proposal's summary, or "nothing
-  has been added yet"). Only a call that really created a proposal counts as acting, the
+  replaced by a reply written in code (`honest_replacement`: the proposal's summary, the API's own
+  reason when it refused the action, or "nothing has been changed yet"). Only a call that really created a proposal counts as acting, the
   done-claim check runs even when no action tool was offered, and a tool not offered this round
   is never executed. Tool results steer with `next_step`
   (e.g. someone not in the workspace: say so once, carry on without them), repeated lookups in a
@@ -103,6 +106,12 @@ file current: when a new convention is agreed, add it here.
   workspace and never accepts the internal key.
 - Team permissions go through `canManageTeam` (`services/TeamService.ts`): workspace managers, or
   that team's leads. Don't re-derive them in a route.
+- People operations (employees, joining links, company structure) are gated by
+  `PEOPLE_ADMIN_ROLES` (owner, admin, HR) in `services/EmployeeService.ts`. Personal details
+  (`EmployeePersonal`) are returned only to the person themselves and people admins — never in a
+  list, never to Pimon. Every way into a workspace calls `ensureEmployeeProfile` (D34).
+- A change someone should hear about writes a `Notification` through `notify()`
+  (`services/NotificationService.ts`), which also pushes it.
 - Sign-in is Google/Microsoft OAuth (`routes/app/oauth.ts`: PKCE + signed state cookie). Provider
   tokens are stored only through `encryptSecret`. Email/password exists only behind
   `ALLOW_PASSWORD_LOGIN` (development) and must stay off in production.
@@ -121,6 +130,15 @@ file current: when a new convention is agreed, add it here.
   `prisma db push`.**
 - Every new table has `createdAt @default(now())` and `updatedAt @updatedAt`.
 - Organization-owned tables have `organizationId` and an index that starts with it.
+- **No cross-company references, enforced by the database** (D33, `docs/15_HR_DATA_MODEL.md`). In a
+  new organization-owned table, every reference to another organization-owned row is a composite
+  foreign key that includes `organizationId` (target has `@@unique([organizationId, id])`), and a
+  reference to a person is `(organizationId, userId)` → `OrganizationMembership`. Composite
+  references use `onDelete: NoAction`; HR records end by status, not deletion. Rules Prisma can't
+  express (CHECK, EXCLUDE, case-insensitive unique) go in the migration SQL by hand, then
+  `prisma migrate diff --from-schema-datasource … --to-schema-datamodel …` must show no drift.
+- The host `api/.env` points at a Postgres on localhost:5432, not the Docker one. Apply
+  migrations to the app's database with `docker exec skedula_api_local npx prisma migrate deploy`.
 - Tables ai-service reads use snake_case `@map`/`@@map` (see `AiConversation`).
 
 # Frontend rules
@@ -159,7 +177,9 @@ file current: when a new convention is agreed, add it here.
 - All API calls go through `web/src/lib/api.ts` (cookies, CSRF, single-flight refresh). The only
   raw `fetch` is the Pimon stream in `store/usePimonStore.ts`. The realtime connection lives
   only in `lib/socket.ts`, is opened once by `components/chat/ChatRealtime.tsx`, and feeds
-  `store/useChatStore.ts`.
+  `store/useChatStore.ts` (chat) and `store/useNotificationStore.ts` (the bell).
+- Pages under `/app` remount when the workspace changes (`<Outlet key={organization.id}>` in
+  `DashboardLayout`), so a page may load its data once on mount.
 - After `npx shadcn add …`, check the generated files: imports must use `@/lib/utils` (the CLI
   once pulled in an unrelated npm package called `cn`), and Base UI marks state with
   `data-orientation=…`, `data-active` etc. — Tailwind variants must match those attributes.

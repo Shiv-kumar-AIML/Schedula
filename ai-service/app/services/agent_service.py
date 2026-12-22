@@ -28,7 +28,7 @@ from app.agent.policies import (
     requires_approval,
     runs_in_parallel,
 )
-from app.agent.reply_gate import GENERIC_REPLY, check_reply, honest_replacement
+from app.agent.reply_gate import ACTION_TOOLS, GENERIC_REPLY, check_reply, honest_replacement
 from app.agent.tool_planner import requires_lookup, select_tools
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -130,6 +130,8 @@ class AgentService:
         gate_used = False
         # The code-written summary of the last change proposed this turn (for the honest fallback).
         proposed_summary: str | None = None
+        # The API's own reason when it turned an action down this turn (permission, a rule).
+        refused: str | None = None
 
         for round_number in range(settings.MAX_TOOL_ROUNDS + 1):
             # Last round: no tools, so the model has to answer with what it has.
@@ -157,7 +159,7 @@ class AgentService:
                     logger.info("Reply gate replaced a second untrue draft: %s", verdict[:60])
                     if streamed_text:
                         yield {"type": "reset"}
-                    honest = honest_replacement(verdict, result.content, proposed_summary)
+                    honest = honest_replacement(verdict, result.content, proposed_summary, refused)
                     yield {"type": "content", "delta": honest}
                     result = LLMResult(content=honest, model=result.model, tokens_used=result.tokens_used)
                     verdict = None
@@ -209,6 +211,16 @@ class AgentService:
                 outputs = [await execute_tool(ctx, c, round_allowed) for c in result.tool_calls]
 
             for call, output in zip(result.tool_calls, outputs, strict=True):
+                # Only an API refusal (it carries a status) is a reason for the user; a tool's own
+                # error text is an instruction for the model and is never shown.
+                if (
+                    call.name in ACTION_TOOLS
+                    and isinstance(output, dict)
+                    and output.get("error")
+                    and isinstance(output.get("status"), int)
+                    and 400 <= output["status"] < 500
+                ):
+                    refused = str(output["error"])
                 if isinstance(output, dict) and APPROVAL_KEY in output:
                     approval = output.pop(APPROVAL_KEY)
                     proposed.add(call.name)

@@ -4,6 +4,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import api from '@/lib/api'
 import { authErrorMessage } from '@/lib/authErrors'
 import { apiErrorMessage } from '@/lib/utils'
+import { formatDay } from '@/lib/employees'
+import LazyOrb from '@/components/pimon/orb/LazyOrb'
 import { ROLE_LABELS, type OrganizationRole } from '@/types/auth'
 import { Button } from '@/components/ui/button'
 import AuthShell from '@/components/shared/AuthShell'
@@ -16,6 +18,26 @@ interface Preview {
   email: string | null
   // Only accounts on this company domain can join (null = any).
   emailDomain: string | null
+  // A joining link HR made for one person: greet them with their job (design C1).
+  employee: {
+    firstName: string
+    lastName: string
+    designation: string | null
+    department: string | null
+    manager: string | null
+    joiningDate: string | null
+    teams: string[]
+  } | null
+}
+
+function Fact({ label, value }: { label: string; value: string | null }) {
+  if (!value) return null
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right font-medium">{value}</span>
+    </div>
+  )
 }
 
 // /invite/:token — what the invite is, then sign in (the invite is accepted on the way back)
@@ -45,7 +67,8 @@ export default function InviteAccept() {
     setJoinError(null)
     try {
       await acceptInvitation({ token })
-      navigate('/app', { replace: true })
+      // Someone new goes through the three welcome steps first; a returning member doesn't.
+      navigate(alreadyMember ? '/app' : '/app/welcome', { replace: true })
     } catch (err) {
       setJoinError(apiErrorMessage(err, 'Could not join this workspace.'))
       setJoining(false)
@@ -71,8 +94,22 @@ export default function InviteAccept() {
   }
 
   const who = preview.invitedBy ? `${preview.invitedBy} invited you` : 'You’ve been invited'
+  const employee = preview.employee
   return (
-    <AuthShell title={`Join ${preview.organizationName}`} subtitle={`${who} to join as ${ROLE_LABELS[preview.role]}.`}>
+    <AuthShell
+      title={employee ? `Welcome to ${preview.organizationName}, ${employee.firstName}` : `Join ${preview.organizationName}`}
+      subtitle={employee ? `Your joining link${preview.invitedBy ? ` from ${preview.invitedBy}` : ''}. Sign in with your work account to start.` : `${who} to join as ${ROLE_LABELS[preview.role]}.`}
+      greeting={employee ? `Hi ${employee.firstName}! I’m Pimon. I’ll help you settle in: meetings, your team, questions — just ask.` : undefined}
+    >
+      {employee && <LazyOrb mood="idle" className="-mt-2 mb-3 size-20 lg:hidden" />}
+      {employee && (
+        <div className="panel mb-5 divide-y divide-edge/60 px-4 py-1.5">
+          <Fact label="Role" value={[employee.designation, employee.department].filter(Boolean).join(' · ') || null} />
+          <Fact label="Reports to" value={employee.manager} />
+          <Fact label="Teams" value={employee.teams.length ? employee.teams.join(', ') : null} />
+          <Fact label="Starts" value={employee.joiningDate ? formatDay(employee.joiningDate) : null} />
+        </div>
+      )}
       {preview.email ? (
         <p className="mb-5 text-sm text-muted-foreground">This invite is for {preview.email}.</p>
       ) : (

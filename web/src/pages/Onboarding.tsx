@@ -43,7 +43,7 @@ export default function Onboarding() {
     setError(null)
     try {
       await acceptInvitation({ invitationId })
-      navigate('/app', { replace: true })
+      navigate('/app/welcome', { replace: true })
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not join that workspace.'))
       setBusy(null)

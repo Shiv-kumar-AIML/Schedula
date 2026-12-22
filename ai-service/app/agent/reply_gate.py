@@ -20,18 +20,21 @@ from __future__ import annotations
 
 import re
 
+from app.tools.registry import ALL_TOOLS
+
 # "I'll add / I will block / Let me set up / I'm going to schedule …" — a promise to act now.
 _PROMISE = re.compile(
     r"\b(i(?:'|’)?ll|i will|let me|i am going to|i(?:'|’)m going to|i shall)\s+(?:now\s+|go ahead and\s+)?"
-    r"(add|block|put|set up|schedule|create|book)\b",
+    r"(add|block|put|set up|schedule|create|book|invite|send|update|change|make|rename|move)\b",
     re.IGNORECASE,
 )
 
 # Saying it's DONE: "I've added …", "is now on your calendar", "has been added", "is set for …".
 _DONE_CLAIM = re.compile(
-    r"\b(?:i(?:'|’)?ve|i have)\s+(?:added|set up|scheduled|blocked|booked|created|put)\b"
+    r"\b(?:i(?:'|’)?ve|i have)\s+"
+    r"(?:added|set up|scheduled|blocked|booked|created|put|sent|invited|updated|changed|made)\b"
     r"|\b(?:now|is|are)\s+(?:on|in)\s+your calendar\b"
-    r"|\b(?:has|have) been (?:added|scheduled|booked|created|saved)\b"
+    r"|\b(?:has|have) been (?:added|scheduled|booked|created|saved|sent|invited|updated|changed)\b"
     r"|\badded to your calendar\b"
     r"|\bi (?:just |have just )?(?:added|blocked|scheduled|booked|created)\b"
     r"|\byour calendar now (?:shows|has)\b"
@@ -41,8 +44,9 @@ _DONE_CLAIM = re.compile(
     re.IGNORECASE,
 )
 
-# Tools that carry out the promise above (proposals for the user's OK count: that IS acting).
-ACTION_TOOLS = {"add_to_calendar"}
+# Tools that carry out the promise above (proposals for the user's OK count: that IS acting):
+# every tool that proposes a change for approval.
+ACTION_TOOLS = {tool.name for tool in ALL_TOOLS if tool.approval_action}
 
 # Distinctive phrases from notes meant for the model only (tools/base.py, agent/policies.py).
 _INTERNAL_PHRASES = [
@@ -60,13 +64,13 @@ _INTERNAL_PHRASES = [
 
 PROMISE_NUDGE = (
     "(Note from Skedula, not the user — don't mention it.) Your reply says you will do something, but you "
-    "didn't call the tool that does it, so nothing has happened. Call add_to_calendar now with what you "
-    "know. Only if a required value (a time or a day) is truly missing, ask ONE short question instead."
+    "didn't call the tool that does it, so nothing has happened. Call that tool now with what you know. "
+    "Only if a required value (a time, a day, an email) is truly missing, ask ONE short question instead."
 )
 DONE_NUDGE = (
-    "(Note from Skedula, not the user — don't mention it.) Your reply says it is already added/on the "
-    "calendar, but it is NOT saved: it is waiting for the user to press Confirm on the card. Write the reply "
-    "again in one or two sentences: what is ready and when, and that they press Confirm to save it."
+    "(Note from Skedula, not the user — don't mention it.) Your reply says it is already done, but it is "
+    "NOT: it is waiting for the user to press Confirm on the card. Write the reply again in one or two "
+    "sentences: what is ready, and that they press Confirm to do it."
 )
 LEAK_NUDGE = (
     "(Note from Skedula, not the user — don't mention it.) Your reply copied an internal note meant only for "
@@ -83,7 +87,7 @@ FALSE_DONE_NUDGE = (
 # When the second draft is still untrue, it is replaced by one of these — written in code, so it
 # can't claim anything that didn't happen.
 NOTHING_ADDED_REPLY = (
-    "Nothing has been added yet. Tell me the day and time you want, and I'll get it ready for your OK."
+    "Nothing has been changed yet. Tell me what you'd like, and I'll get it ready for your OK."
 )
 GENERIC_REPLY = "Sorry, I couldn't put that answer together. Could you ask me again?"
 
@@ -120,13 +124,18 @@ def strip_internal(text: str) -> str:
     return " ".join(kept).strip()
 
 
-def honest_replacement(verdict: str, draft: str | None, proposed_summary: str | None) -> str:
-    """The code-written reply used when the second draft still fails the gate."""
+def honest_replacement(
+    verdict: str, draft: str | None, proposed_summary: str | None, refused: str | None = None
+) -> str:
+    """The code-written reply used when the second draft still fails the gate. `refused` is the
+    API's own message when it turned an action down (e.g. no permission) — the truthful reason."""
     if proposed_summary:
-        return f"Ready for your OK: {proposed_summary}. Press **Confirm** on the card to save it."
+        return f"Ready for your OK: {proposed_summary}. Press **Confirm** on the card to do it."
     if verdict == LEAK_NUDGE:
         cleaned = strip_internal(draft or "")
         if cleaned and check_reply(cleaned, set(), set()) is None:
             return cleaned
         return GENERIC_REPLY
+    if refused:
+        return f"I couldn't do that: {refused.rstrip('.')}. Nothing was changed."
     return NOTHING_ADDED_REPLY

@@ -31,6 +31,15 @@ export const prismaMock: Record<string, MockModel> & { $transaction: jest.Mock }
 export const resetPrismaMock = () => {
   for (const model of models.values()) for (const fn of Object.values(model)) fn.mockReset();
   resetTransaction();
+  // Every way into a workspace also makes the person's company record (EmployeeService
+  // ensureEmployeeProfile); these defaults let join tests focus on the join. Override as needed.
+  prismaMock.user.findUniqueOrThrow.mockImplementation(async (args: { where: { id: string } }) => ({
+    id: args.where.id,
+    email: 'person@mindroots.com',
+    firstName: 'Test',
+    lastName: 'Person',
+  }));
+  prismaMock.employeeProfile.create.mockResolvedValue({ id: 'employee-created' });
 };
 resetTransaction();
 

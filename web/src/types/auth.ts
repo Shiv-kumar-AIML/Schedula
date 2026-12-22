@@ -1,4 +1,4 @@
-export type OrganizationRole = 'OWNER' | 'ADMIN' | 'MANAGER' | 'MEMBER'
+export type OrganizationRole = 'OWNER' | 'ADMIN' | 'HR' | 'MANAGER' | 'MEMBER'
 export type AuthProviderName = 'GOOGLE' | 'MICROSOFT'
 
 export interface Me {
@@ -19,10 +19,13 @@ export interface AuthConfig {
 
 export const MANAGER_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN', 'MANAGER']
 export const ADMIN_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN']
+// Owner, admin and HR run people operations: add employees, joining links, company structure.
+export const PEOPLE_ADMIN_ROLES: OrganizationRole[] = ['OWNER', 'ADMIN', 'HR']
 
 export const ROLE_LABELS: Record<OrganizationRole, string> = {
   OWNER: 'Owner',
   ADMIN: 'Admin',
+  HR: 'HR',
   MANAGER: 'Manager',
   MEMBER: 'Member',
 }

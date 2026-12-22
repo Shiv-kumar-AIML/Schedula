@@ -133,7 +133,12 @@ router.post('/:id/approve', calendarLimiter, async (req, res) => {
     if (!approval) return;
     const result = await approve(req, approval);
     await recordAuditEvent(req, { action: 'approval.decided', entityType: 'ApprovalRequest', entityId: approval.id, metadata: { decision: 'approve', status: result.approval?.status ?? null } });
-    return res.status(result.status).json({ approval: result.approval ? toApprovalDto(result.approval) : null, ...(result.message ? { message: result.message } : {}) });
+    return res.status(result.status).json({
+      approval: result.approval ? toApprovalDto(result.approval) : null,
+      ...(result.message ? { message: result.message } : {}),
+      // Shown once to the person who confirmed (e.g. a joining link); never stored.
+      ...(result.reveal ? { reveal: result.reveal } : {}),
+    });
   } catch (error) {
     return fail(res, error, 'POST /api/app/approvals/:id/approve');
   }

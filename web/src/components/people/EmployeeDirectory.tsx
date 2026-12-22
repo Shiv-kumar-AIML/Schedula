@@ -1,0 +1,193 @@
+import { useState } from 'react'
+import { Link2, MoreHorizontal, Search } from 'lucide-react'
+import { toast } from 'sonner'
+import api from '@/lib/api'
+import { copyText, daysUntil, formatDay, tenure } from '@/lib/employees'
+import { apiErrorMessage, cn } from '@/lib/utils'
+import type { Employee } from '@/types/employee'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { PersonAvatar } from '@/components/people/PersonRow'
+
+type Filter = 'all' | 'waiting'
+
+/** The status pill: Active, or for someone not joined yet, how their link stands (design B2). */
+function StatusBadge({ employee }: { employee: Employee }) {
+  if (employee.status === 'INVITED') {
+    const state = employee.invite?.state
+    const late = employee.joiningDate ? daysUntil(employee.joiningDate) <= 3 : false
+    const label = state === 'expired' ? 'Link expired' : state === 'cancelled' ? 'Invite cancelled' : late ? 'Not joined yet' : 'Invited · link sent'
+    const red = state === 'expired' || state === 'cancelled' || late
+    return <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', red ? 'bg-destructive/10 text-destructive' : 'bg-rose/15 text-rose-text')}>{label}</span>
+  }
+  if (employee.status === 'NOTICE') return <span className="rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold text-rose-text">Notice period</span>
+  return <span className="rounded-md bg-mint/15 px-2 py-0.5 text-[11px] font-semibold text-mint">Active</span>
+}
+
+const joiningText = (e: Employee) => {
+  if (!e.joiningDate) return '—'
+  if (e.status === 'INVITED') {
+    const d = daysUntil(e.joiningDate)
+    const when = formatDay(e.joiningDate, { day: 'numeric', month: 'short' })
+    return d > 0 ? `${when} · in ${d} day${d === 1 ? '' : 's'}` : d === 0 ? `${when} · today` : `${when} · ${-d} day${d === -1 ? '' : 's'} ago`
+  }
+  return tenure(e.joiningDate)
+}
+
+/** Joining-link actions for someone who hasn't joined: a new link (copied) or cancel. */
+function InviteActions({ employee, onChanged }: { employee: Employee; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const newLink = async () => {
+    setBusy(true)
+    try {
+      const { data } = await api.post<{ url: string }>(`/employees/${encodeURIComponent(employee.id)}/joining-link`)
+      const copied = await copyText(data.url)
+      toast.success(copied ? 'New joining link copied' : 'New joining link made', {
+        description: copied ? `Send it to ${employee.workEmail}. The old link no longer works.` : data.url,
+      })
+      onChanged()
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not make a new link.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const cancel = async () => {
+    try {
+      await api.delete(`/employees/${encodeURIComponent(employee.id)}/joining-link`)
+      toast.success('Invite cancelled. Their record stays in People.')
+      onChanged()
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not cancel the invite.'))
+    }
+  }
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <Button size="sm" variant="outline" onClick={newLink} disabled={busy}>
+        <Link2 /> {busy ? 'Making…' : 'New link'}
+      </Button>
+      {employee.invite?.state === 'pending' && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`More for ${employee.name}`} />}>
+            <MoreHorizontal />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem variant="destructive" onClick={cancel}>
+              Cancel invite
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  )
+}
+
+/** The company directory (design B2): everyone, with who's still waiting to join. */
+export default function EmployeeDirectory({ employees, canManage, onChanged }: { employees: Employee[] | null; canManage: boolean; onChanged: () => void }) {
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const waiting = employees?.filter((e) => e.status === 'INVITED').length ?? 0
+  const q = query.trim().toLowerCase()
+  const shown = (employees ?? []).filter(
+    (e) =>
+      (filter === 'all' || e.status === 'INVITED') &&
+      (!q || [e.name, e.workEmail, e.employeeCode, e.designation, e.department?.name].some((v) => v?.toLowerCase().includes(q))),
+  )
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 sm:max-w-xs">
+          <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, ID, role…" aria-label="Search people" className="pl-9" />
+        </div>
+        {canManage && waiting > 0 && (
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Filter">
+            {(['all', 'waiting'] as Filter[]).map((f) => (
+              <Button key={f} size="sm" variant={filter === f ? 'default' : 'outline'} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+                {f === 'all' ? 'All' : `Waiting to join · ${waiting}`}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {!employees ? (
+        <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div>
+      ) : shown.length === 0 ? (
+        <div className="panel p-8 text-center text-sm text-muted-foreground">{q ? `Nobody matches “${query.trim()}”.` : 'Nobody here yet.'}</div>
+      ) : (
+        <>
+          {/* Phone: one card per person. */}
+          <ul className="space-y-2 md:hidden">
+            {shown.map((e) => (
+              <li key={e.id} className="panel flex items-start gap-3 p-3">
+                <PersonAvatar person={e} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-semibold">{e.name}</span>
+                    <StatusBadge employee={e} />
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">{[e.designation, e.department?.name].filter(Boolean).join(' · ') || e.workEmail}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {[e.employeeCode, e.manager ? `Reports to ${e.manager.name}` : null, joiningText(e)].filter(Boolean).join(' · ')}
+                  </p>
+                  {canManage && e.status === 'INVITED' && (
+                    <div className="mt-2">
+                      <InviteActions employee={e} onChanged={onChanged} />
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop: a table. */}
+          <div className="panel hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-edge text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                  <th className="px-4 py-3">Person</th>
+                  <th className="px-3 py-3">Employee ID</th>
+                  <th className="px-3 py-3">Job</th>
+                  <th className="px-3 py-3">Reports to</th>
+                  <th className="px-3 py-3">Joining</th>
+                  <th className="px-3 py-3">Status</th>
+                  {canManage && <th className="px-4 py-3" aria-label="Actions" />}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((e) => (
+                  <tr key={e.id} className="border-b border-edge/60 last:border-0">
+                    <td className="px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <PersonAvatar person={e} />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{e.name}</p>
+                          <p className="truncate text-xs text-muted-foreground">{e.workEmail}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap tabular-nums">{e.employeeCode ?? <span className="text-muted-foreground">—</span>}</td>
+                    <td className="px-3 py-3">
+                      <p>{e.designation ?? <span className="text-muted-foreground">—</span>}</p>
+                      {e.department && <p className="text-xs text-muted-foreground">{e.department.name}</p>}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">{e.manager?.name ?? <span className="text-muted-foreground">—</span>}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{joiningText(e)}</td>
+                    <td className="px-3 py-3">
+                      <StatusBadge employee={e} />
+                    </td>
+                    {canManage && <td className="px-4 py-3">{e.status === 'INVITED' && <InviteActions employee={e} onChanged={onChanged} />}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

@@ -119,7 +119,7 @@ describe('GET /api/app/auth/google/callback', () => {
     prismaMock.organizationMembership.findUnique.mockResolvedValue(null);
 
     const res = await request(app).get(`/api/app/auth/google/callback?code=abc&state=${state}`).set('Cookie', cookie);
-    expect(res.headers.location).toBe('http://web.test/app');
+    expect(res.headers.location).toBe('http://web.test/app/welcome'); // a new joiner sees the welcome steps first
     expect(prismaMock.organizationMembership.create.mock.calls[0][0].data).toMatchObject({ organizationId: ORG_ID, userId: USER_ID, role: 'MEMBER' });
   });
 

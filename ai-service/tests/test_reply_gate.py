@@ -178,3 +178,15 @@ async def test_running_out_of_rounds_still_ends_the_turn(actor, monkeypatch):
     agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
     events = await collect(agent.run(actor, "conv-1", [], "find <person>"))
     assert events[-1]["type"] == "done" and events[-1]["content"]
+
+
+def test_a_refused_action_is_explained_with_the_apis_own_reason():
+    from app.agent.reply_gate import PROMISE_NUDGE, honest_replacement
+
+    text = honest_replacement(
+        PROMISE_NUDGE, "I'll add it.", None, "Only HR, admins and the owner can change departments."
+    )
+    assert (
+        text
+        == "I couldn't do that: Only HR, admins and the owner can change departments. Nothing was changed."
+    )

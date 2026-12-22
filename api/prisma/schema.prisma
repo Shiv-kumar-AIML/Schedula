@@ -17,6 +17,9 @@ datasource db {
 enum OrganizationRole {
   OWNER
   ADMIN
+  // People operations: manages employees, leave types, policies and holidays — not billing or
+  // workspace deletion (docs/15_HR_DATA_MODEL.md "Roles").
+  HR
   MANAGER
   MEMBER
 }
@@ -32,23 +35,27 @@ enum AuthProvider {
 }
 
 model Organization {
-  id              String   @id @default(uuid())
-  name            String
-  slug            String   @unique
+  id                  String   @id @default(uuid())
+  name                String
+  slug                String   @unique
   // IANA zone; the default for members who haven't set their own.
-  timezone        String   @default("UTC")
-  isActive        Boolean  @default(true)
+  timezone            String   @default("UTC")
+  isActive            Boolean  @default(true)
   // The company's email domain (e.g. "mindroots.com"), taken from the owner's email when the
   // workspace is created. When set, ONLY accounts on this domain can join — by invite, link or
   // auto-join (services/InvitationService.ts). Null only for legacy workspaces made with a
   // personal address.
-  emailDomain     String?
+  emailDomain         String?
   // Anyone signing in with an email on this domain joins as MEMBER without an invite.
   // Off by default; free-mail domains are refused (services/InvitationService.ts).
-  autoJoinDomain  String?
-  autoJoinEnabled Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  autoJoinDomain      String?
+  autoJoinEnabled     Boolean  @default(false)
+  // HR settings. The leave year starts on the 1st of this month (1 = January, 4 = April).
+  leaveYearStartMonth Int      @default(1)
+  // Days that are not working days for leave counting (0 = Sunday … 6 = Saturday).
+  weekendDays         Int[]    @default([0, 6])
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   memberships            OrganizationMembership[]
   teams                  Team[]
@@ -61,6 +68,21 @@ model Organization {
   calendarEntries        CalendarEntry[]
   calendarEntryAttendees CalendarEntryAttendee[]
   ApprovalRequest        ApprovalRequest[]
+
+  departments            Department[]
+  workLocations          WorkLocation[]
+  employees              EmployeeProfile[]
+  employeePersonal       EmployeePersonal[]
+  invitationTeams        InvitationTeam[]
+  tasks                  Task[]
+  taskComments           TaskComment[]
+  leaveTypes             LeaveType[]
+  leaveLedger            LeaveLedgerEntry[]
+  leaveRequests          LeaveRequest[]
+  policies               CompanyPolicy[]
+  policyAcknowledgements PolicyAcknowledgement[]
+  holidays               Holiday[]
+  notifications          Notification[]
 }
 
 model User {
@@ -105,6 +127,17 @@ model OrganizationMembership {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // HR records point at (organizationId, userId) — the person AS A MEMBER OF THIS COMPANY — so
+  // the database itself refuses a task, leave decision or notice for someone outside it.
+  employee               EmployeeProfile?
+  tasksAssigned          Task[]                  @relation("TaskAssignee")
+  tasksCreated           Task[]                  @relation("TaskCreator")
+  taskComments           TaskComment[]
+  leaveToApprove         LeaveRequest[]          @relation("LeaveApprover")
+  leaveDecided           LeaveRequest[]          @relation("LeaveDecider")
+  policyAcknowledgements PolicyAcknowledgement[]
+  notifications          Notification[]
+
   @@unique([organizationId, userId])
   @@index([userId])
 }
@@ -120,8 +153,13 @@ model Team {
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   members      TeamMembership[]
   conversation Conversation?
+  tasks        Task[]
+  invitations  InvitationTeam[]
 
   @@unique([organizationId, name])
+  // Target of the composite (organizationId, teamId) foreign keys: a row can only point at a team
+  // of its own company.
+  @@unique([organizationId, id])
   @@index([organizationId])
 }
 
@@ -179,12 +217,20 @@ model Invitation {
   acceptedAt     DateTime?
   acceptedById   String?
   revokedAt      DateTime?
+  // A joining link HR sends for one employee record: accepting it ties the signed-in account to
+  // that record (EmployeeProfile.userId) and puts them in the teams below. Always an email
+  // invite (single-use, the employee's work email).
+  employeeId     String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     EmployeeProfile? @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: NoAction)
+  teams        InvitationTeam[]
 
+  @@unique([organizationId, id])
   @@index([organizationId, createdAt])
+  @@index([organizationId, employeeId])
 }
 
 // Refresh-token sessions. Only the sha256 of the token is stored (utils/sessionToken.ts).
@@ -510,4 +556,462 @@ model ApprovalRequest {
 
   @@index([organizationId, requesterId, conversationId])
   @@index([organizationId, status, expiresAt])
+}
+
+// ─── HR: company, employees, tasks, leave, policies (docs/15_HR_DATA_MODEL.md) ─────────────
+//
+// Isolation rule for every model below: it has `organizationId`, every index starts with it, and
+// every reference to another company-owned row is a COMPOSITE foreign key that includes
+// organizationId — (organizationId, managerId) → EmployeeProfile(organizationId, id). Postgres
+// therefore rejects a manager, department, team, approver or assignee from another company, even
+// if application code had a bug. References to people go through OrganizationMembership
+// (organizationId, userId), so they must also be members of THIS company.
+// Composite references use onDelete NoAction: HR history is never silently cascaded away by
+// deleting one row — records are ended by status (exited, archived), not deleted. Deleting the
+// whole organization still cascades everything via each row's organization relation.
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+  CONSULTANT
+}
+
+enum EmployeeStatus {
+  // HR created the record and sent the joining link; the person hasn't signed in yet.
+  INVITED
+  ACTIVE
+  // Resigned or let go, still serving notice.
+  NOTICE
+  EXITED
+}
+
+// A department in the company tree ("Engineering" › "Platform"). Teams are working groups;
+// departments are the formal structure on the org chart.
+model Department {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  code           String?
+  parentId       String?
+  // The department's head (shown at its top in the org tree).
+  headId         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parent       Department?       @relation("DepartmentTree", fields: [organizationId, parentId], references: [organizationId, id], onDelete: NoAction)
+  children     Department[]      @relation("DepartmentTree")
+  head         EmployeeProfile?  @relation("DepartmentHead", fields: [organizationId, headId], references: [organizationId, id], onDelete: NoAction)
+  employees    EmployeeProfile[] @relation("EmployeeDepartment")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@index([organizationId, parentId])
+}
+
+// An office (or "Remote"). Its timezone is the default for people there; holidays can be
+// limited to one location.
+model WorkLocation {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  timezone       String   @default("UTC")
+  countryCode    String?
+  city           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees    EmployeeProfile[]
+  holidays     Holiday[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+// The company's record of one person: job, reporting line, dates. One per person per company.
+// It exists before the person has an account (status INVITED, userId null) so HR can send a
+// joining link for it; accepting the link sets userId. Everyone who joins a workspace gets one.
+// Tenure ("after one year") is always computed from joiningDate, never stored.
+model EmployeeProfile {
+  id              String         @id @default(uuid())
+  organizationId  String
+  // Set when the person joins; then (organizationId, userId) must be an OrganizationMembership.
+  userId          String?
+  // The company's employee ID ("EMP-0042"), given by HR. Unique within the company.
+  employeeCode    String?
+  // Official name and work email (the account's display name can differ).
+  firstName       String
+  lastName        String         @default("")
+  workEmail       String
+  designation     String?
+  departmentId    String?
+  managerId       String?
+  locationId      String?
+  employmentType  EmploymentType @default(FULL_TIME)
+  status          EmployeeStatus @default(ACTIVE)
+  joiningDate     DateTime       @db.Date
+  probationEndsOn DateTime?      @db.Date
+  confirmedOn     DateTime?      @db.Date
+  exitDate        DateTime?      @db.Date
+  exitReason      String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  organization  Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  membership    OrganizationMembership? @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: NoAction)
+  department    Department?             @relation("EmployeeDepartment", fields: [organizationId, departmentId], references: [organizationId, id], onDelete: NoAction)
+  manager       EmployeeProfile?        @relation("ReportingLine", fields: [organizationId, managerId], references: [organizationId, id], onDelete: NoAction)
+  reports       EmployeeProfile[]       @relation("ReportingLine")
+  location      WorkLocation?           @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: NoAction)
+  personal      EmployeePersonal?
+  headOf        Department[]            @relation("DepartmentHead")
+  invitations   Invitation[]
+  leaveLedger   LeaveLedgerEntry[]
+  leaveRequests LeaveRequest[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId])
+  @@unique([organizationId, employeeCode])
+  @@unique([organizationId, workEmail])
+  // The org tree: everyone reporting to one manager.
+  @@index([organizationId, managerId])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, status])
+}
+
+// Personal details the employee maintains themselves. Kept out of EmployeeProfile on purpose: the
+// org tree and people lists read EmployeeProfile for everyone, and this table is read only by the
+// person themselves and HR/admins — a broad query can't leak it by accident.
+model EmployeePersonal {
+  employeeId               String    @id
+  organizationId           String
+  phone                    String?
+  personalEmail            String?
+  dateOfBirth              DateTime? @db.Date
+  pronouns                 String?
+  bio                      String?
+  skills                   String[]  @default([])
+  currentAddress           String?
+  emergencyContactName     String?
+  emergencyContactPhone    String?
+  emergencyContactRelation String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     EmployeeProfile @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, employeeId])
+}
+
+// The teams a joining link puts the new employee in.
+model InvitationTeam {
+  id             String   @id @default(uuid())
+  organizationId String
+  invitationId   String
+  teamId         String
+  role           TeamRole @default(MEMBER)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitation   Invitation   @relation(fields: [organizationId, invitationId], references: [organizationId, id], onDelete: Cascade)
+  team         Team         @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([invitationId, teamId])
+  @@index([organizationId, teamId])
+}
+
+// ─── Tasks ──────────────────────────────────────────────────────────────────
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+// Work a manager or team lead gives someone. Marking it DONE notifies whoever assigned it and,
+// for a team task, the team (Notification rows + a socket push).
+model Task {
+  id              String       @id @default(uuid())
+  organizationId  String
+  title           String
+  description     String?
+  status          TaskStatus   @default(TODO)
+  priority        TaskPriority @default(MEDIUM)
+  assigneeUserId  String
+  createdByUserId String
+  // Optional: a team task is visible to that team.
+  teamId          String?
+  dueOn           DateTime?    @db.Date
+  completedAt     DateTime?
+  completionNote  String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignee     OrganizationMembership @relation("TaskAssignee", fields: [organizationId, assigneeUserId], references: [organizationId, userId], onDelete: NoAction)
+  createdBy    OrganizationMembership @relation("TaskCreator", fields: [organizationId, createdByUserId], references: [organizationId, userId], onDelete: NoAction)
+  team         Team?                  @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: NoAction)
+  comments     TaskComment[]
+
+  @@unique([organizationId, id])
+  // "My tasks", "tasks I gave", "the team's tasks" — each filtered by status.
+  @@index([organizationId, assigneeUserId, status])
+  @@index([organizationId, createdByUserId, status])
+  @@index([organizationId, teamId, status])
+}
+
+model TaskComment {
+  id             String   @id @default(uuid())
+  organizationId String
+  taskId         String
+  authorUserId   String
+  body           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  task         Task                   @relation(fields: [organizationId, taskId], references: [organizationId, id], onDelete: Cascade)
+  author       OrganizationMembership @relation(fields: [organizationId, authorUserId], references: [organizationId, userId], onDelete: NoAction)
+
+  @@index([organizationId, taskId, createdAt])
+}
+
+// ─── Leave ──────────────────────────────────────────────────────────────────
+
+enum LeaveAccrual {
+  // The whole yearly allowance is granted on the first day of the leave year.
+  YEARLY_UPFRONT
+  // allowance / 12 is granted each month (a scheduled job, idempotent per month).
+  MONTHLY
+  // Nothing automatic: HR grants it (e.g. comp-off).
+  MANUAL
+}
+
+// A kind of leave and its rules, set per company: "Casual leave, 12 days a year, after 3 months".
+model LeaveType {
+  id                 String           @id @default(uuid())
+  organizationId     String
+  name               String
+  // Short code shown on calendars ("CL", "SL", "EL").
+  code               String
+  color              String?
+  isPaid             Boolean          @default(true)
+  annualAllowance    Decimal          @default(0) @db.Decimal(6, 2)
+  accrual            LeaveAccrual     @default(YEARLY_UPFRONT)
+  // Eligibility: days since joining before it can be used ("after one year" = 365).
+  minTenureDays      Int              @default(0)
+  // Unused days carried into the next leave year, at most this many.
+  carryForwardMax    Decimal          @default(0) @db.Decimal(6, 2)
+  allowHalfDay       Boolean          @default(true)
+  allowNegative      Boolean          @default(false)
+  maxConsecutiveDays Int?
+  // Apply at least this many days ahead (0 = same day is fine).
+  noticeDays         Int              @default(0)
+  // Empty = every employment type.
+  employmentTypes    EmploymentType[] @default([])
+  archivedAt         DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ledger       LeaveLedgerEntry[]
+  requests     LeaveRequest[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+}
+
+enum LeaveLedgerKind {
+  GRANT
+  ACCRUAL
+  CARRY_FORWARD
+  ADJUSTMENT
+  USED
+  REVERSAL
+  EXPIRED
+}
+
+// Append-only leave balance ledger: a balance is SUM(days) for (employee, type, leaveYear); rows
+// are never edited, a mistake is fixed with an ADJUSTMENT or REVERSAL row. That keeps every
+// balance explainable ("why do I have 7.5 days?") and makes jobs safe to re-run: automatic rows
+// carry an idempotencyKey ("accrual:<type>:<employee>:2027-01"), unique per company.
+model LeaveLedgerEntry {
+  id              String          @id @default(uuid())
+  organizationId  String
+  employeeId      String
+  leaveTypeId     String
+  // The leave year the days belong to (the calendar year it starts in).
+  leaveYear       Int
+  kind            LeaveLedgerKind
+  // Signed: grants are positive, USED/EXPIRED negative.
+  days            Decimal         @db.Decimal(6, 2)
+  leaveRequestId  String?
+  note            String?
+  createdByUserId String?
+  idempotencyKey  String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     EmployeeProfile @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: NoAction)
+  leaveType    LeaveType       @relation(fields: [organizationId, leaveTypeId], references: [organizationId, id], onDelete: NoAction)
+  leaveRequest LeaveRequest?   @relation(fields: [organizationId, leaveRequestId], references: [organizationId, id], onDelete: NoAction)
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, employeeId, leaveTypeId, leaveYear])
+  @@index([organizationId, leaveRequestId])
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// A leave application. `days` is counted in code when applying (weekends and holidays excluded,
+// half days 0.5) and kept, so a later holiday change doesn't rewrite history. Approving writes a
+// USED ledger row; cancelling an approved leave writes a REVERSAL. Overlapping PENDING/APPROVED
+// requests for one employee are refused by a database exclusion constraint (see the migration).
+model LeaveRequest {
+  id              String             @id @default(uuid())
+  organizationId  String
+  employeeId      String
+  leaveTypeId     String
+  startDate       DateTime           @db.Date
+  endDate         DateTime           @db.Date
+  // Starts in the afternoon / ends at lunch.
+  startHalf       Boolean            @default(false)
+  endHalf         Boolean            @default(false)
+  days            Decimal            @db.Decimal(6, 2)
+  reason          String?
+  status          LeaveRequestStatus @default(PENDING)
+  // Who must decide: the employee's manager when it was applied (HR can decide any).
+  approverUserId  String?
+  decidedByUserId String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  cancelledAt     DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     EmployeeProfile         @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: NoAction)
+  leaveType    LeaveType               @relation(fields: [organizationId, leaveTypeId], references: [organizationId, id], onDelete: NoAction)
+  approver     OrganizationMembership? @relation("LeaveApprover", fields: [organizationId, approverUserId], references: [organizationId, userId], onDelete: NoAction)
+  decidedBy    OrganizationMembership? @relation("LeaveDecider", fields: [organizationId, decidedByUserId], references: [organizationId, userId], onDelete: NoAction)
+  ledger       LeaveLedgerEntry[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, employeeId, startDate])
+  // A manager's "waiting for me" list.
+  @@index([organizationId, approverUserId, status])
+  // The company calendar: who is off on which days.
+  @@index([organizationId, status, startDate])
+}
+
+// ─── Policies & company calendar ───────────────────────────────────────────
+
+enum PolicyStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// A company policy document (leave policy, code of conduct, WFH). Editing a published policy
+// bumps `version`; acknowledgements are per version, so people re-confirm a changed policy.
+model CompanyPolicy {
+  id                      String       @id @default(uuid())
+  organizationId          String
+  title                   String
+  category                String?
+  // Markdown, rendered as text (never raw HTML).
+  body                    String
+  version                 Int          @default(1)
+  status                  PolicyStatus @default(DRAFT)
+  requiresAcknowledgement Boolean      @default(false)
+  effectiveFrom           DateTime?    @db.Date
+  publishedAt             DateTime?
+  createdByUserId         String
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  acknowledgements PolicyAcknowledgement[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+}
+
+model PolicyAcknowledgement {
+  id             String   @id @default(uuid())
+  organizationId String
+  policyId       String
+  version        Int
+  userId         String
+  acknowledgedAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  policy       CompanyPolicy          @relation(fields: [organizationId, policyId], references: [organizationId, id], onDelete: Cascade)
+  member       OrganizationMembership @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: NoAction)
+
+  @@unique([policyId, version, userId])
+  @@index([organizationId, userId])
+}
+
+// A company holiday on the company calendar. locationId null = every office.
+model Holiday {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  date           DateTime @db.Date
+  locationId     String?
+  // Optional/restricted holiday: people may pick it instead of having it off for everyone.
+  isOptional     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     WorkLocation? @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: NoAction)
+
+  @@index([organizationId, date])
+}
+
+// ─── Notifications ─────────────────────────────────────────────────────────
+
+// The in-app bell: "Asha marked 'Q4 report' done", "Your leave was approved". Written by the
+// route that made the change, then pushed with emitToUsers.
+model Notification {
+  id             String    @id @default(uuid())
+  organizationId String
+  userId         String
+  // "task.assigned" | "task.done" | "leave.requested" | "leave.decided" | "policy.published" …
+  kind           String
+  title          String
+  body           String?
+  entityType     String?
+  entityId       String?
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  member       OrganizationMembership @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: NoAction)
+
+  @@index([organizationId, userId, readAt, createdAt])
 }

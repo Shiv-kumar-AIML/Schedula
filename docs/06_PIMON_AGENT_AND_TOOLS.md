@@ -96,6 +96,44 @@ prompt says only `find_meeting_slots` works out meeting times (D27).
 | `list_my_meetings` | READ | meetings | `GET /meetings?from&to` | Upcoming meetings, for "what's on tomorrow?" and for rescheduling |
 | `get_meeting` | READ | meetings | `GET /meetings/{id}` | Details, attendees, RSVPs, documents |
 
+### Built: company (HR step 1, D34)
+
+| Tool | Level | Category | API | Args → returns |
+|---|---|---|---|---|
+| `find_employees` | READ | company | `GET /employees?q=` | `query?` → job facts per person: employee ID, designation, department, office, manager, joining date, **time at the company (computed in code)**, joined yet or not, `isYou`. The directory never contains personal details, so Pimon can't reveal them |
+| `get_reporting_line` | READ | company | `GET /employees` | `employee_id?` (omit = the user) → managers up to the top, and direct reports |
+| `get_company_structure` | READ | company | `GET /company/departments`, `/company/locations` | → departments (inside, head, headcount) and offices |
+
+Planner keywords: employee, staff, designation, department, office, report(s/ing), manager, boss,
+CEO, HR, hierarchy, org, joined/joining, tenure, probation, kab, senior — not "who" (that stays
+with teams). Measured live (2026-12-22): "who reports to me?" failed until the directory search
+matched every word of a full name and the reporting line defaulted to the user.
+
+### Built: company changes (D35)
+
+Every one is CHANGE level with an `approval_action`: the handler only builds the API payload, the
+API checks it with the same zod schema as the manual route **and the user's own role**, the card's
+words are written by `api/src/services/HrApprovalActions.ts`, and it runs on Confirm.
+
+| Tool | Approval action | Code checks before proposing |
+|---|---|---|
+| `add_employee` | `employee.create` | the work email must appear in what the user wrote (never made up from a name); a joining day must be named (never "today" by default) |
+| `update_employee` | `employee.update` | at least one change; no reporting loops (API) |
+| `resend_joining_link` | `employee.resend_link` | only for someone not joined yet (API) |
+| `add_department` | `department.create` | unique name, parent and head in this company (API) |
+| `add_office` | `location.create` | unique name (API) |
+| `change_company_settings` | `company.settings` | something to change; month 1–12 (API) |
+| `create_team` (category teams) | `team.create` | members must be active members (API) |
+| `add_team_members` (category teams) | `team.add_members` | the user must be able to manage that team (API) |
+
+A joining link made on Confirm comes back once in the confirm response and shows on the card with
+Copy; it is never stored, so Pimon never sees it. The reply gate treats every tool with an
+`approval_action` as an action tool, and its done-claim check covers "created / sent / invited /
+updated". Measured live (2026-12-22): add Neha with email, date, department, manager and team →
+one correct card, Confirm → Invited with the link shown once; "add Arjun" without email/date →
+Pimon asked for both. A member asking for a department gets no card: the API refuses with its
+own reason, and if the model's reply is still untrue the gate answers with that reason in code.
+
 ### Planned: booking (Phase 3)
 
 | Tool | Level | Category | API | Notes |

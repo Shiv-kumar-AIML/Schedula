@@ -25,6 +25,7 @@ is **Built** (in the code today) or **Planned**.
 | 12 | [Decisions](12_DECISIONS.md) | what was decided, when and why; open questions |
 | 13 | [Local development](13_LOCAL_DEVELOPMENT.md) | running everything, env variables, tests |
 | 14 | [Team chat](14_TEAM_CHAT.md) | team channels, direct messages, groups, files, realtime |
+| 15 | [HR data model](15_HR_DATA_MODEL.md) | company isolation, employees & org tree, joining link, tasks, leave ledger, policies, holidays |
 
 Related:
 - [`../CLAUDE.md`](../CLAUDE.md) has the coding rules every change follows.

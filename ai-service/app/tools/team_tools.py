@@ -33,7 +33,12 @@ class SearchMembersArgs(BaseModel):
 
 
 async def _list_teams(ctx: ToolContext, args: ListTeamsArgs) -> Any:
-    return await ctx.client.list_teams(mine=args.mine)
+    key = f"list_teams:{args.mine}"
+    if key in ctx.seen:
+        return {**ctx.seen[key], "note": ALREADY_LOOKED_UP}
+    result = await ctx.client.list_teams(mine=args.mine)
+    ctx.seen[key] = result
+    return result
 
 
 async def _get_team(ctx: ToolContext, args: GetTeamArgs) -> Any:

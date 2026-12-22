@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { authLimiter } from '../../middleware/rateLimiters';
 import { startSession } from '../../services/SessionService';
+import { announceJoin } from '../../services/EmployeeService';
 import { recordAuditEvent } from '../../services/AuditEventService';
 import { InvitationError, acceptInvitation, autoJoinByDomain } from '../../services/InvitationService';
 import { OAUTH_COOKIE, readFlow, startFlow, upsertUserFromProfile } from '../../services/oauth/OAuthService';
@@ -76,8 +77,10 @@ const callback = (slug: ProviderSlug) => async (req: Request, res: Response) => 
     if (result.joined && result.organizationId) {
       req.user = { id: result.user.id, organizationId: result.organizationId, role: 'MEMBER', source: 'manual' };
       await recordAuditEvent(req, { action: 'member.joined', entityType: 'User', entityId: result.user.id, metadata: { via: flow.invite ? 'invite' : 'domain' } });
+      void announceJoin(result.organizationId, result.user.id);
     }
-    return res.redirect(webUrl(result.organizationId ? '/app' : '/onboarding'));
+    // Someone who just joined goes through the three welcome steps first (they can skip them).
+    return res.redirect(webUrl(!result.organizationId ? '/onboarding' : result.joined ? '/app/welcome' : '/app'));
   } catch (error) {
     if (error instanceof InvitationError) return res.redirect(inviteRedirect(error.code.toLowerCase()));
     console.error(`OAuth callback failed (${slug}):`, error instanceof Error ? error.message : error);

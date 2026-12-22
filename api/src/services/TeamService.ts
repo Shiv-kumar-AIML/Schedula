@@ -94,7 +94,8 @@ export const getTeam = async (organizationId: string, teamId: string) => {
 
 /** Workspace managers manage every team; a team's LEADs manage their own team. */
 export const canManageTeam = async (actor: { id: string; role: OrganizationRole }, teamId: string) => {
-  if (actor.role === 'OWNER' || actor.role === 'ADMIN' || actor.role === 'MANAGER') return true;
+  // HR places people into teams (joining links), so HR manages team membership too.
+  if (actor.role === 'OWNER' || actor.role === 'ADMIN' || actor.role === 'HR' || actor.role === 'MANAGER') return true;
   const membership = await prisma.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId: actor.id } }, select: { role: true } });
   return membership?.role === 'LEAD';
 };

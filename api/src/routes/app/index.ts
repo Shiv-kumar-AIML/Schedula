@@ -15,6 +15,9 @@ import calendarRoutes from './calendar';
 import calendarEntryRoutes from './calendarEntries';
 import approvalRoutes from './approvals';
 import peopleRoutes from './people';
+import employeeRoutes from './employees';
+import companyRoutes from './company';
+import notificationRoutes from './notifications';
 
 // Everything the web app (and Pimon, via the internal key) calls lives under /api/app.
 const router = express.Router();
@@ -42,5 +45,8 @@ router.use('/calendar/entries', authenticateUser, calendarEntryRoutes);
 router.use('/calendar', authenticateUser, calendarRoutes);
 router.use('/people', authenticateUser, peopleRoutes);
 router.use('/approvals', authenticateUser, approvalRoutes);
+router.use('/employees', authenticateUser, employeeRoutes);
+router.use('/company', authenticateUser, companyRoutes);
+router.use('/notifications', authenticateUser, notificationRoutes);
 
 export default router;

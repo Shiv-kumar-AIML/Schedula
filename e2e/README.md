@@ -13,9 +13,10 @@ npm run cleanup
 | Suite | What it proves |
 |---|---|
 | `api.mjs` | Sign-in, CSRF, refresh rotation, logout, onboarding, invites (link, email, revoke, reuse), roles and owner protection, teams as groups (leads, leave, cross-workspace 404), removal and return, workspace switching, Pimon over the API (tenant isolation), service-key checks, our side of Google OAuth |
-| `pimon.mjs [runs]` | Pimon's truthfulness with the real model, repeated: real teams via tools, follow-ups looked up (no invented names), exact name matching, never claims a booking, Hinglish, unknown people |
+| `pimon.mjs [runs]` | Pimon's truthfulness with the real model, repeated: real teams via tools, follow-ups looked up (no invented names), exact name matching, never claims a booking, Hinglish, unknown people, a company question answered from the employee records |
 | `ui.cjs` | Every page on desktop and phone (no sideways scroll, no JS errors), dev sign-in, teams, people, invite validation, team chat, Pimon chat with tool chips, phone menu, sign out |
 | `chat.mjs` | Company-domain lock (personal email, outside invites, forwarded links), team channels, live push over Socket.IO, unread/read, typing, replies, reactions, edit/delete rights, history paging, files (type by content, cross-company 404), direct messages, groups, losing access when removed from a team, socket refuses strangers and other websites |
+| `hr.mjs` | HR onboarding: company setup (offices, departments, loops, settings), add employee + joining link (domain, duplicates, case-insensitive IDs), resend/cancel, the link's welcome preview, someone else can't use it, joining lands in the team, single use, notifications, personal-detail privacy, reporting loops, and another company seeing none of it |
 | `scale.mjs` | Two API instances behind one Redis (start `api-2` first: `docker compose -f docker-compose.local.yml --profile scale up -d api-2`): a session works on both, presence and live messages cross instances, one rate-limit budget, offline only when the last tab anywhere closes |
 
 Run them after each phase before moving on. `api.mjs` expects a clean slate (run cleanup first).

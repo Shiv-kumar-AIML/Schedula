@@ -14,7 +14,9 @@ const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Pimon = lazy(() => import('@/pages/Pimon'))
 const Teams = lazy(() => import('@/pages/Teams'))
 const TeamDetail = lazy(() => import('@/pages/TeamDetail'))
-const Members = lazy(() => import('@/pages/Members'))
+const People = lazy(() => import('@/pages/People'))
+const Welcome = lazy(() => import('@/pages/Welcome'))
+const CompanySetup = lazy(() => import('@/pages/CompanySetup'))
 const Chat = lazy(() => import('@/pages/Chat'))
 const Calendar = lazy(() => import('@/pages/Calendar'))
 const ComingSoon = lazy(() => import('@/pages/ComingSoon'))
@@ -66,12 +68,14 @@ export default function App() {
             <Route path="/sign-up" element={<PublicOnly><DevSignUp /></PublicOnly>} />
             <Route path="/onboarding" element={<RequireOnboarding><Onboarding /></RequireOnboarding>} />
             <Route path="/invite/:token" element={<InviteAccept />} />
+            <Route path="/app/welcome" element={<RequireWorkspace><Welcome /></RequireWorkspace>} />
             <Route path="/app" element={<RequireWorkspace><DashboardLayout /></RequireWorkspace>}>
               <Route index element={<Dashboard />} />
               <Route path="pimon" element={<Pimon />} />
               <Route path="teams" element={<Teams />} />
               <Route path="teams/:id" element={<TeamDetail />} />
-              <Route path="people" element={<Members />} />
+              <Route path="people" element={<People />} />
+              <Route path="company/setup" element={<CompanySetup />} />
               <Route path="calendar" element={<Calendar />} />
               <Route path="chat" element={<Chat />} />
               <Route path="chat/:conversationId" element={<Chat />} />

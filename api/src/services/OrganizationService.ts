@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { Prisma } from '@prisma/client';
+import { ensureEmployeeProfile } from './EmployeeService';
 
 export const slugify = (name: string): string =>
   name
@@ -14,11 +15,11 @@ export const uniqueSlug = (name: string): string => `${slugify(name)}-${crypto.r
 
 // Creates an organization with its first member as OWNER — the one way an organization is
 // born (sign-up today; "create another organization" later).
-export const createOrganizationWithOwner = (
+export const createOrganizationWithOwner = async (
   tx: Prisma.TransactionClient,
   input: { name: string; timezone: string; ownerUserId: string; emailDomain: string | null },
-) =>
-  tx.organization.create({
+) => {
+  const organization = await tx.organization.create({
     data: {
       name: input.name,
       slug: uniqueSlug(input.name),
@@ -27,6 +28,11 @@ export const createOrganizationWithOwner = (
       memberships: { create: { userId: input.ownerUserId, role: 'OWNER' } },
     },
   });
+  // The owner is the company's first employee (top of the org chart until HR says otherwise).
+  const owner = await tx.user.findUniqueOrThrow({ where: { id: input.ownerUserId }, select: { id: true, email: true, firstName: true, lastName: true } });
+  await ensureEmployeeProfile(tx, organization.id, owner);
+  return organization;
+};
 
 export const isValidTimeZone = (zone: string): boolean => {
   try {

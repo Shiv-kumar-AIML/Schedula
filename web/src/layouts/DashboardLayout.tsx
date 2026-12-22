@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import Wordmark from '@/components/shared/Wordmark'
 import ChatRealtime from '@/components/chat/ChatRealtime'
 import ThemeToggle from '@/components/shared/ThemeToggle'
+import NotificationBell from '@/components/shared/NotificationBell'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme'
 import { totalUnread, useChatStore } from '@/store/useChatStore'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -150,8 +151,9 @@ function UserBlock({ onLogout }: { onLogout: () => void }) {
 function Sidebar({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   return (
     <nav className="flex h-full flex-col gap-1 p-3" aria-label="Main">
-      <div className="mb-4 px-2 py-1.5">
+      <div className="mb-4 flex items-center justify-between py-1.5 pl-2">
         <Wordmark small to="/app" />
+        <NotificationBell />
       </div>
       <div className="mb-4">
         <WorkspaceBlock />
@@ -210,7 +212,8 @@ export default function DashboardLayout() {
             {mobileUnread > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-brand ring-2 ring-sidebar" />}
           </Button>
           <span className="truncate text-sm font-bold">{me?.organization?.name}</span>
-          <ThemeToggle className="ml-auto" />
+          <NotificationBell className="ml-auto" />
+          <ThemeToggle />
           <Avatar className="size-8">
             {me?.user.avatarUrl && <AvatarImage src={me.user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
             <AvatarFallback className="text-xs font-bold text-primary-foreground" style={{ background: avatarColor(name) }}>
@@ -220,7 +223,8 @@ export default function DashboardLayout() {
         </header>
 
         <main className={fullBleed ? 'h-[calc(100dvh-3.5rem)] min-h-0 flex-none overflow-hidden md:h-dvh' : 'flex-1 px-4 py-6 md:px-10 md:py-10'}>
-          <Outlet />
+          {/* Keyed by workspace: switching workspaces remounts the page, so nothing shows the old one's data. */}
+          <Outlet key={me?.organization?.id ?? 'none'} />
         </main>
       </div>
     </div>
