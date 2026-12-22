@@ -291,6 +291,13 @@ def test_a_time_must_come_from_the_user():
     )  # picking an offered slot
     assert not time_was_given("kal <person> ke saath meeting rakhni hai", "")
     assert not time_was_given("set up a meeting with <person> tomorrow", "Hi! How can I help?")
+    offered = "1. 4:30 pm – 5:15 pm\n2. 6 pm – 6:45 pm"
+    assert time_was_given("pehla wala", offered)
+    assert time_was_given("2", offered)
+    assert time_was_given("ok book it", offered)
+    # A new request after a reply that listed times is not a pick (the agenda said "2 pm – 3 pm").
+    assert not time_was_given("add a lunch block tomorrow", "Tomorrow: Standup 2 pm – 3 pm")
+    assert not time_was_given("also put a busy block for my dentist appointment on friday please", offered)
 
 
 async def test_no_proposal_without_a_time(actor):

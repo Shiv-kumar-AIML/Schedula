@@ -1,3 +1,4 @@
+import { z } from 'zod';
 /**
  * Meeting-slot finder (docs/06_PIMON_AGENT_AND_TOOLS.md, "Scheduling logic").
  *
@@ -156,7 +157,20 @@ export function zonedToUtc(year: number, month: number, day: number, hour: numbe
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-function parseDate(value: string): [number, number, number] {
+/** True for a real calendar day in YYYY-MM-DD ("2026-02-31" and month 00 are not). */
+export const isCalendarDay = (value: string) => {
+  try {
+    parseDate(value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The one zod schema for a "YYYY-MM-DD" day in a body or query. */
+export const daySchema = z.string().refine(isCalendarDay, 'Use a real date as YYYY-MM-DD');
+
+export function parseDate(value: string): [number, number, number] {
   const m = DATE_RE.exec(value);
   if (!m) throw new RangeError(`Invalid date "${value}", expected YYYY-MM-DD`);
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];

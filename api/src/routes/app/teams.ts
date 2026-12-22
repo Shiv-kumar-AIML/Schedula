@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { recordAuditEvent } from '../../services/AuditEventService';
 import { canManageTeam, getTeam, listTeams } from '../../services/TeamService';
-import { notifyTeamChannelChanged, teamMemberIds } from '../../services/ChatService';
+import { notifyTeamChannelChanged, removeStoredFiles, teamAttachmentKeys, teamMemberIds } from '../../services/ChatService';
 
 // Teams are small groups inside the workspace, like chat groups. Anyone can start one (they
 // become its LEAD); LEADs and workspace managers manage it; anyone can leave.
@@ -216,7 +216,9 @@ router.delete('/:id', async (req, res) => {
     if (!(await canManageTeam(req.user!, team.id))) return notAllowed(res);
     // Read who was in it first: deleting the team deletes its channel.
     const formerMembers = await teamMemberIds(team.id).catch(() => [] as string[]);
+    const files = await teamAttachmentKeys(req.user!.organizationId, team.id);
     await prisma.team.delete({ where: { id: team.id } });
+    void removeStoredFiles(files);
     await recordAuditEvent(req, { action: 'team.deleted', entityType: 'Team', entityId: team.id, metadata: { name: team.name } });
     void notifyTeamChannelChanged(req.user!.organizationId, team.id, formerMembers);
     return res.json({ ok: true });

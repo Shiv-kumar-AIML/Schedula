@@ -57,6 +57,9 @@ async function* readFrames(response: Response): AsyncGenerator<PimonStreamFrame>
   }
 }
 
+/** Bumped on every send and conversation switch; a stream only writes while it owns the latest turn. */
+let turn = 0
+
 export const usePimonStore = create<PimonState>((set, get) => ({
   conversations: [],
   activeConversationId: null,
@@ -85,16 +88,22 @@ export const usePimonStore = create<PimonState>((set, get) => ({
   },
 
   openConversation: async (id) => {
-    set({ activeConversationId: id, messages: [], streamingText: '', activity: [], error: null, approvals: [] })
+    // Switching away from a reply that is still streaming: stop applying its frames here.
+    turn += 1
+    set({ activeConversationId: id, messages: [], streamingText: '', progressLabel: null, activity: [], error: null, approvals: [], sending: false })
     if (!id) return
-    const [{ data }, approvals] = await Promise.all([
-      api.get<PimonMessage[]>(`/ai/conversations/${encodeURIComponent(id)}/messages`),
-      api
-        .get<{ approvals: PimonApproval[] }>('/approvals', { params: { conversationId: id } })
-        .then((r) => r.data.approvals)
-        .catch(() => [] as PimonApproval[]),
-    ])
-    if (get().activeConversationId === id) set({ messages: data, approvals })
+    try {
+      const [{ data }, approvals] = await Promise.all([
+        api.get<PimonMessage[]>(`/ai/conversations/${encodeURIComponent(id)}/messages`),
+        api
+          .get<{ approvals: PimonApproval[] }>('/approvals', { params: { conversationId: id } })
+          .then((r) => r.data.approvals)
+          .catch(() => [] as PimonApproval[]),
+      ])
+      if (get().activeConversationId === id) set({ messages: data, approvals })
+    } catch {
+      if (get().activeConversationId === id) set({ error: 'This conversation could not be loaded.' })
+    }
   },
 
   decide: async (id, decision) => {
@@ -122,6 +131,10 @@ export const usePimonStore = create<PimonState>((set, get) => ({
       created_at: new Date().toISOString(),
     }
     set((s) => ({ sending: true, error: null, streamingText: '', progressLabel: 'Thinking…', activity: [], messages: [...s.messages, optimistic] }))
+    const myTurn = ++turn
+    // Frames of this reply only apply while the person is still looking at it.
+    const live = () => turn === myTurn
+    let finished = false
 
     try {
       const body = { conversationId: get().activeConversationId, message }
@@ -134,6 +147,7 @@ export const usePimonStore = create<PimonState>((set, get) => ({
       }
 
       for await (const frame of readFrames(response)) {
+        if (!live()) break
         switch (frame.type) {
           case 'conversation_id':
             set({ activeConversationId: frame.conversationId })
@@ -165,6 +179,7 @@ export const usePimonStore = create<PimonState>((set, get) => ({
             })
             break
           case 'done':
+            finished = true
             set((s) => ({
               messages: [...s.messages, { ...frame.message, tools: s.activity.map((a) => ({ ...a, done: true })) }],
               streamingText: '',
@@ -173,15 +188,18 @@ export const usePimonStore = create<PimonState>((set, get) => ({
             }))
             break
           case 'error':
-            set({ error: frame.message })
+            finished = true
+            set({ error: frame.message, streamingText: '' })
             break
         }
       }
       get().loadConversations().catch(() => {})
+      // The connection closed before the reply was complete: don't leave half a reply on screen.
+      if (live() && !finished) set({ streamingText: '', activity: [], error: 'The reply was cut off. Please try again.' })
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : 'Pimon could not answer right now.' })
+      if (live()) set({ streamingText: '', error: err instanceof Error ? err.message : 'Pimon could not answer right now.' })
     } finally {
-      set({ sending: false, progressLabel: null })
+      if (live()) set({ sending: false, progressLabel: null })
     }
   },
 }))

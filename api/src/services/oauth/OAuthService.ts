@@ -57,7 +57,7 @@ export const startFlow = (config: ProviderConfig, invite: string | null) => {
 export const readFlow = (cookie: unknown, provider: ProviderSlug, returnedState: unknown): OAuthFlowState | null => {
   if (typeof cookie !== 'string' || typeof returnedState !== 'string') return null;
   try {
-    const flow = jwt.verify(cookie, secret()) as OAuthFlowState;
+    const flow = jwt.verify(cookie, secret(), { algorithms: ['HS256'] }) as OAuthFlowState;
     if (flow.provider !== provider) return null;
     const a = Buffer.from(flow.state);
     const b = Buffer.from(returnedState);
@@ -89,6 +89,9 @@ export const upsertUserFromProfile = async (
     select: { userId: true, refreshTokenEnc: true },
   });
 
+  // Linking by email is only safe when the provider proved the address; the route refuses
+  // unverified profiles, and this re-checks so no other caller can link an account by email.
+  if (!existingAccount && !profile.emailVerified) throw new Error('Refusing to link an unverified email');
   let user =
     (existingAccount && (await tx.user.findUnique({ where: { id: existingAccount.userId } }))) ||
     (await tx.user.findUnique({ where: { email: profile.email } }));

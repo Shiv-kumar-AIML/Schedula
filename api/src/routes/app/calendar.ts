@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { calendarLimiter } from '../../middleware/rateLimiters';
 import { availabilityFor, myCalendarStatus, myEvents, peopleIn, DEFAULT_WORKING_HOURS } from '../../services/calendar/CalendarService';
-import { dayRangeInZone, findSlots } from '../../services/SchedulingService';
+import { dayRangeInZone, daySchema, findSlots } from '../../services/SchedulingService';
 import { entriesInvolving, toEvent } from '../../services/CalendarEntryService';
 import { isValidTimeZone } from '../../services/OrganizationService';
 
@@ -21,7 +21,7 @@ const MAX_EVENT_RANGE_DAYS = 42;
 const MAX_PEOPLE = 20;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)');
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const day = daySchema;
 const uuid = z.string().uuid('Invalid user ID format');
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 

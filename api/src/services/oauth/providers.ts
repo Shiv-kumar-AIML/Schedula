@@ -38,7 +38,7 @@ export interface ProviderConfig {
 }
 
 const getJson = async (url: string, accessToken: string): Promise<Record<string, unknown>> => {
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`Profile request failed (${response.status})`);
   return (await response.json()) as Record<string, unknown>;
 };
@@ -93,12 +93,15 @@ export const providerConfig = (slug: ProviderSlug): ProviderConfig => {
     extraAuthorizeParams: { response_mode: 'query', prompt: 'select_account' },
     fetchProfile: async (accessToken) => {
       const p = await getJson('https://graph.microsoft.com/v1.0/me', accessToken);
-      const email = (str(p.mail) || str(p.userPrincipalName)).toLowerCase();
+      // Only the userPrincipalName is proven: it must sit on a domain the tenant has verified (or be
+      // the personal Microsoft account's own address). `mail` is a free-text field any tenant admin
+      // can set to someone else's address ("nOAuth"), so it is never used to identify a person.
+      // Guest UPNs (`…#EXT#@…`) are not real addresses and are refused.
+      const email = str(p.userPrincipalName).toLowerCase();
       return {
         providerAccountId: str(p.id),
         email,
-        // Microsoft accounts are verified by the identity provider itself.
-        emailVerified: email.includes('@'),
+        emailVerified: isMicrosoftVerifiedEmail(email),
         firstName: str(p.givenName) || str(p.displayName) || email.split('@')[0] || 'there',
         lastName: str(p.surname),
         avatarUrl: null,
@@ -106,6 +109,10 @@ export const providerConfig = (slug: ProviderSlug): ProviderConfig => {
     },
   };
 };
+
+/** A UPN that is a plain address on a tenant-verified domain. */
+export const isMicrosoftVerifiedEmail = (upn: string) =>
+  /^[^\s@#]+@[^\s@#]+\.[^\s@#]+$/.test(upn);
 
 export const isProviderConfigured = (slug: ProviderSlug) => {
   const c = providerConfig(slug);
@@ -130,6 +137,7 @@ export const exchangeCode = async (config: ProviderConfig, code: string, codeVer
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
+    signal: AbortSignal.timeout(10_000),
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok || typeof data.access_token !== 'string') {

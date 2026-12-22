@@ -45,10 +45,18 @@ api.interceptors.response.use(
 
     if (error.response?.status === 401 && original && !original._retry && !isAuthCall) {
       original._retry = true
-      if (await refreshSession()) return api(original)
-      // A /me probe on app start just means "not signed in" — no redirect.
-      if (!url.endsWith('/auth/me') && !isPublicPath(window.location.pathname)) {
-        window.location.assign('/sign-in')
+      const refreshed = await refreshSession()
+      // Even when our refresh lost, another tab may have just rotated the session: the cookies are
+      // shared, so the request is tried once more before signing out.
+      try {
+        return await api(original)
+      } catch (retryError) {
+        const signedOut = !refreshed && (retryError as AxiosError).response?.status === 401
+        // A /me probe on app start just means "not signed in" — no redirect.
+        if (signedOut && !url.endsWith('/auth/me') && !isPublicPath(window.location.pathname)) {
+          window.location.assign('/sign-in')
+        }
+        return Promise.reject(retryError)
       }
     }
     // Signed in but not in a workspace (or just removed from it): finish onboarding first.

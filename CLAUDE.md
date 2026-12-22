@@ -15,7 +15,10 @@ file current: when a new convention is agreed, add it here.
 - **Pimon never bypasses permissions.** The internal key only proves the caller is ai-service.
   `authenticateUser` (`api/src/middleware/auth.ts`) re-checks an active membership for the
   `X-User-Id` / `X-Organization-Id` pair on every request, exactly as it does for a browser.
-  New routes get the same middleware. Never add an "internal-only shortcut" route.
+  New routes get the same middleware. Never add an "internal-only shortcut" route. With the
+  internal key the API allows only reads plus `POST /approvals` (and the two POST searches,
+  `/calendar/availability|slots`) — `PIMON_WRITE_ALLOWLIST` in `middleware/auth.ts`. Don't widen it;
+  API tests that write use `sessionHeaders()`, not `pimonHeaders()`.
 - **Tenant scoping everywhere.** Every query on organization-owned data filters by
   `req.user.organizationId` (API) or the `Actor` (ai-service). An id from another organization
   reads as **404**, never 403, so ids can't be probed.
@@ -52,7 +55,7 @@ file current: when a new convention is agreed, add it here.
 - Compare the internal key in constant time only: `isValidInternalServiceKey()` in the API and
   `hmac.compare_digest` in ai-service. Never use `===`.
 - Streaming: ai-service emits SSE `data: {json}` frames (`user_message`, `content`, `tool_start`,
-  `tool_end`, `reset`, `done`, `error`). The API prepends `conversation_id` and pipes the rest.
+  `tool_end`, `approval_required`, `reset`, `done`, `error`). The API prepends `conversation_id` and pipes the rest.
   Document any new frame type in `web/src/types/pimon.ts`.
 
 # Pimon rules
@@ -69,7 +72,10 @@ file current: when a new convention is agreed, add it here.
 - **Checks in code, not prose** (after ai-tradesman's ask gate). `agent/reply_gate.py` checks every
   final reply once per turn: a promise without the action tool, "added/on your calendar" while a
   proposal waits for Confirm, or a quoted internal note → one more round; a second untrue draft is
-  replaced by a reply written from the proposal's summary. Tool results steer with `next_step`
+  replaced by a reply written in code (`honest_replacement`: the proposal's summary, or "nothing
+  has been added yet"). Only a call that really created a proposal counts as acting, the
+  done-claim check runs even when no action tool was offered, and a tool not offered this round
+  is never executed. Tool results steer with `next_step`
   (e.g. someone not in the workspace: say so once, carry on without them), repeated lookups in a
   turn return the earlier answer (`ToolContext.seen`), and a time is only proposed when the user
   gave or picked one (`time_was_given`). When a measured failure repeats, add a check here rather
@@ -136,10 +142,13 @@ file current: when a new convention is agreed, add it here.
   `.tile-1`…`.tile-4` — never name a class `block-*` (Tailwind v4). Pressable things lift slightly
   on hover (`.bento-press`, built into `<Button>`). No solid offset "block" shadows
   (`shadow-[0_Npx_0_…]`) — that was the old Desk look. Unread counts are `brand-soft`/`brand-text`.
-- **The Pimon orb** (`components/pimon/orb/`) is the brand's one big visual. Always render it
-  through `LazyOrb`, so three.js stays out of the main bundle and there is a still fallback for
-  no-WebGL. It is the design's glossy sphere (indigo body, violet and cyan lights, white highlight; `orbShader.ts`); its colour and motion come from `moods.ts`. Map Pimon's state to a mood,
-  and don't add ad-hoc colours. `ring` adds the orbit ring in a 4:3 box (the Pimon page's empty state).
+- **Pimon is a character** (D31, `components/pimon/orb/`): a 3D jelly-glass bubble with a face
+  (eyes, smile, pink cheeks), two small hands and two feet — the owner's reference image. It is the
+  brand's one big visual. Always render it through `LazyOrb` in a **square** box, so three.js stays
+  out of the main bundle and there is a still CSS fallback for no-WebGL. Body shading is
+  `pimonShader.ts`; colour and motion per state come from `moods.ts` (map Pimon's state to a
+  mood, don't add ad-hoc colours). It waves hello when it appears, when pointed at and when a
+  task is `done`; otherwise it only breathes, blinks and rocks while searching.
 - **Motion:** only one orchestrated moment per page (the landing hero demo). Elsewhere, animate only
   in response to the user or Pimon's state. No fade-up on every section and no hover bounce on
   every card. Every animation must respect `prefers-reduced-motion`.

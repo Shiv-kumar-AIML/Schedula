@@ -1,11 +1,11 @@
 import request from 'supertest';
-import { prismaMock, resetPrismaMock, activeMembership, pimonHeaders, OTHER_USER_ID, USER_ID } from '../prismaMock';
+import { prismaMock, resetPrismaMock, activeMembership, sessionHeaders, OTHER_USER_ID, USER_ID } from '../prismaMock';
 
 jest.mock('../../src/lib/prisma', () => ({ prisma: require('../prismaMock').prismaMock }));
 
 import app from '../../src/index';
 
-const patch = (userId: string, body: object) => request(app).patch(`/api/app/members/${userId}`).set(pimonHeaders()).send(body);
+const patch = (userId: string, body: object) => request(app).patch(`/api/app/members/${userId}`).set(sessionHeaders()).send(body);
 
 beforeEach(() => resetPrismaMock());
 
@@ -61,7 +61,7 @@ describe('GET /api/app/members?withTeams=true', () => {
       { role: 'MEMBER', user: user(OTHER_USER_ID, 'Raj') },
     ]);
     prismaMock.teamMembership.findMany.mockResolvedValue([{ userId: USER_ID, team: { id: 't1', name: 'AI Team' } }]);
-    const res = await request(app).get('/api/app/members?withTeams=true').set(pimonHeaders());
+    const res = await request(app).get('/api/app/members?withTeams=true').set(sessionHeaders());
     expect(res.status).toBe(200);
     expect(res.body.members.map((m: { teams: unknown[] }) => m.teams)).toEqual([[{ id: 't1', name: 'AI Team' }], []]);
     const where = prismaMock.teamMembership.findMany.mock.calls[0][0].where;
@@ -72,14 +72,14 @@ describe('GET /api/app/members?withTeams=true', () => {
   it('leaves teams out unless asked', async () => {
     prismaMock.organizationMembership.findUnique.mockResolvedValueOnce(activeMembership('MEMBER'));
     prismaMock.organizationMembership.findMany.mockResolvedValue([{ role: 'OWNER', user: user(USER_ID, 'Olivia') }]);
-    const res = await request(app).get('/api/app/members').set(pimonHeaders());
+    const res = await request(app).get('/api/app/members').set(sessionHeaders());
     expect(res.body.members[0].teams).toBeUndefined();
     expect(prismaMock.teamMembership.findMany).not.toHaveBeenCalled();
   });
 
   it('rejects a bad flag', async () => {
     prismaMock.organizationMembership.findUnique.mockResolvedValueOnce(activeMembership('MEMBER'));
-    const res = await request(app).get('/api/app/members?withTeams=yes').set(pimonHeaders());
+    const res = await request(app).get('/api/app/members?withTeams=yes').set(sessionHeaders());
     expect(res.status).toBe(400);
   });
 });

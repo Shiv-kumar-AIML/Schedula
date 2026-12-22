@@ -88,6 +88,11 @@
   --block-4: rgba(124, 58, 237, 0.09);
   --glow: rgba(91, 91, 246, 0.22);
   /* Faces and team squares (white initials on them), the design's four avatar colours. */
+  /* Pimon the character (D31): same in both modes. Used by the still fallback; the 3D colours live in moods.ts. */
+  --pimon-top: #8eeadf;
+  --pimon-bottom: #c9a9f6;
+  --pimon-ink: #262838;
+  --pimon-cheek: #ff8fb8;
   --avatar-1: #4f46e5;
   --avatar-2: #db2777;
   --avatar-3: #059669;

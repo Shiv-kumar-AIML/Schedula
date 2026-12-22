@@ -35,7 +35,7 @@ function Welcome({ name, mood, onPick }: { name: string; mood: PimonMood; onPick
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className={cn('mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-4 py-6 text-center', '[@media(max-height:760px)]:py-3')}>
-        <LazyOrb mood={mood} ring className="aspect-[4/3] h-[clamp(6.5rem,26vh,16rem)] w-auto max-w-full shrink-0" />
+        <LazyOrb mood={mood} className="aspect-square h-[clamp(6.5rem,26vh,15rem)] w-auto max-w-full shrink-0" />
         <p className="-mt-1 text-sm font-semibold text-brand-text">Hi {name} 👋</p>
         <h1 className={cn('mt-1 text-3xl md:text-4xl', '[@media(max-height:760px)]:text-2xl [@media(max-height:760px)]:md:text-3xl')}>What can Pimon do for you?</h1>
         <p className={cn('mt-2 max-w-md text-muted-foreground', '[@media(max-height:760px)]:mt-1 [@media(max-height:760px)]:text-sm')}>

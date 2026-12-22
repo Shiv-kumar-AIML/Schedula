@@ -24,7 +24,7 @@ export const signAccessToken = (payload: AccessTokenPayload): string =>
 
 export const verifyAccessToken = (token: string): AccessTokenPayload | null => {
   try {
-    const decoded = jwt.verify(token, jwtSecret());
+    const decoded = jwt.verify(token, jwtSecret(), { algorithms: ['HS256'] });
     if (typeof decoded !== 'object' || typeof decoded.sub !== 'string') return null;
     if (decoded.org !== null && typeof decoded.org !== 'string') return null;
     return { sub: decoded.sub, org: decoded.org };

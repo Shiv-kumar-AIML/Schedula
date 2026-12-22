@@ -129,3 +129,21 @@ describe('GET /api/app/auth/google/callback', () => {
     expect(res.headers.location).toBe('http://web.test/sign-in?error=consent_denied');
   });
 });
+
+describe('Microsoft profile (nOAuth)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { providerConfig, isMicrosoftVerifiedEmail } = require('../../src/services/oauth/providers');
+
+  it('identifies the person by the tenant-verified UPN, never by the free-text mail field', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { id: 'ms-1', mail: 'victim@company.com', userPrincipalName: 'Eve@Attacker.com', givenName: 'Eve' }));
+    const profile = await providerConfig('microsoft').fetchProfile('at');
+    expect(profile.email).toBe('eve@attacker.com');
+    expect(profile.emailVerified).toBe(true);
+  });
+
+  it('treats guest UPNs as unverified', () => {
+    expect(isMicrosoftVerifiedEmail('victim_company.com#ext#@attacker.onmicrosoft.com')).toBe(false);
+    expect(isMicrosoftVerifiedEmail('')).toBe(false);
+    expect(isMicrosoftVerifiedEmail('asha@mindroots.com')).toBe(true);
+  });
+});

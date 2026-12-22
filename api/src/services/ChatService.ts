@@ -513,3 +513,19 @@ export const notifyTeamChannelChanged = async (organizationId: string, teamId: s
     console.error('Team channel notification failed (non-fatal):', error);
   }
 };
+
+/**
+ * The stored files of a team's channel. Deleting the team cascades their rows in the database,
+ * but not the bytes in storage — read the keys first, then remove the files once the delete has
+ * succeeded (removeStoredFiles), so a deleted team's content doesn't stay on disk.
+ */
+export const teamAttachmentKeys = async (organizationId: string, teamId: string) =>
+  (
+    await prisma.messageAttachment.findMany({
+      where: { organizationId, conversation: { teamId } },
+      select: { storageKey: true },
+    })
+  ).map((a) => a.storageKey);
+
+export const removeStoredFiles = (keys: string[]) =>
+  Promise.all(keys.map((key) => deleteFile(key).catch((err) => console.error('Failed to delete chat file:', err))));

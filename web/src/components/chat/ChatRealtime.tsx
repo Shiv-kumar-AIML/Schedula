@@ -30,10 +30,18 @@ export default function ChatRealtime() {
   const email = me?.user.email ?? ''
   const avatarUrl = me?.user.avatarUrl ?? null
 
+  // A profile edit only updates how you appear; it must not wipe the chat state or reconnect.
+  // (Effects run in order, so the connection effect below reads the current profile.)
+  const profile = useRef({ name, email, avatarUrl })
+  useEffect(() => {
+    profile.current = { name, email, avatarUrl }
+    if (userId && useChatStore.getState().myId === userId) useChatStore.setState({ meProfile: { userId, name, email, avatarUrl } })
+  }, [userId, name, email, avatarUrl])
+
   useEffect(() => {
     if (!userId || !organizationId) return
     const store = useChatStore.getState()
-    store.reset({ userId, name, email, avatarUrl })
+    store.reset({ userId, ...profile.current })
     void store.loadConversations().catch(() => {})
 
     let connectedBefore = false
@@ -68,7 +76,7 @@ export default function ChatRealtime() {
       },
     )
     return disconnect
-  }, [userId, organizationId, name, email, avatarUrl])
+  }, [userId, organizationId])
 
   return null
 }

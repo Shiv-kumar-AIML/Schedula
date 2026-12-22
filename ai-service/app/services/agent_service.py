@@ -28,7 +28,7 @@ from app.agent.policies import (
     requires_approval,
     runs_in_parallel,
 )
-from app.agent.reply_gate import DONE_NUDGE, check_reply
+from app.agent.reply_gate import GENERIC_REPLY, check_reply, honest_replacement
 from app.agent.tool_planner import requires_lookup, select_tools
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -52,11 +52,12 @@ logger = get_logger(__name__)
 APPROVAL_KEY = "_approval"
 
 
-async def execute_tool(ctx: ToolContext, call: ToolCall) -> Any:
+async def execute_tool(ctx: ToolContext, call: ToolCall, allowed: set[str] | None = None) -> Any:
     """Run one model-requested tool call. Never raises: every failure becomes a result the
-    model can read and explain."""
+    model can read and explain. `allowed` = the tools offered this round: a model naming any
+    other registered tool (or any tool on the no-tools final round) gets "unknown tool"."""
     tool = get_tool(call.name)
-    if tool is None:
+    if tool is None or (allowed is not None and call.name not in allowed):
         return {"error": f"Unknown tool '{call.name}'."}
     if requires_approval(tool.level) and not tool.approval_action:
         return {"error": APPROVAL_NOT_AVAILABLE}
@@ -123,7 +124,8 @@ class AgentService:
         trace: list[dict[str, Any]] = []
         tokens_total = 0
         offered_names = {t.name for t in tools}
-        called: set[str] = set()
+        # Action tools whose call really created a proposal this turn (failed calls don't count).
+        proposed: set[str] = set()
         # The reply gate (agent/reply_gate.py) gets one chance per turn to send a reply back.
         gate_used = False
         # The code-written summary of the last change proposed this turn (for the honest fallback).
@@ -146,15 +148,16 @@ class AgentService:
             tokens_total += result.tokens_used or 0
 
             if not result.tool_calls:
-                verdict = check_reply(result.content, offered_names, called) if offered else None
-                if verdict == DONE_NUDGE and gate_used and proposed_summary:
-                    # The second draft still says it's saved while it waits for Confirm: send a
-                    # reply written by code from the proposal itself, which can't be untrue.
+                round_offered = offered_names if offered else set()
+                verdict = check_reply(result.content, round_offered, proposed)
+                if verdict and gate_used:
+                    # The second draft is still untrue: send a reply written in code instead
+                    # (from the proposal itself when there is one), which can't claim anything
+                    # that didn't happen.
+                    logger.info("Reply gate replaced a second untrue draft: %s", verdict[:60])
                     if streamed_text:
                         yield {"type": "reset"}
-                    honest = (
-                        f"Ready for your OK: {proposed_summary}. Press **Confirm** on the card to save it."
-                    )
+                    honest = honest_replacement(verdict, result.content, proposed_summary)
                     yield {"type": "content", "delta": honest}
                     result = LLMResult(content=honest, model=result.model, tokens_used=result.tokens_used)
                     verdict = None
@@ -186,9 +189,9 @@ class AgentService:
             messages.append(assistant_msg)
             trace.append(assistant_msg)
 
+            round_allowed = offered_names if offered else set()
             for call in result.tool_calls:
-                tool = get_tool(call.name)
-                called.add(call.name)
+                tool = get_tool(call.name) if call.name in round_allowed else None
                 yield {
                     "type": "tool_start",
                     "name": call.name,
@@ -199,16 +202,33 @@ class AgentService:
                 (t := get_tool(c.name)) is not None and runs_in_parallel(t.level) for c in result.tool_calls
             )
             if parallel:
-                outputs = await asyncio.gather(*(execute_tool(ctx, c) for c in result.tool_calls))
+                outputs = await asyncio.gather(
+                    *(execute_tool(ctx, c, round_allowed) for c in result.tool_calls)
+                )
             else:
-                outputs = [await execute_tool(ctx, c) for c in result.tool_calls]
+                outputs = [await execute_tool(ctx, c, round_allowed) for c in result.tool_calls]
 
             for call, output in zip(result.tool_calls, outputs, strict=True):
                 if isinstance(output, dict) and APPROVAL_KEY in output:
                     approval = output.pop(APPROVAL_KEY)
+                    proposed.add(call.name)
                     proposed_summary = approval.get("summary") or proposed_summary
                     yield {"type": "approval_required", "approval": approval}
                 tool_msg = tool_result_message(call.id, output)
                 messages.append(tool_msg)
                 trace.append({**tool_msg, "name": call.name})
                 yield {"type": "tool_end", "name": call.name}
+
+        # Out of rounds while the model still asked for tools (some providers ignore tools=None on
+        # the last round). End the turn honestly instead of without a reply: a waiting proposal is
+        # described from its own summary, otherwise say it couldn't be finished.
+        logger.warning("Agent loop ran out of rounds with tool calls pending")
+        honest = honest_replacement("", None, proposed_summary) if proposed_summary else GENERIC_REPLY
+        yield {"type": "content", "delta": honest}
+        yield {
+            "type": "done",
+            "content": honest,
+            "model": None,
+            "tokens_used": tokens_total or None,
+            "trace": trace,
+        }

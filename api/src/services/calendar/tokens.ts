@@ -39,7 +39,13 @@ const refreshOnce = async (account: ConnectedAccount): Promise<string> => {
   const release = await tryLock(`lock:token:${account.id}`, LOCK_TTL_MS).catch(() => async () => undefined);
   if (release) {
     try {
-      return await refreshAccount(account);
+      // Re-read under the lock: another instance may have refreshed (and, for Microsoft, rotated the
+      // refresh token) since the caller loaded this row. Refreshing with that stale token would be
+      // refused and wrongly mark the calendar revoked.
+      const current = await prisma.connectedAccount.findUnique({ where: { id: account.id } });
+      if (!current || current.status !== 'active') throw new CalendarAuthError('This calendar needs to be reconnected.');
+      if (current.expiresAt && current.expiresAt.getTime() - SKEW_MS > Date.now()) return decryptSecret(current.accessTokenEnc);
+      return await refreshAccount(current);
     } finally {
       await release();
     }

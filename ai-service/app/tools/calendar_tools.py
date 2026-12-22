@@ -227,11 +227,35 @@ NO_TIME_GIVEN = (
 )
 
 
+# Picking one of the times Pimon just offered: "the first one", "2nd", "that works", "pehla wala",
+# "haan", "ok book it". Only a short message counts — "add a lunch block tomorrow" after a reply
+# that happened to list "2 pm – 3 pm" is a new request, not a pick.
+_PICK = re.compile(
+    r"\b(first|second|third|last|1st|2nd|3rd|that one|this one|that works|works for me|sounds good|"
+    r"go with|pick|option|slot|yes|yeah|yep|ok|okay|sure|confirm|book it|do it|perfect|fine|"
+    r"pehl[aie]|pahl[aie]|dusr[aie]|doosr[aie]|teesr[aie]|wal[aie]|haan|ha|han|theek|thik|kar do|kr do)\b"
+    r"|^\s*[1-9]\s*$",
+    re.IGNORECASE,
+)
+_PICK_MAX_WORDS = 8
+
+
+def picked_offered_time(user_message: str, last_reply: str) -> bool:
+    """True when Pimon's last reply offered times and this message is a short pick of one."""
+    text = user_message.strip()
+    return bool(
+        text
+        and _TIME_GIVEN.search(last_reply)
+        and len(text.split()) <= _PICK_MAX_WORDS
+        and _PICK.search(text)
+    )
+
+
 def time_was_given(user_message: str, last_reply: str) -> bool:
-    """True when this turn's message names a time, or the user is answering a reply of Pimon's that
-    offered times ("the first one", "pehla wala"). Measured: asked "kal <person> ke saath meeting",
-    the model once proposed a time nobody picked."""
-    return bool(_TIME_GIVEN.search(user_message) or (_TIME_GIVEN.search(last_reply) and user_message.strip()))
+    """True when this turn's message names a time, or the user is picking one of the times Pimon's
+    last reply offered ("the first one", "pehla wala"). Measured: asked "kal <person> ke saath
+    meeting", the model once proposed a time nobody picked."""
+    return bool(_TIME_GIVEN.search(user_message) or picked_offered_time(user_message, last_reply))
 
 
 async def _propose_entry(ctx: ToolContext, args: AddToCalendarArgs) -> dict[str, Any]:

@@ -1,6 +1,6 @@
 import { Readable } from 'stream';
 import request from 'supertest';
-import { prismaMock, resetPrismaMock, activeMembership, pimonHeaders, OTHER_USER_ID, ORG_ID, TEAM_ID, USER_ID } from '../prismaMock';
+import { prismaMock, resetPrismaMock, activeMembership, sessionHeaders, OTHER_USER_ID, ORG_ID, TEAM_ID, USER_ID } from '../prismaMock';
 
 jest.mock('../../src/lib/prisma', () => ({ prisma: require('../prismaMock').prismaMock }));
 // Nothing touches disk: uploads and downloads go through these stand-ins.
@@ -74,7 +74,7 @@ beforeEach(() => {
 describe('conversation access is scoped to the workspace and membership', () => {
   it("reads another workspace's conversation as not found and scopes the lookup by organization", async () => {
     prismaMock.conversation.findFirst.mockResolvedValue(null);
-    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(sessionHeaders());
     expect(res.status).toBe(404);
     expect(prismaMock.conversation.findFirst.mock.calls[0][0].where).toMatchObject({ id: CONVERSATION_ID, organizationId: ORG_ID });
     expect(prismaMock.message.findMany).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe('conversation access is scoped to the workspace and membership', () => 
   it('hides a team channel from someone who is not in the team', async () => {
     prismaMock.conversation.findFirst.mockResolvedValue(conversation('TEAM'));
     prismaMock.teamMembership.findUnique.mockResolvedValue(null);
-    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(sessionHeaders());
     expect(res.status).toBe(404);
     expect(prismaMock.teamMembership.findUnique.mock.calls[0][0].where).toEqual({ teamId_userId: { teamId: TEAM_ID, userId: USER_ID } });
   });
@@ -91,21 +91,21 @@ describe('conversation access is scoped to the workspace and membership', () => 
   it.each(['DIRECT', 'GROUP'] as const)('hides a %s conversation the user was never a member of', async (kind) => {
     prismaMock.conversation.findFirst.mockResolvedValue(conversation(kind));
     prismaMock.conversationMember.findUnique.mockResolvedValue(null);
-    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(sessionHeaders());
     expect(res.status).toBe(404);
   });
 
   it.each(['DIRECT', 'GROUP'] as const)('hides a %s conversation the user has left', async (kind) => {
     prismaMock.conversation.findFirst.mockResolvedValue(conversation(kind));
     prismaMock.conversationMember.findUnique.mockResolvedValue({ leftAt: new Date() });
-    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(sessionHeaders());
     expect(res.status).toBe(404);
   });
 
   it('lets a team member read the team channel', async () => {
     canAccess('TEAM');
     prismaMock.message.findMany.mockResolvedValue([messageRow()]);
-    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(sessionHeaders());
     expect(res.status).toBe(200);
     expect(res.body.messages).toHaveLength(1);
     expect(res.body.hasMore).toBe(false);
@@ -114,19 +114,19 @@ describe('conversation access is scoped to the workspace and membership', () => 
 
 describe('ids are validated', () => {
   it('rejects a conversation id that is not a UUID', async () => {
-    const res = await request(app).get('/api/app/chat/conversations/not-a-uuid').set(pimonHeaders());
+    const res = await request(app).get('/api/app/chat/conversations/not-a-uuid').set(sessionHeaders());
     expect(res.status).toBe(400);
     expect(prismaMock.conversation.findFirst).not.toHaveBeenCalled();
   });
 
   it('rejects a message id that is not a UUID', async () => {
-    const res = await request(app).patch('/api/app/chat/messages/123').set(pimonHeaders()).send({ body: 'edit' });
+    const res = await request(app).patch('/api/app/chat/messages/123').set(sessionHeaders()).send({ body: 'edit' });
     expect(res.status).toBe(400);
     expect(prismaMock.message.findFirst).not.toHaveBeenCalled();
   });
 
   it('rejects an attachment id that is not a UUID', async () => {
-    const res = await request(app).get('/api/app/chat/attachments/xyz').set(pimonHeaders());
+    const res = await request(app).get('/api/app/chat/attachments/xyz').set(sessionHeaders());
     expect(res.status).toBe(400);
     expect(prismaMock.messageAttachment.findFirst).not.toHaveBeenCalled();
   });
@@ -134,7 +134,7 @@ describe('ids are validated', () => {
 
 describe('POST /api/app/chat/conversations/:id/messages', () => {
   const send = (body: Record<string, unknown>) =>
-    request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(pimonHeaders()).send(body);
+    request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/messages`).set(sessionHeaders()).send(body);
 
   it('refuses an empty message with no attachments', async () => {
     canAccess();
@@ -186,7 +186,7 @@ describe('POST /api/app/chat/conversations/:id/messages', () => {
 
 describe('reactions', () => {
   it('refuses something that is not a single emoji', async () => {
-    const res = await request(app).post(`/api/app/chat/messages/${MESSAGE_ID}/reactions`).set(pimonHeaders()).send({ emoji: 'lol' });
+    const res = await request(app).post(`/api/app/chat/messages/${MESSAGE_ID}/reactions`).set(sessionHeaders()).send({ emoji: 'lol' });
     expect(res.status).toBe(400);
     expect(prismaMock.messageReaction.create).not.toHaveBeenCalled();
   });
@@ -197,7 +197,7 @@ describe('reactions', () => {
     prismaMock.messageReaction.findUnique.mockResolvedValue(null);
     prismaMock.messageReaction.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ emoji: '👍', userId: USER_ID }]);
     prismaMock.messageReaction.create.mockResolvedValue({});
-    const res = await request(app).post(`/api/app/chat/messages/${MESSAGE_ID}/reactions`).set(pimonHeaders()).send({ emoji: '👍' });
+    const res = await request(app).post(`/api/app/chat/messages/${MESSAGE_ID}/reactions`).set(sessionHeaders()).send({ emoji: '👍' });
     expect(res.status).toBe(200);
     expect(res.body.reactions).toEqual([{ emoji: '👍', count: 1, userIds: [USER_ID] }]);
     expect(prismaMock.messageReaction.create.mock.calls[0][0].data).toEqual({ messageId: MESSAGE_ID, userId: USER_ID, emoji: '👍' });
@@ -205,7 +205,7 @@ describe('reactions', () => {
 });
 
 describe('POST /api/app/chat/conversations/direct', () => {
-  const openDirect = (userId: string) => request(app).post('/api/app/chat/conversations/direct').set(pimonHeaders()).send({ userId });
+  const openDirect = (userId: string) => request(app).post('/api/app/chat/conversations/direct').set(sessionHeaders()).send({ userId });
 
   it('refuses a conversation with yourself', async () => {
     const res = await openDirect(USER_ID);
@@ -252,21 +252,21 @@ describe('POST /api/app/chat/conversations/direct', () => {
 describe('group-only actions', () => {
   it.each(['DIRECT', 'TEAM'] as const)('refuses renaming a %s conversation', async (kind) => {
     canAccess(kind);
-    const res = await request(app).patch(`/api/app/chat/conversations/${CONVERSATION_ID}`).set(pimonHeaders()).send({ title: 'New name' });
+    const res = await request(app).patch(`/api/app/chat/conversations/${CONVERSATION_ID}`).set(sessionHeaders()).send({ title: 'New name' });
     expect(res.status).toBe(400);
     expect(prismaMock.conversation.update).not.toHaveBeenCalled();
   });
 
   it.each(['DIRECT', 'TEAM'] as const)('refuses adding people to a %s conversation', async (kind) => {
     canAccess(kind);
-    const res = await request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/members`).set(pimonHeaders()).send({ userIds: [THIRD_USER_ID] });
+    const res = await request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/members`).set(sessionHeaders()).send({ userIds: [THIRD_USER_ID] });
     expect(res.status).toBe(400);
     expect(prismaMock.conversationMember.upsert).not.toHaveBeenCalled();
   });
 
   it.each(['DIRECT', 'TEAM'] as const)('refuses leaving a %s conversation', async (kind) => {
     canAccess(kind);
-    const res = await request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/leave`).set(pimonHeaders());
+    const res = await request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/leave`).set(sessionHeaders());
     expect(res.status).toBe(400);
     expect(prismaMock.conversationMember.update).not.toHaveBeenCalled();
   });
@@ -279,7 +279,7 @@ describe('group-only actions', () => {
     prismaMock.conversationMember.findMany.mockResolvedValue(
       [USER_ID, THIRD_USER_ID].map((userId) => ({ userId, lastReadAt: null, leftAt: null, user: { ...person(userId), isActive: true } })),
     );
-    const res = await request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/members`).set(pimonHeaders()).send({ userIds: [THIRD_USER_ID] });
+    const res = await request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/members`).set(sessionHeaders()).send({ userIds: [THIRD_USER_ID] });
     expect(res.status).toBe(200);
     expect(prismaMock.conversationMember.upsert.mock.calls[0][0].create).toEqual({ conversationId: CONVERSATION_ID, userId: THIRD_USER_ID });
     expect(res.body.members.map((m: { userId: string }) => m.userId)).toEqual([USER_ID, THIRD_USER_ID]);
@@ -290,7 +290,7 @@ describe('editing and deleting messages', () => {
   it("refuses editing someone else's message", async () => {
     messageBy(OTHER_USER_ID);
     canAccess();
-    const res = await request(app).patch(`/api/app/chat/messages/${MESSAGE_ID}`).set(pimonHeaders()).send({ body: 'changed' });
+    const res = await request(app).patch(`/api/app/chat/messages/${MESSAGE_ID}`).set(sessionHeaders()).send({ body: 'changed' });
     expect(res.status).toBe(403);
     expect(prismaMock.message.update).not.toHaveBeenCalled();
     expect(prismaMock.message.findFirst.mock.calls[0][0].where).toEqual({ id: MESSAGE_ID, organizationId: ORG_ID });
@@ -301,7 +301,7 @@ describe('editing and deleting messages', () => {
     canAccess();
     prismaMock.message.findFirst.mockResolvedValueOnce(null); // refreshLastMessage
     prismaMock.message.findUniqueOrThrow.mockResolvedValue(messageRow({ body: 'changed', editedAt: new Date() }));
-    const res = await request(app).patch(`/api/app/chat/messages/${MESSAGE_ID}`).set(pimonHeaders()).send({ body: 'changed' });
+    const res = await request(app).patch(`/api/app/chat/messages/${MESSAGE_ID}`).set(sessionHeaders()).send({ body: 'changed' });
     expect(res.status).toBe(200);
     expect(prismaMock.message.update.mock.calls[0][0]).toMatchObject({ where: { id: MESSAGE_ID }, data: { body: 'changed' } });
   });
@@ -309,7 +309,7 @@ describe('editing and deleting messages', () => {
   it("refuses a regular member deleting someone else's message", async () => {
     messageBy(OTHER_USER_ID);
     canAccess();
-    const res = await request(app).delete(`/api/app/chat/messages/${MESSAGE_ID}`).set(pimonHeaders());
+    const res = await request(app).delete(`/api/app/chat/messages/${MESSAGE_ID}`).set(sessionHeaders());
     expect(res.status).toBe(403);
     expect(prismaMock.message.update).not.toHaveBeenCalled();
   });
@@ -321,7 +321,7 @@ describe('editing and deleting messages', () => {
     prismaMock.message.findFirst.mockResolvedValueOnce(null); // refreshLastMessage
     prismaMock.messageAttachment.findMany.mockResolvedValue([]);
     prismaMock.message.findUniqueOrThrow.mockResolvedValue(messageRow({ author: person(OTHER_USER_ID, 'Suraj'), body: '', deletedAt: new Date() }));
-    const res = await request(app).delete(`/api/app/chat/messages/${MESSAGE_ID}`).set(pimonHeaders());
+    const res = await request(app).delete(`/api/app/chat/messages/${MESSAGE_ID}`).set(sessionHeaders());
     expect(res.status).toBe(200);
     expect(res.body.message.deleted).toBe(true);
     expect(prismaMock.message.update.mock.calls[0][0]).toMatchObject({ where: { id: MESSAGE_ID }, data: { body: '' } });
@@ -330,7 +330,7 @@ describe('editing and deleting messages', () => {
 
 describe('file uploads', () => {
   const upload = (bytes: Buffer, filename: string) =>
-    request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/attachments`).set(pimonHeaders()).attach('file', bytes, filename);
+    request(app).post(`/api/app/chat/conversations/${CONVERSATION_ID}/attachments`).set(sessionHeaders()).attach('file', bytes, filename);
 
   it('refuses a file whose bytes are not an allowed type, whatever its name', async () => {
     canAccess();
@@ -374,7 +374,7 @@ describe('file uploads', () => {
 describe('GET /api/app/chat/attachments/:id', () => {
   it('reads a file from another workspace as not found', async () => {
     prismaMock.messageAttachment.findFirst.mockResolvedValue(null);
-    const res = await request(app).get(`/api/app/chat/attachments/${ATTACHMENT_ID}`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/attachments/${ATTACHMENT_ID}`).set(sessionHeaders());
     expect(res.status).toBe(404);
     expect(prismaMock.messageAttachment.findFirst.mock.calls[0][0].where).toEqual({ id: ATTACHMENT_ID, organizationId: ORG_ID });
     expect(openFile).not.toHaveBeenCalled();
@@ -386,7 +386,7 @@ describe('GET /api/app/chat/attachments/:id', () => {
       conversationId: CONVERSATION_ID, messageId: null, uploadedById: OTHER_USER_ID,
       fileName: 'draft.png', mimeType: 'image/png', sizeBytes: PNG_1X1.length, storageKey: `${ORG_ID}/k`,
     });
-    const res = await request(app).get(`/api/app/chat/attachments/${ATTACHMENT_ID}`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/attachments/${ATTACHMENT_ID}`).set(sessionHeaders());
     expect(res.status).toBe(404);
     expect(openFile).not.toHaveBeenCalled();
   });
@@ -398,7 +398,7 @@ describe('GET /api/app/chat/attachments/:id', () => {
       fileName: 'pixel.png', mimeType: 'image/png', sizeBytes: PNG_1X1.length, storageKey: `${ORG_ID}/k`,
     });
     (openFile as jest.Mock).mockReturnValue(Readable.from([PNG_1X1]));
-    const res = await request(app).get(`/api/app/chat/attachments/${ATTACHMENT_ID}`).set(pimonHeaders());
+    const res = await request(app).get(`/api/app/chat/attachments/${ATTACHMENT_ID}`).set(sessionHeaders());
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('image/png');
     expect(res.headers['x-content-type-options']).toBe('nosniff');

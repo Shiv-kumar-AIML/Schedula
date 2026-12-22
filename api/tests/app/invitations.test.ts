@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { prismaMock, resetPrismaMock, activeMembership, pimonHeaders, ORG_ID, USER_ID } from '../prismaMock';
+import { prismaMock, resetPrismaMock, activeMembership, sessionHeaders, ORG_ID, USER_ID } from '../prismaMock';
 
 jest.mock('../../src/lib/prisma', () => ({ prisma: require('../prismaMock').prismaMock }));
 
@@ -23,7 +23,7 @@ describe('POST /api/app/invitations', () => {
     prismaMock.organizationMembership.findUnique.mockResolvedValue(activeMembership('ADMIN'));
     prismaMock.invitation.create.mockImplementation(({ data }) => ({ id: 'i1', email: data.email, role: data.role, expiresAt: data.expiresAt, createdAt: new Date() }));
 
-    const res = await request(app).post('/api/app/invitations').set(pimonHeaders()).send({});
+    const res = await request(app).post('/api/app/invitations').set(sessionHeaders()).send({});
     expect(res.status).toBe(201);
     expect(res.body.url).toMatch(/^http:\/\/web\.test\/invite\/[A-Za-z0-9_-]{43}$/);
     // Only the hash is stored.
@@ -33,13 +33,13 @@ describe('POST /api/app/invitations', () => {
 
   it('refuses members', async () => {
     prismaMock.organizationMembership.findUnique.mockResolvedValue(activeMembership('MEMBER'));
-    const res = await request(app).post('/api/app/invitations').set(pimonHeaders()).send({});
+    const res = await request(app).post('/api/app/invitations').set(sessionHeaders()).send({});
     expect(res.status).toBe(403);
   });
 
   it('only lets the owner invite admins', async () => {
     prismaMock.organizationMembership.findUnique.mockResolvedValue(activeMembership('ADMIN'));
-    const res = await request(app).post('/api/app/invitations').set(pimonHeaders()).send({ role: 'ADMIN' });
+    const res = await request(app).post('/api/app/invitations').set(sessionHeaders()).send({ role: 'ADMIN' });
     expect(res.status).toBe(403);
   });
 });

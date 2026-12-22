@@ -113,3 +113,68 @@ def test_more_ways_of_saying_it_is_saved_and_thinking_out_loud():
     assert (
         check_reply("The user's request was to add a busy block.", OFFERED, {"add_to_calendar"}) == LEAK_NUDGE
     )
+
+
+# --- Audit fixes (2026-12-21) ------------------------------------------------------------------
+
+
+def test_a_done_claim_is_caught_even_when_the_action_tool_was_not_offered():
+    # "haan kar do" matches no planner keyword, so add_to_calendar isn't offered — still untrue.
+    from app.agent.reply_gate import FALSE_DONE_NUDGE
+
+    assert check_reply("Done, I've added it to your calendar.", {"find_people"}, set()) == FALSE_DONE_NUDGE
+    assert check_reply("Meeting add kar diya hai.", set(), set()) == FALSE_DONE_NUDGE
+
+
+def test_a_failed_action_call_does_not_count_as_acting():
+    # proposed is empty: the add_to_calendar call errored (no time given), so nothing waits for Confirm.
+    assert check_reply("It has been added to your calendar.", OFFERED, set()) == PROMISE_NUDGE
+
+
+async def test_a_second_untrue_promise_is_replaced_and_never_sent(actor):
+    from app.agent.reply_gate import NOTHING_ADDED_REPLY
+
+    requests, http = approvals_api()
+    llm = ScriptedLLM(
+        LLMResult(content="I've added lunch to your calendar.", model="m"),
+        LLMResult(content="Lunch has been added to your calendar!", model="m"),
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+    events = await collect(agent.run(actor, "conv-1", [], "add lunch tomorrow 1 pm"))
+    assert events[-1]["content"] == NOTHING_ADDED_REPLY
+    assert events[-2] == {"type": "content", "delta": NOTHING_ADDED_REPLY}
+
+
+async def test_a_second_leaking_draft_is_cleaned(actor):
+    requests, http = approvals_api()
+    llm = ScriptedLLM(
+        LLMResult(content="Say so once: <person> is not here.", model="m"),
+        LLMResult(content="<person> isn't in this workspace. Never look them up again.", model="m"),
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+    events = await collect(agent.run(actor, "conv-1", [], "who is <person>"))
+    assert events[-1]["content"] == "<person> isn't in this workspace."
+
+
+async def test_a_tool_that_was_not_offered_is_not_run(actor):
+    from app.services.agent_service import execute_tool
+    from app.tools.base import ToolContext
+
+    call = ToolCall(id="c1", name="add_to_calendar", arguments="{}")
+    ctx = ToolContext(actor=actor, client=None, user_message="hi")
+    assert "Unknown tool" in (await execute_tool(ctx, call, {"find_people"}))["error"]
+
+
+async def test_running_out_of_rounds_still_ends_the_turn(actor, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "MAX_TOOL_ROUNDS", 1)
+    requests, http = approvals_api()
+    looping = [ToolCall(id=f"c{i}", name="find_people", arguments='{"query": "<person>"}') for i in range(2)]
+    llm = ScriptedLLM(
+        LLMResult(content="", tool_calls=[looping[0]]),
+        LLMResult(content="", tool_calls=[looping[1]]),  # ignores tools=None on the last round
+    )
+    agent = AgentService(llm=llm, client_factory=lambda a, cid: BusinessClient(a, cid, http_client=http))
+    events = await collect(agent.run(actor, "conv-1", [], "find <person>"))
+    assert events[-1]["type"] == "done" and events[-1]["content"]

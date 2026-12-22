@@ -7,6 +7,9 @@ import { isValidInternalServiceKey } from '../utils/internalServiceKey';
 // later, genuinely separate identical action isn't deduplicated.
 const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 
+/** Responses worth replaying: the request was decided (done, or refused for a lasting reason). */
+export const isReplayable = (status: number) => status < 500 && status !== 429 && status !== 401 && status !== 408;
+
 /**
  * Replay protection for Pimon's writes: when ai-service sends `X-Idempotency-Key`, a
  * retried request with the SAME key gets the ORIGINAL stored response instead of running
@@ -50,20 +53,20 @@ export const idempotency = async (req: Request, res: Response, next: NextFunctio
     // past an uncommitted record. A storage failure never fails the primary response.
     const originalJson = res.json.bind(res);
     res.json = ((body: unknown) => {
+      // A transient failure (5xx, rate limit, auth) is not an answer to replay: the retry the
+      // key exists for must be able to run the request again.
+      if (!isReplayable(res.statusCode)) return originalJson(body);
+      const record = {
+        userId,
+        organizationId,
+        requestHash,
+        responseStatus: res.statusCode,
+        responseBody: (body ?? null) as object,
+        expiresAt: new Date(Date.now() + IDEMPOTENCY_TTL_MS),
+      };
       prisma.idempotencyKey
-        .upsert({
-          where: { id: idempotencyKey },
-          create: {
-            id: idempotencyKey,
-            userId,
-            organizationId,
-            requestHash,
-            responseStatus: res.statusCode,
-            responseBody: (body ?? null) as object,
-            expiresAt: new Date(Date.now() + IDEMPOTENCY_TTL_MS),
-          },
-          update: {},
-        })
+        // An expired record under the same key is replaced, not kept.
+        .upsert({ where: { id: idempotencyKey }, create: { id: idempotencyKey, ...record }, update: record })
         .catch((err) => console.error('Failed to persist idempotency key (non-fatal):', err))
         .then(() => originalJson(body));
       return res;

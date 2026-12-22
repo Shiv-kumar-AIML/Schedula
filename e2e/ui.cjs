@@ -121,7 +121,9 @@ const check = (name, ok, detail = '') => {
     check('calendar: filtering to all-day hides the meeting', (await d.getByRole('button', { name: /^UI suite review/ }).count()) === 0)
     await d.getByRole('radio', { name: /All events/ }).click()
     await d.getByRole('button', { name: 'Month', exact: true }).click()
-    check('calendar: month view lists the meeting', (await d.getByRole('button', { name: /^UI suite review/ }).count()) > 0)
+    // The month loads a wider range: wait for it instead of counting the instant after the click.
+    const monthChip = await d.getByRole('button', { name: /^UI suite review/ }).first().waitFor({ timeout: 8000 }).then(() => true, () => false)
+    check('calendar: month view lists the meeting', monthChip)
     check('calendar: Find a time sits beside the calendar', await d.locator('section[aria-label="Find a time"]').getByRole('button', { name: /Find times/ }).isVisible())
     await d.getByRole('button', { name: /Calendar settings/ }).click()
     await d.locator('[role=dialog]').getByText(/save working hours/i).waitFor({ timeout: 5000 }).catch(() => {})

@@ -87,3 +87,25 @@ describe('sessions without a workspace', () => {
     expect(res.body.code).toBe('NO_WORKSPACE');
   });
 });
+
+describe('authenticateUser — Pimon can only propose changes', () => {
+  it.each([
+    ['post', '/api/app/calendar/entries'],
+    ['delete', '/api/app/teams/00000000-0000-4000-8000-000000000001'],
+    ['patch', '/api/app/profile'],
+    ['post', '/api/app/approvals/00000000-0000-4000-8000-000000000001/approve'],
+  ] as const)('refuses %s %s with the internal key, before touching the database', async (method, path) => {
+    const res = await request(app)[method](path).set(pimonHeaders()).send({});
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('APPROVAL_REQUIRED');
+    expect(prismaMock.organizationMembership.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('still lets it propose, and search with POST', async () => {
+    const { pimonMayCall } = await import('../../src/middleware/auth');
+    expect(pimonMayCall('POST', '/api/app/approvals')).toBe(true);
+    expect(pimonMayCall('POST', '/api/app/calendar/slots?x=1')).toBe(true);
+    expect(pimonMayCall('GET', '/api/app/teams')).toBe(true);
+    expect(pimonMayCall('POST', '/api/app/approvals/abc/approve')).toBe(false);
+  });
+});

@@ -1,32 +1,35 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { PimonMood } from './moods'
 
 const PimonOrb = lazy(() => import('./PimonOrb'))
 
-// Shown while three.js loads and when WebGL is unavailable: a still, CSS-only orb in the
-// same palette, so the layout never jumps.
-function StillOrb({ ring }: { ring: boolean }) {
+// Shown while three.js loads and when WebGL is unavailable: a still, CSS-only Pimon in the same
+// spot and colours as the 3D one (body ~65% of the box), so the layout never jumps.
+function StillOrb() {
   return (
-    <div className="relative flex size-full items-center justify-center">
-      <div
-        className={cn('aspect-square rounded-full', ring ? 'w-[40%]' : 'w-[58%]')}
+    <div className="absolute inset-0">
+      {/* feet */}
+      <span className="absolute top-[72%] left-[32.7%] h-[15.5%] w-[11.8%] rounded-full bg-(--pimon-bottom) opacity-80" />
+      <span className="absolute top-[72%] left-[52.3%] h-[15.5%] w-[11.8%] rounded-full bg-(--pimon-bottom) opacity-80" />
+      {/* hands */}
+      <span className="absolute top-[47.6%] left-[7.9%] size-[13%] rounded-full bg-(--pimon-bottom) opacity-80" />
+      <span className="absolute top-[47.6%] left-[75.9%] size-[13%] rounded-full bg-(--pimon-bottom) opacity-80" />
+      {/* body */}
+      <span
+        className="absolute top-[14%] left-[14.4%] h-[65.4%] w-[68%] rounded-full"
         style={{
-          // The design's sphere (D30): white highlight, indigo, violet and cyan light.
           background:
-            'radial-gradient(circle at 32% 28%, rgba(255,255,255,.9) 0 6%, transparent 28%), radial-gradient(circle at 30% 40%, var(--brand) 0, transparent 62%), radial-gradient(circle at 72% 72%, var(--sky) 0, transparent 62%), radial-gradient(circle at 70% 25%, var(--cyan) 0, transparent 45%), var(--brand-soft)',
-          boxShadow: '0 18px 40px -12px var(--glow), inset 0 -8px 24px rgba(0,0,0,.15)',
+            'radial-gradient(circle at 30% 22%, rgba(255,255,255,.85) 0 5%, transparent 20%), linear-gradient(140deg, var(--pimon-top) 15%, var(--pimon-bottom) 85%)',
+          boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.55), inset -10px -14px 30px rgba(120,90,200,.18)',
         }}
-      />
-      {ring && (
-        <div
-          className="absolute top-1/2 left-1/2 h-[24%] w-[84%] -translate-x-1/2 -translate-y-1/2 -rotate-[17deg] rounded-[50%] border-[3px]"
-          style={{
-            borderColor: 'color-mix(in oklch, var(--brand) 55%, transparent)',
-            boxShadow: '0 0 24px color-mix(in oklch, var(--sky) 25%, transparent)',
-          }}
-        />
-      )}
+      >
+        <span className="absolute top-[38%] left-[28%] h-[13%] w-[9%] rounded-full bg-(--pimon-ink)" />
+        <span className="absolute top-[38%] right-[28%] h-[13%] w-[9%] rounded-full bg-(--pimon-ink)" />
+        <span className="absolute top-[49%] left-[42%] h-[8%] w-[16%] rounded-b-full border-[2px] border-t-0 border-(--pimon-ink)" />
+        <span className="absolute top-[50%] left-[17%] h-[9%] w-[15%] rounded-full bg-(--pimon-cheek) opacity-80" />
+        <span className="absolute top-[50%] right-[17%] h-[9%] w-[15%] rounded-full bg-(--pimon-cheek) opacity-80" />
+      </span>
     </div>
   )
 }
@@ -40,24 +43,23 @@ const supportsWebGL = (() => {
   }
 })()
 
-/**
- * Pimon's orb, lazy-loaded. `ring` adds the orbit ring (Pimon page) — give that variant a
- * 4:3 box (`aspect-[4/3]`) so the ring's ends stay inside the frame.
- */
-export default function LazyOrb({ mood = 'idle', ring = false, className }: { mood?: PimonMood; ring?: boolean; className?: string }) {
+/** Pimon, lazy-loaded (three.js stays out of the main bundle). Give it a square box. */
+export default function LazyOrb({ mood = 'idle', className }: { mood?: PimonMood; className?: string }) {
+  // The GPU can drop the WebGL context (driver reset, too many canvases): show the still Pimon then.
+  const [lost, setLost] = useState(false)
   return (
     <div className={cn('relative', className)}>
-      {/* Soft halo behind the sphere — the "bloom" without a post-processing pass. */}
+      {/* Soft lavender halo behind Pimon — the "bloom" without a post-processing pass. */}
       <div
-        className={cn('pointer-events-none absolute rounded-full opacity-70 blur-3xl', ring ? 'inset-x-[26%] inset-y-[14%]' : 'inset-[12%]')}
-        style={{ background: 'radial-gradient(circle, color-mix(in oklch, var(--brand) 55%, transparent), transparent 70%)' }}
+        className="pointer-events-none absolute inset-[14%] rounded-full opacity-60 blur-3xl"
+        style={{ background: 'radial-gradient(circle, color-mix(in oklch, var(--pimon-bottom) 70%, transparent), transparent 70%)' }}
       />
-      {supportsWebGL ? (
-        <Suspense fallback={<StillOrb ring={ring} />}>
-          <PimonOrb mood={mood} ring={ring} className="absolute inset-0" />
+      {supportsWebGL && !lost ? (
+        <Suspense fallback={<StillOrb />}>
+          <PimonOrb mood={mood} className="absolute inset-0" onContextLost={() => setLost(true)} />
         </Suspense>
       ) : (
-        <StillOrb ring={ring} />
+        <StillOrb />
       )}
     </div>
   )

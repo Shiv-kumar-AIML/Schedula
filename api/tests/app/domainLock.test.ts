@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { prismaMock, resetPrismaMock, activeMembership, pimonHeaders, ORG_ID, USER_ID } from '../prismaMock';
+import { prismaMock, resetPrismaMock, activeMembership, sessionHeaders, ORG_ID, USER_ID } from '../prismaMock';
 
 jest.mock('../../src/lib/prisma', () => ({ prisma: require('../prismaMock').prismaMock }));
 
@@ -116,7 +116,7 @@ describe('POST /api/app/invitations with a locked workspace', () => {
   });
 
   it('refuses an email invite outside the company domain', async () => {
-    const res = await request(app).post('/api/app/invitations').set(pimonHeaders()).send({ email: 'raj@gmail.com' });
+    const res = await request(app).post('/api/app/invitations').set(sessionHeaders()).send({ email: 'raj@gmail.com' });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('DOMAIN_MISMATCH');
     expect(prismaMock.organization.findUnique.mock.calls[0][0].where).toEqual({ id: ORG_ID });
@@ -126,14 +126,14 @@ describe('POST /api/app/invitations with a locked workspace', () => {
   it('creates an email invite on the company domain', async () => {
     prismaMock.organizationMembership.findFirst.mockResolvedValue(null);
     prismaMock.invitation.create.mockImplementation(({ data }) => ({ id: 'i1', email: data.email, role: data.role, expiresAt: data.expiresAt, createdAt: new Date() }));
-    const res = await request(app).post('/api/app/invitations').set(pimonHeaders()).send({ email: 'Suraj@MindRoots.com' });
+    const res = await request(app).post('/api/app/invitations').set(sessionHeaders()).send({ email: 'Suraj@MindRoots.com' });
     expect(res.status).toBe(201);
     expect(prismaMock.invitation.create.mock.calls[0][0].data.email).toBe('suraj@mindroots.com');
   });
 
   it('still allows a link invite (the domain is checked when it is accepted)', async () => {
     prismaMock.invitation.create.mockImplementation(({ data }) => ({ id: 'i1', email: data.email, role: data.role, expiresAt: data.expiresAt, createdAt: new Date() }));
-    const res = await request(app).post('/api/app/invitations').set(pimonHeaders()).send({});
+    const res = await request(app).post('/api/app/invitations').set(sessionHeaders()).send({});
     expect(res.status).toBe(201);
     expect(prismaMock.invitation.create.mock.calls[0][0].data.email).toBeNull();
   });

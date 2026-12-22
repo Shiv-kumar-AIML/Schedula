@@ -343,11 +343,12 @@ app, the API re-validates and runs it once. A CHANGE tool without `approval_acti
 
 ### 5.6 Model
 
-Configured in `ai-service/.env` (`OPENAI_BASE_URL`, `OPENAI_MODEL`). Current:
-`nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA NIM (switched by the owner on 2026-12-17; before
-that the small `nemotron-3.5-lightning-30b-a3b`). **The ai-service must be restarted/rebuilt
-to pick it up.** The provider's free tier rate-limits bursts (`RateLimitError` → "Sorry — I
-couldn't finish that just now"); a paid key or a second provider fallback is ❓ D-3.
+Configured in `ai-service/.env`. Current (D32): main `OPENAI_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b`,
+thinking off (Pimon suite 18/18, median 2.3 s), with `OPENAI_FALLBACK_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b`.
+When the main model's request fails (NVIDIA "DEGRADED", 429, 5xx, timeout) the same turn goes to the
+fallback and the main model is skipped for `LLM_FALLBACK_COOLDOWN_SECONDS` (300), then tried again
+(`services/llm_client.py`). A reply that has started streaming is never retried. **The ai-service
+image must be rebuilt to pick up code changes; `.env` changes need the container recreated.**
 
 ### 5.7 Documents and answers (RAG, 🔜 P4–5)
 
@@ -396,12 +397,13 @@ Only two raw network paths exist: `lib/api.ts` (everything) and the Pimon SSE st
 | 15 | Settings | `/app/settings/:section` | 🔜 P6 (parts on Calendar today) |
 | 16 | Pricing | `/pricing` | 🔜 P7 |
 
-### 6.3 Design system ✅ D-2 decided (D29)
+### 6.3 Design system ✅ D-2 decided (D30, D31)
 
-**PDF layouts, Desk colours.** The PDF's screen structure is the reference for every app page
-(source: `docs/design/schedula-design.html`); its Glass look (frosted panels over an indigo /
-violet aurora, Inter) is not used. Colours, type and block language stay **"Desk"** (D26: cream,
-wood, teal, Archivo, block "voxel" hero cards, calm panels for dense UI). The rules stay: colours only from tokens in `index.css` for
+**The design PDF's own look, "Glass"** (D30; source `docs/design/schedula-design.html`): frosted
+translucent panels over a fixed indigo/violet/cyan aurora, 1px hairline borders, Inter, the
+indigo→violet gradient on primary buttons and the logo, amber only for "Needs your OK" and "Soon".
+Screen layouts follow the PDF (D29). **Pimon is a 3D character** (D31): a jelly-glass bubble with a
+face, hands and feet that waves hello. The rules stay: colours only from tokens in `index.css` for
 both modes, no hex in components, one orchestrated motion per page, `prefers-reduced-motion`,
 phone width, shadcn components only.
 
@@ -869,8 +871,8 @@ same change.
 | ID | Question | Options | Recommendation |
 |---|---|---|---|
 | D-1 | Product name: the design and GitHub repo say **Schedula**; code, docs, domain plans say **Skedula** | rename display name / keep | pick one before P7 (pricing, emails, domain); code identifiers can stay |
-| D-2 ✅ | Design system | **Decided 2026-12-18 (D29): PDF layouts, Desk colours** | — |
-| D-3 | LLM provider resilience | NVIDIA free tier only / paid key / fallback provider | paid key or a fallback model to stop 429 failures |
+| D-2 ✅ | Design system | **Decided: PDF layouts (D29) in the PDF's Glass look (D30); Pimon character (D31)** | — |
+| D-3 ✅ | LLM provider resilience | **Decided (D32): fallback model with cooldown.** A paid key is still worth it before launch (free-tier 429s) | — |
 | D-4 | Embedding model + vector size (P4) | NVIDIA NIM embeddings / OpenAI / local | choose with pgvector dimension before the first migration |
 | D-5 | LiveKit Cloud vs self-hosted (P5) | cloud (fast) / self-host on AWS | cloud first |
 | D-6 | Plan prices | — | owner sets |

@@ -275,7 +275,14 @@ export const useChatStore = create<ChatState>((set, get) => {
 
     resync: () => {
       const active = get().activeId
-      set({ threads: {} })
+      // Reload from the server, but keep messages still sending or failed: they exist only here.
+      set((s) => ({
+        threads: Object.fromEntries(
+          Object.entries(s.threads)
+            .map(([id, t]) => [id, { ...emptyThread, messages: t.messages.filter((m) => m.status === 'sending' || m.status === 'failed') }] as const)
+            .filter(([, t]) => t.messages.length > 0),
+        ),
+      }))
       void get().loadConversations().catch(() => {})
       if (active) {
         void get().loadMessages(active).catch(() => {})

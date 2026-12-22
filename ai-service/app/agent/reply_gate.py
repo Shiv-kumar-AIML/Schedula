@@ -9,7 +9,8 @@ Measured on the live stack (2026-11-20, the owner's "add busy meeting with <pers
 Prompt rules alone didn't stop either, so the loop checks the reply here.
 
 The bounds (each deliberate):
-  * Once per turn (the caller keeps `gate_used`), so it can never loop.
+  * Once per turn (the caller keeps `gate_used`), so it can never loop. A second draft that still
+    fails is replaced by a reply written in code (honest_replacement), never sent as it is.
   * PROMISE only fires when a tool that does the promised thing was offered this turn and no
     such tool ran. A reply that asks ONE question instead is left alone.
   * The draft is discarded (the stream gets a reset) and never saved.
@@ -34,7 +35,9 @@ _DONE_CLAIM = re.compile(
     r"|\badded to your calendar\b"
     r"|\bi (?:just |have just )?(?:added|blocked|scheduled|booked|created)\b"
     r"|\byour calendar now (?:shows|has)\b"
-    r"|\bis (?:now )?set for\b",
+    r"|\bis (?:now )?set for\b"
+    # Hinglish: "add kar diya", "book kr di", "calendar mein daal diya".
+    r"|\b(?:add|book|schedule|block|set|daal|dal|laga)\s+(?:kar|kr)?\s*(?:diya|di|diye|dia)\b",
     re.IGNORECASE,
 )
 
@@ -71,17 +74,59 @@ LEAK_NUDGE = (
 )
 
 
-def check_reply(content: str | None, offered: set[str], called: set[str]) -> str | None:
-    """A nudge for one more round, or None when the reply can go out as it is."""
+FALSE_DONE_NUDGE = (
+    "(Note from Skedula, not the user — don't mention it.) Your reply says something was added or saved, "
+    "but nothing was proposed or saved in this conversation turn. Write the reply again without claiming "
+    "that: say what you can do, or ask ONE short question for what is missing."
+)
+
+# When the second draft is still untrue, it is replaced by one of these — written in code, so it
+# can't claim anything that didn't happen.
+NOTHING_ADDED_REPLY = (
+    "Nothing has been added yet. Tell me the day and time you want, and I'll get it ready for your OK."
+)
+GENERIC_REPLY = "Sorry, I couldn't put that answer together. Could you ask me again?"
+
+
+def check_reply(content: str | None, offered: set[str], proposed: set[str]) -> str | None:
+    """A nudge for one more round, or None when the reply can go out as it is.
+
+    `proposed` holds the action tools that actually created a proposal this turn — a call that
+    failed (bad arguments, no time given, API error) doesn't count as acting.
+    The done-claim check runs whether or not an action tool was offered: a follow-up like "haan
+    kar do" may not match any planner keyword, and "added" is untrue either way.
+    """
     text = content or ""
     lowered = text.lower()
     if any(p in lowered for p in _INTERNAL_PHRASES):
         return LEAK_NUDGE
-    acted = bool(called & ACTION_TOOLS)
-    if not acted and (offered & ACTION_TOOLS) and (_PROMISE.search(text) or _DONE_CLAIM.search(text)):
-        # Promised it, or even claimed it's done, but nothing was proposed: make it act.
-        return PROMISE_NUDGE
-    if acted and _DONE_CLAIM.search(text):
+    acted = bool(proposed & ACTION_TOOLS)
+    can_act = bool(offered & ACTION_TOOLS)
+    if acted:
         # A proposal is waiting for Confirm: "added" would be untrue.
-        return DONE_NUDGE
+        return DONE_NUDGE if _DONE_CLAIM.search(text) else None
+    if _DONE_CLAIM.search(text):
+        return PROMISE_NUDGE if can_act else FALSE_DONE_NUDGE
+    if can_act and _PROMISE.search(text):
+        # Promised it, but nothing was proposed: make it act.
+        return PROMISE_NUDGE
     return None
+
+
+def strip_internal(text: str) -> str:
+    """The reply without any sentence that quotes an internal note."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", text)
+    kept = [s for s in sentences if s.strip() and not any(p in s.lower() for p in _INTERNAL_PHRASES)]
+    return " ".join(kept).strip()
+
+
+def honest_replacement(verdict: str, draft: str | None, proposed_summary: str | None) -> str:
+    """The code-written reply used when the second draft still fails the gate."""
+    if proposed_summary:
+        return f"Ready for your OK: {proposed_summary}. Press **Confirm** on the card to save it."
+    if verdict == LEAK_NUDGE:
+        cleaned = strip_internal(draft or "")
+        if cleaned and check_reply(cleaned, set(), set()) is None:
+            return cleaned
+        return GENERIC_REPLY
+    return NOTHING_ADDED_REPLY

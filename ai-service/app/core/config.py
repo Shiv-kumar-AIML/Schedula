@@ -33,6 +33,11 @@ class Settings(BaseSettings):
         default=None, description="Unset = api.openai.com; e.g. https://integrate.api.nvidia.com/v1"
     )
     OPENAI_MODEL: str = "gpt-4.1-mini"
+    # Used when the main model's request fails (e.g. NVIDIA "DEGRADED function cannot be
+    # invoked", rate limit, 5xx, timeout). After a failure the main model is skipped for
+    # LLM_FALLBACK_COOLDOWN_SECONDS, so every turn doesn't pay for a failed call first.
+    OPENAI_FALLBACK_MODEL: str | None = None
+    LLM_FALLBACK_COOLDOWN_SECONDS: float = Field(default=300.0, ge=0.0, le=3600.0)
     # Reasoning ("thinking") for models that support it via chat_template_kwargs (NVIDIA
     # Nemotron). Unset = send nothing (OpenAI rejects the unknown field). Off is ~5x faster.
     LLM_ENABLE_THINKING: bool | None = None

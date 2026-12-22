@@ -11,6 +11,7 @@ import swaggerSpec from './swagger';
 import { ensureCsrfCookie } from './middleware/csrf';
 import appRoutes from './routes/app';
 import { initRealtime } from './realtime/socket';
+import { prisma } from './lib/prisma';
 import { typingRecipients } from './services/ChatService';
 import { startMaintenance, stopMaintenance } from './jobs/scheduler';
 import { closeRedis } from './lib/redis';
@@ -90,7 +91,7 @@ if (require.main === module) {
   });
   // One HTTP server for REST and Socket.IO (chat push), so they share the port and cookies.
   const server = http.createServer(app);
-  initRealtime(server, allowedOrigins, typingRecipients);
+  const io = initRealtime(server, allowedOrigins, typingRecipients);
   server.listen(port, () => {
     console.log(`Skedula API listening on port ${port} (REST + realtime${process.env.REDIS_URL ? ', Redis' : ''})`);
   });
@@ -104,9 +105,13 @@ if (require.main === module) {
     console.log(`${signal} received, shutting down`);
     const force = setTimeout(() => process.exit(1), 10_000);
     force.unref();
-    server.close();
-    void stopMaintenance()
+    // io.close() disconnects sockets and closes the HTTP server; the callback runs once the
+    // in-flight requests have finished (or the force timer above ends it).
+    void new Promise<void>((resolve) => io.close(() => resolve()))
+      .then(stopMaintenance)
       .then(closeRedis)
+      .then(() => prisma.$disconnect())
+      .catch((error) => console.error('Shutdown error:', error))
       .finally(() => process.exit(0));
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { prismaMock, resetPrismaMock, activeMembership, pimonHeaders, ORG_ID, USER_ID, OTHER_USER_ID } from '../prismaMock';
+import { prismaMock, resetPrismaMock, activeMembership, sessionHeaders, ORG_ID, USER_ID, OTHER_USER_ID } from '../prismaMock';
 
 jest.mock('../../src/lib/prisma', () => ({ prisma: require('../prismaMock').prismaMock }));
 
@@ -50,7 +50,7 @@ beforeEach(() => {
 describe('working hours', () => {
   it('refuses a working day shorter than an hour and bad times', async () => {
     for (const body of [{ days: [1], start: '09:00', end: '09:30' }, { days: [1], start: '9am', end: '18:00' }, { days: [], start: '09:00', end: '18:00' }]) {
-      const res = await request(app).put('/api/app/calendar/working-hours').set(pimonHeaders()).send(body);
+      const res = await request(app).put('/api/app/calendar/working-hours').set(sessionHeaders()).send(body);
       expect(res.status).toBe(400);
     }
   });
@@ -58,7 +58,7 @@ describe('working hours', () => {
   it('saves them for this workspace only', async () => {
     workspace([member(USER_ID, 'Olivia')]);
     prismaMock.userPreference.upsert.mockResolvedValue({});
-    const res = await request(app).put('/api/app/calendar/working-hours').set(pimonHeaders()).send({ days: [5, 1, 1], start: '10:00', end: '19:00' });
+    const res = await request(app).put('/api/app/calendar/working-hours').set(sessionHeaders()).send({ days: [5, 1, 1], start: '10:00', end: '19:00' });
     expect(res.status).toBe(200);
     const call = prismaMock.userPreference.upsert.mock.calls[0][0];
     expect(call.where.organizationId_userId).toEqual({ organizationId: ORG_ID, userId: USER_ID });
@@ -69,9 +69,9 @@ describe('working hours', () => {
 describe('availability', () => {
   it('refuses people outside the workspace and long ranges', async () => {
     workspace([member(USER_ID, 'Olivia')]);
-    let res = await request(app).post('/api/app/calendar/availability').set(pimonHeaders()).send({ userIds: [OTHER_USER_ID], from: '2026-11-20', to: '2026-11-20' });
+    let res = await request(app).post('/api/app/calendar/availability').set(sessionHeaders()).send({ userIds: [OTHER_USER_ID], from: '2026-11-20', to: '2026-11-20' });
     expect(res.status).toBe(400);
-    res = await request(app).post('/api/app/calendar/availability').set(pimonHeaders()).send({ userIds: [USER_ID], from: '2026-11-01', to: '2026-11-30' });
+    res = await request(app).post('/api/app/calendar/availability').set(sessionHeaders()).send({ userIds: [USER_ID], from: '2026-11-01', to: '2026-11-30' });
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -80,7 +80,7 @@ describe('availability', () => {
     workspace([member(USER_ID, 'Olivia'), member(OTHER_USER_ID, 'Raj')]);
     prismaMock.connectedAccount.findMany.mockResolvedValue([googleAccount(USER_ID)]);
     fetchMock.mockResolvedValueOnce(json(200, { calendars: { primary: { busy: [{ start: '2026-11-20T05:00:00Z', end: '2026-11-20T06:00:00Z' }] } } }));
-    const res = await request(app).post('/api/app/calendar/availability').set(pimonHeaders()).send({ userIds: [USER_ID, OTHER_USER_ID], from: '2026-11-20', to: '2026-11-20' });
+    const res = await request(app).post('/api/app/calendar/availability').set(sessionHeaders()).send({ userIds: [USER_ID, OTHER_USER_ID], from: '2026-11-20', to: '2026-11-20' });
     expect(res.status).toBe(200);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://www.googleapis.com/calendar/v3/freeBusy');
@@ -95,12 +95,14 @@ describe('availability', () => {
 
   it('refreshes an expired token first and saves it encrypted', async () => {
     workspace([member(USER_ID, 'Olivia')]);
-    prismaMock.connectedAccount.findMany.mockResolvedValue([googleAccount(USER_ID, { expiresAt: new Date(Date.now() - 1000) })]);
+    const expired = googleAccount(USER_ID, { expiresAt: new Date(Date.now() - 1000) });
+    prismaMock.connectedAccount.findMany.mockResolvedValue([expired]);
+    prismaMock.connectedAccount.findUnique.mockResolvedValue(expired); // re-read under the refresh lock
     prismaMock.connectedAccount.update.mockResolvedValue({});
     fetchMock
       .mockResolvedValueOnce(json(200, { access_token: 'fresh-token', expires_in: 3600 }))
       .mockResolvedValueOnce(json(200, { calendars: { primary: { busy: [] } } }));
-    const res = await request(app).post('/api/app/calendar/availability').set(pimonHeaders()).send({ userIds: [USER_ID], from: '2026-11-20', to: '2026-11-20' });
+    const res = await request(app).post('/api/app/calendar/availability').set(sessionHeaders()).send({ userIds: [USER_ID], from: '2026-11-20', to: '2026-11-20' });
     expect(res.body.people[0].status).toBe('connected');
     expect(fetchMock.mock.calls[0][0]).toBe('https://oauth2.googleapis.com/token');
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer fresh-token');
@@ -110,10 +112,12 @@ describe('availability', () => {
 
   it('a refused refresh marks the account for reconnecting', async () => {
     workspace([member(USER_ID, 'Olivia')]);
-    prismaMock.connectedAccount.findMany.mockResolvedValue([googleAccount(USER_ID, { expiresAt: new Date(Date.now() - 1000) })]);
+    const expired = googleAccount(USER_ID, { expiresAt: new Date(Date.now() - 1000) });
+    prismaMock.connectedAccount.findMany.mockResolvedValue([expired]);
+    prismaMock.connectedAccount.findUnique.mockResolvedValue(expired); // re-read under the refresh lock
     prismaMock.connectedAccount.update.mockResolvedValue({});
     fetchMock.mockResolvedValueOnce(json(400, { error: 'invalid_grant' }));
-    const res = await request(app).post('/api/app/calendar/availability').set(pimonHeaders()).send({ userIds: [USER_ID], from: '2026-11-20', to: '2026-11-20' });
+    const res = await request(app).post('/api/app/calendar/availability').set(sessionHeaders()).send({ userIds: [USER_ID], from: '2026-11-20', to: '2026-11-20' });
     expect(res.body.people[0]).toMatchObject({ status: 'reconnect', busy: null });
     expect(prismaMock.connectedAccount.update.mock.calls[0][0].data).toEqual({ status: 'revoked' });
   });
@@ -123,7 +127,7 @@ describe('slots', () => {
   it('always includes the organiser and returns ranked slots with reasons', async () => {
     workspace([member(USER_ID, 'Olivia', 'UTC'), member(OTHER_USER_ID, 'Raj', 'UTC')]);
     prismaMock.connectedAccount.findMany.mockResolvedValue([]);
-    const res = await request(app).post('/api/app/calendar/slots').set(pimonHeaders()).send({ attendeeIds: [OTHER_USER_ID], durationMin: 30, from: '2099-01-05', to: '2099-01-05' });
+    const res = await request(app).post('/api/app/calendar/slots').set(sessionHeaders()).send({ attendeeIds: [OTHER_USER_ID], durationMin: 30, from: '2099-01-05', to: '2099-01-05' });
     expect(res.status).toBe(200);
     expect(res.body.slots).toHaveLength(3);
     expect(res.body.slots[0].reason).toMatch(/known calendar|free/i);
@@ -133,7 +137,7 @@ describe('slots', () => {
   });
 
   it('refuses a too-short meeting', async () => {
-    const res = await request(app).post('/api/app/calendar/slots').set(pimonHeaders()).send({ durationMin: 5, from: '2099-01-05', to: '2099-01-05' });
+    const res = await request(app).post('/api/app/calendar/slots').set(sessionHeaders()).send({ durationMin: 5, from: '2099-01-05', to: '2099-01-05' });
     expect(res.status).toBe(400);
   });
 });
@@ -144,7 +148,7 @@ describe('people/resolve', () => {
       { user: { id: OTHER_USER_ID, firstName: 'Raj', lastName: 'Kumar', email: 'raj@co.test', timezone: null, connectedAccounts: [] } },
       { user: { id: USER_ID, firstName: 'Suraj', lastName: '', email: 'suraj@co.test', timezone: null, connectedAccounts: [{ scopes: ['Calendars.ReadWrite'] }] } },
     ]);
-    const res = await request(app).get('/api/app/people/resolve?names=Raj').set(pimonHeaders());
+    const res = await request(app).get('/api/app/people/resolve?names=Raj').set(sessionHeaders());
     expect(res.status).toBe(200);
     expect(res.body.results[0]).toMatchObject({ query: 'Raj', match: 'exact' });
     expect(res.body.results[0].people.map((p: { name: string }) => p.name)).toEqual(['Raj Kumar']);
@@ -152,13 +156,13 @@ describe('people/resolve', () => {
   });
 
   it('needs at least one name', async () => {
-    const res = await request(app).get('/api/app/people/resolve?names=').set(pimonHeaders());
+    const res = await request(app).get('/api/app/people/resolve?names=').set(sessionHeaders());
     expect(res.status).toBe(400);
   });
 });
 
 describe('your own events', () => {
-  const get = (query: string) => request(app).get(`/api/app/calendar/events?${query}`).set(pimonHeaders());
+  const get = (query: string) => request(app).get(`/api/app/calendar/events?${query}`).set(sessionHeaders());
 
   it('validates the range and never takes someone else’s id', async () => {
     expect((await get('from=2026-11-23')).status).toBe(400);

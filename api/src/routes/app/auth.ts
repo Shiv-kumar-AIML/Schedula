@@ -153,16 +153,22 @@ router.post('/refresh', async (req, res) => {
   if (typeof raw !== 'string' || !raw) return res.status(401).json({ message: 'Unauthorized' });
 
   try {
-    const session = await prisma.userSession.findUnique({ where: { tokenHash: hashSessionToken(raw) } });
-    if (!session || session.expiresAt <= new Date()) {
-      if (session) await prisma.userSession.delete({ where: { id: session.id } });
+    const oldHash = hashSessionToken(raw);
+    const session = await prisma.userSession.findUnique({ where: { tokenHash: oldHash } });
+    // An unknown token is usually a refresh that lost a race (another tab, or a retry after a lost
+    // response) — the winner has already set fresh cookies, so these must not be cleared here.
+    if (!session) return res.status(401).json({ message: 'Unauthorized' });
+    if (session.expiresAt <= new Date()) {
+      await prisma.userSession.delete({ where: { id: session.id } });
       clearAuthCookies(res);
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    // Rotate: the old refresh token stops working the moment a new one is issued.
+    // Rotate: the old refresh token stops working the moment a new one is issued. The swap only
+    // succeeds for the request that still holds the old hash, so two refreshes can't both win.
     const next = generateSessionToken();
-    await prisma.userSession.update({ where: { id: session.id }, data: { tokenHash: next.hash } });
+    const swapped = await prisma.userSession.updateMany({ where: { id: session.id, tokenHash: oldHash }, data: { tokenHash: next.hash } });
+    if (swapped.count === 0) return res.status(401).json({ message: 'Unauthorized' });
     setAuthCookies(res, signAccessToken({ sub: session.userId, org: session.organizationId }), next.raw);
     return res.json({ ok: true });
   } catch (error) {

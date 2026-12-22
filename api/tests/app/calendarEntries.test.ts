@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { prismaMock, resetPrismaMock, activeMembership, pimonHeaders, USER_ID, OTHER_USER_ID } from '../prismaMock';
+import { prismaMock, resetPrismaMock, activeMembership, sessionHeaders, USER_ID, OTHER_USER_ID } from '../prismaMock';
 
 jest.mock('../../src/lib/prisma', () => ({ prisma: require('../prismaMock').prismaMock }));
 const emitToUsers = jest.fn();
@@ -33,7 +33,7 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const post = (body: unknown) => request(app).post('/api/app/calendar/entries').set(pimonHeaders()).send(body as object);
+const post = (body: unknown) => request(app).post('/api/app/calendar/entries').set(sessionHeaders()).send(body as object);
 const meeting = { kind: 'MEETING', title: 'Design review', date: '2026-11-23', start: '11:00', end: '11:45', location: 'Room 2', attendeeIds: [OTHER_USER_ID] };
 
 beforeEach(() => {
@@ -52,6 +52,8 @@ describe('adding to your calendar', () => {
     expect((await post({ ...meeting, title: '  ' })).status).toBe(400);
     expect((await post({ ...meeting, start: '12:00', end: '11:00' })).body.message).toMatch(/end must be after/);
     expect((await post({ ...meeting, start: undefined })).status).toBe(400);
+    expect((await post({ ...meeting, date: '2026-02-31' })).status).toBe(400); // no rollover into March
+    expect((await post({ ...meeting, date: '2026-00-10' })).status).toBe(400);
     expect((await post({ ...meeting, kind: 'BUSY' })).body.message).toMatch(/just for you/);
     expect((await post({ ...meeting, organizationId: 'x' })).status).toBe(400); // never from the body
     expect((await post({ kind: 'BUSY', title: 'Leave', allDay: true, date: '2026-11-23', endDate: '2027-01-30' })).status).toBe(400);
@@ -92,11 +94,11 @@ describe('adding to your calendar', () => {
 
 describe('changing and removing', () => {
   it('only the person who added it can change it; others get 404/403', async () => {
-    expect((await request(app).put('/api/app/calendar/entries/not-a-uuid').set(pimonHeaders()).send(meeting)).status).toBe(400);
+    expect((await request(app).put('/api/app/calendar/entries/not-a-uuid').set(sessionHeaders()).send(meeting)).status).toBe(400);
     prismaMock.calendarEntry.findFirst.mockResolvedValueOnce(null);
-    expect((await request(app).put(`/api/app/calendar/entries/${ENTRY_ID}`).set(pimonHeaders()).send(meeting)).status).toBe(404);
+    expect((await request(app).put(`/api/app/calendar/entries/${ENTRY_ID}`).set(sessionHeaders()).send(meeting)).status).toBe(404);
     prismaMock.calendarEntry.findFirst.mockResolvedValueOnce(entry({ createdById: OTHER_USER_ID }));
-    expect((await request(app).delete(`/api/app/calendar/entries/${ENTRY_ID}`).set(pimonHeaders())).status).toBe(403);
+    expect((await request(app).delete(`/api/app/calendar/entries/${ENTRY_ID}`).set(sessionHeaders())).status).toBe(403);
     const where = prismaMock.calendarEntry.findFirst.mock.calls[0][0].where;
     expect(where).toMatchObject({ id: ENTRY_ID, organizationId: expect.any(String) }); // always scoped to the workspace
     expect(prismaMock.calendarEntry.delete).not.toHaveBeenCalled();
@@ -104,7 +106,7 @@ describe('changing and removing', () => {
 
   it('removes your own entry and tells the people who were invited', async () => {
     prismaMock.calendarEntry.findFirst.mockResolvedValueOnce(entry());
-    const res = await request(app).delete(`/api/app/calendar/entries/${ENTRY_ID}`).set(pimonHeaders());
+    const res = await request(app).delete(`/api/app/calendar/entries/${ENTRY_ID}`).set(sessionHeaders());
     expect(res.status).toBe(204);
     expect(prismaMock.calendarEntry.delete).toHaveBeenCalledWith({ where: { id: ENTRY_ID } });
     expect(emitToUsers).toHaveBeenCalledWith(expect.any(String), [OTHER_USER_ID], 'calendar:changed', expect.objectContaining({ action: 'removed' }));
@@ -113,7 +115,7 @@ describe('changing and removing', () => {
   it('a change tells both the people dropped and the people added', async () => {
     prismaMock.calendarEntry.findFirst.mockResolvedValueOnce(entry());
     prismaMock.$transaction.mockResolvedValueOnce([{ count: 1 }, entry({ attendees: [] })]);
-    const res = await request(app).put(`/api/app/calendar/entries/${ENTRY_ID}`).set(pimonHeaders()).send({ ...meeting, attendeeIds: [] });
+    const res = await request(app).put(`/api/app/calendar/entries/${ENTRY_ID}`).set(sessionHeaders()).send({ ...meeting, attendeeIds: [] });
     expect(res.status).toBe(200);
     expect(emitToUsers).toHaveBeenCalledWith(expect.any(String), [OTHER_USER_ID], 'calendar:changed', expect.objectContaining({ action: 'changed' }));
   });
@@ -126,10 +128,10 @@ describe('Skedula entries count as busy', () => {
     prismaMock.calendarEntry.findMany.mockResolvedValue([
       entry({ createdById: OTHER_USER_ID, createdBy: { id: OTHER_USER_ID, firstName: 'Raj', lastName: null }, attendees: [], startAt: new Date('2026-11-23T04:30:00Z'), endAt: new Date('2026-11-23T11:30:00Z') }),
     ]);
-    const avail = await request(app).post('/api/app/calendar/availability').set(pimonHeaders()).send({ userIds: [OTHER_USER_ID], from: '2026-11-23', to: '2026-11-23' });
+    const avail = await request(app).post('/api/app/calendar/availability').set(sessionHeaders()).send({ userIds: [OTHER_USER_ID], from: '2026-11-23', to: '2026-11-23' });
     expect(avail.body.people[0]).toMatchObject({ status: 'not_connected', calendarKnown: false, busy: [{ start: '2026-11-23T04:30:00.000Z', end: '2026-11-23T11:30:00.000Z' }] });
 
-    const slots = await request(app).post('/api/app/calendar/slots').set(pimonHeaders()).send({ attendeeIds: [OTHER_USER_ID], durationMin: 30, from: '2026-11-23', to: '2026-11-23' });
+    const slots = await request(app).post('/api/app/calendar/slots').set(sessionHeaders()).send({ attendeeIds: [OTHER_USER_ID], durationMin: 30, from: '2026-11-23', to: '2026-11-23' });
     expect(slots.status).toBe(200);
     for (const s of slots.body.slots) expect(new Date(s.start) >= new Date('2026-11-23T11:30:00Z') || new Date(s.end) <= new Date('2026-11-23T04:30:00Z')).toBe(true);
     expect(slots.body.unknown.map((u: { name: string }) => u.name)).toContain('Raj');
@@ -138,7 +140,7 @@ describe('Skedula entries count as busy', () => {
   it('your calendar view shows your Skedula entries even with no calendar connected', async () => {
     prismaMock.connectedAccount.findMany.mockResolvedValue([]);
     prismaMock.calendarEntry.findMany.mockResolvedValue([entry()]);
-    const res = await request(app).get('/api/app/calendar/events?from=2026-11-23&to=2026-11-23').set(pimonHeaders());
+    const res = await request(app).get('/api/app/calendar/events?from=2026-11-23&to=2026-11-23').set(sessionHeaders());
     expect(res.body.status).toBe('not_connected');
     expect(res.body.events).toHaveLength(1);
     expect(res.body.events[0]).toMatchObject({ title: 'Design review', source: 'SKEDULA', skedula: { organizer: { name: 'Olivia' } } });

@@ -4,7 +4,7 @@ import { emitToUsers } from '../realtime/socket';
 import { peopleIn } from './calendar/CalendarService';
 import { prisma } from '../lib/prisma';
 import type { BusyInterval, CalendarEvent } from './calendar/types';
-import { dayRangeInZone, zonedToUtc } from './SchedulingService';
+import { dayRangeInZone, daySchema, zonedToUtc } from './SchedulingService';
 
 // Skedula's own calendar entries (D28): meetings added in Skedula, and busy time people block
 // for themselves. Times are turned into instants here, in code, from the person's timezone.
@@ -150,7 +150,7 @@ export const visibleEntry = (organizationId: string, userId: string, id: string)
 
 // ── Validation (shared by the manual route and approved Pimon proposals) ──────────────────
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const day = daySchema;
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)');
 const optionalText = (max: number) =>
   z

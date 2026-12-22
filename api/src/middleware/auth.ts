@@ -6,6 +6,18 @@ import { ACCESS_COOKIE, verifyAccessToken } from '../utils/sessionToken';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Pimon never changes anything directly: every change is proposed (POST /approvals) and runs only
+// when the person confirms it in the app. So with the internal key, the only non-GET calls allowed
+// are the proposal itself and two searches that use POST for their body. This makes the approval
+// rule hold on the server, even for a compromised ai-service or a leaked key.
+const PIMON_WRITE_ALLOWLIST = new Set(['POST /api/app/approvals', 'POST /api/app/calendar/availability', 'POST /api/app/calendar/slots']);
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+export const pimonMayCall = (method: string, originalUrl: string) => {
+  const path = originalUrl.split('?')[0]!.replace(/\/+$/, '');
+  return READ_METHODS.has(method) || PIMON_WRITE_ALLOWLIST.has(`${method} ${path}`);
+};
+
 // Shared authenticate middleware for every /api/app route. Two ways in:
 //   1. The web app's JWT access cookie (source "manual").
 //   2. ai-service acting for a user: X-Internal-Service-Key + X-User-Id + X-Organization-Id
@@ -28,6 +40,9 @@ export const authenticateUser = async (req: Request, res: Response, next: NextFu
       const headerOrgId = req.headers['x-organization-id'];
       if (typeof headerUserId !== 'string' || typeof headerOrgId !== 'string' || !UUID_PATTERN.test(headerUserId) || !UUID_PATTERN.test(headerOrgId)) {
         return res.status(401).json({ message: 'Unauthorized' });
+      }
+      if (!pimonMayCall(req.method, req.originalUrl)) {
+        return res.status(403).json({ message: 'Pimon proposes changes; the person confirms them in the app.', code: 'APPROVAL_REQUIRED' });
       }
       userId = headerUserId;
       organizationId = headerOrgId;

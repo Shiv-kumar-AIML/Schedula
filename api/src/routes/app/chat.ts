@@ -515,8 +515,10 @@ router.get('/attachments/:id', async (req, res) => {
     const stream = openFile(attachment.storageKey);
     stream.on('error', (error) => {
       console.error('Chat file read failed:', error);
-      if (!res.headersSent) res.status(404).json({ message: 'File not found' });
-      else res.destroy();
+      if (res.headersSent) return void res.destroy();
+      // The file headers above describe bytes that don't exist: drop them before the JSON 404.
+      for (const header of ['Content-Type', 'Content-Length', 'Content-Disposition', 'Cache-Control']) res.removeHeader(header);
+      res.status(404).json({ message: 'File not found' });
     });
     stream.pipe(res);
   } catch (error) {

@@ -52,3 +52,17 @@ export const pimonHeaders = (overrides: Record<string, string> = {}) => ({
   'X-Organization-Id': ORG_ID,
   ...overrides,
 });
+
+/**
+ * A signed-in browser: session cookie plus the CSRF double-submit pair. Use this for writes —
+ * the internal key (pimonHeaders) may only read and propose (POST /approvals).
+ */
+export const sessionHeaders = (overrides: Record<string, string> = {}) => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { signAccessToken } = require('../src/utils/sessionToken');
+  return {
+    Cookie: `skedula_access_token=${signAccessToken({ sub: USER_ID, org: ORG_ID })}; XSRF-TOKEN=test-csrf`,
+    'X-XSRF-TOKEN': 'test-csrf',
+    ...overrides,
+  };
+};

@@ -66,6 +66,8 @@ class GenerationService:
             logger.exception("Turn failed unexpectedly")
 
         if final is None:
+            # Any half-streamed text is dropped before the fallback reply replaces it.
+            yield {"type": "reset"}
             final = {"content": _FALLBACK_REPLY, "model": None, "tokens_used": None, "trace": []}
 
         for row in final["trace"]:
