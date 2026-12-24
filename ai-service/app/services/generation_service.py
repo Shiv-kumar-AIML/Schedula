@@ -16,6 +16,7 @@ from app.core.logging import get_logger
 from app.core.security import Actor
 from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.message_repository import MessageRepository
+from app.schemas.chat import ChatContext, ChatReplyResponse
 from app.schemas.message import GenerateResponse, MessageResponse
 from app.services.agent_service import AgentService
 from app.services.business_client import BusinessApiError
@@ -46,16 +47,25 @@ class GenerationService:
         self.conversations = conversations or ConversationService(self.conversation_repo, self.messages)
         self.agent = agent or AgentService()
 
-    async def _turn(self, actor: Actor, conversation_id: UUID, content: str) -> AsyncIterator[dict[str, Any]]:
-        """Yields agent events plus {"type": "user_message"} first and a saved {"type": "done"} last."""
+    async def _turn(
+        self, actor: Actor, conversation_id: UUID, content: str, chat: ChatContext | None = None
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Yields agent events plus {"type": "user_message"} first and a saved {"type": "done"} last.
+        In a team chat the chat itself is the history (it includes Pimon's earlier replies)."""
         await self.conversations.require(actor, conversation_id)
-        history = await self.messages.recent_history(conversation_id, get_settings().MAX_HISTORY_MESSAGES)
+        history = (
+            []
+            if chat
+            else await self.messages.recent_history(conversation_id, get_settings().MAX_HISTORY_MESSAGES)
+        )
         user_row = await self.messages.add(conversation_id, "user", content)
         yield {"type": "user_message", "message": MessageResponse(**user_row)}
 
         final: dict[str, Any] | None = None
         try:
-            async for event in self.agent.run(actor, str(conversation_id), history, content):
+            async for event in self.agent.run(
+                actor, str(conversation_id), history, content, **({"chat": chat} if chat else {})
+            ):
                 if event["type"] == "done":
                     final = event
                 else:
@@ -68,7 +78,13 @@ class GenerationService:
         if final is None:
             # Any half-streamed text is dropped before the fallback reply replaces it.
             yield {"type": "reset"}
-            final = {"content": _FALLBACK_REPLY, "model": None, "tokens_used": None, "trace": []}
+            final = {
+                "content": _FALLBACK_REPLY,
+                "model": None,
+                "tokens_used": None,
+                "trace": [],
+                "failed": True,
+            }
 
         for row in final["trace"]:
             await self.messages.add(
@@ -87,7 +103,11 @@ class GenerationService:
             tokens_used=final["tokens_used"],
         )
         await self.conversation_repo.touch(conversation_id)
-        yield {"type": "done", "message": MessageResponse(**assistant_row)}
+        yield {
+            "type": "done",
+            "message": MessageResponse(**assistant_row),
+            **({"failed": True} if final.get("failed") else {}),
+        }
 
     async def generate(self, actor: Actor, conversation_id: UUID, content: str) -> GenerateResponse:
         user_message: MessageResponse | None = None
@@ -99,6 +119,20 @@ class GenerationService:
                 assistant_message = event["message"]
         assert user_message is not None and assistant_message is not None
         return GenerateResponse(user_message=user_message, assistant_message=assistant_message)
+
+    async def reply_in_chat(self, actor: Actor, content: str, chat: ChatContext) -> ChatReplyResponse:
+        """One turn asked from a team chat (D47): the asker's own thread, the chat as context."""
+        conversation_id = await self.conversation_repo.for_chat(actor, chat.id)
+        approvals: list[str] = []
+        reply = _FALLBACK_REPLY
+        failed = True
+        async for event in self._turn(actor, conversation_id, content, chat):
+            if event["type"] == "approval_required":
+                approvals.append(event["approval"]["id"])
+            elif event["type"] == "done":
+                reply = event["message"].content or _FALLBACK_REPLY
+                failed = bool(event.get("failed"))
+        return ChatReplyResponse(reply=reply, approval_ids=approvals, failed=failed)
 
     async def generate_stream(self, actor: Actor, conversation_id: UUID, content: str) -> AsyncIterator[str]:
         # Ownership is checked before the 200 + stream starts, so a wrong id is a plain 404.

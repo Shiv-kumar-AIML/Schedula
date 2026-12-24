@@ -21,12 +21,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { key: 'notifications', label: 'Notifications', group: 'you', icon: Bell },
   { key: 'appearance', label: 'Appearance', group: 'you', icon: Palette },
   { key: 'security', label: 'Sign-in & security', group: 'you', icon: KeyRound },
-  { key: 'company', label: 'General', group: 'company', icon: Building2, roles: PEOPLE_ADMIN_ROLES },
+  { key: 'company', label: 'Company details', group: 'company', icon: Building2, roles: PEOPLE_ADMIN_ROLES },
   { key: 'structure', label: 'Departments & offices', group: 'company', icon: Network, roles: PEOPLE_ADMIN_ROLES },
   { key: 'leave', label: 'Leave policy', group: 'company', icon: Plane, roles: PEOPLE_ADMIN_ROLES },
-  { key: 'joining', label: 'Join & invite rules', group: 'company', icon: UserPlus, roles: PEOPLE_ADMIN_ROLES },
-  { key: 'roles', label: 'People & roles', group: 'company', icon: Users, roles: ADMIN_ROLES },
-  { key: 'danger', label: 'Danger zone', group: 'company', icon: ShieldAlert, roles: ['OWNER'], danger: true },
+  { key: 'joining', label: 'How people join', group: 'company', icon: UserPlus, roles: PEOPLE_ADMIN_ROLES },
+  { key: 'roles', label: 'Roles & access', group: 'company', icon: Users, roles: ADMIN_ROLES },
+  { key: 'danger', label: 'Ownership & closing', group: 'company', icon: ShieldAlert, roles: ['OWNER'], danger: true },
   { key: 'billing', label: 'Plan & billing', group: 'company', icon: CreditCard, roles: ADMIN_ROLES, soon: true },
 ]
 

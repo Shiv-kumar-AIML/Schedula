@@ -2,9 +2,10 @@ import express from 'express';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
-import { calendarLimiter } from '../../middleware/rateLimiters';
+import { calendarLimiter, conflictLimiter } from '../../middleware/rateLimiters';
 import { availabilityFor, myCalendarStatus, myEvents, peopleIn, DEFAULT_WORKING_HOURS } from '../../services/calendar/CalendarService';
-import { dayRangeInZone, daySchema, findSlots } from '../../services/SchedulingService';
+import { checkTime, toTimeCheckDto } from '../../services/ConflictService';
+import { dayRangeInZone, daySchema, findSlots, zonedToUtc } from '../../services/SchedulingService';
 import { entriesInvolving, toEvent } from '../../services/CalendarEntryService';
 import { isValidTimeZone } from '../../services/OrganizationService';
 
@@ -66,6 +67,17 @@ const slotsSchema = z
     ...rangeFields,
   })
   .refine(checkRange, rangeMessage);
+
+const conflictsSchema = z
+  .object({
+    date: day,
+    start: time,
+    end: time,
+    attendeeIds: z.array(uuid).max(50).default([]),
+    excludeId: uuid.optional(),
+  })
+  .strict()
+  .refine((v) => toMinutes(v.end) > toMinutes(v.start), { message: 'The end must be after the start', path: ['end'] });
 
 const bad = (res: Response, error: z.ZodError) => res.status(400).json({ message: error.issues[0]?.message ?? 'Validation Error', errors: error.issues });
 
@@ -212,7 +224,7 @@ router.post('/availability', calendarLimiter, async (req, res) => {
   try {
     const wanted = [...new Set(parsed.data.userIds)];
     const [people, [me]] = await Promise.all([peopleIn(organizationId, wanted), peopleIn(organizationId, [id])]);
-    if (people.length !== wanted.length) return res.status(400).json({ message: 'Everyone must be an active member of this workspace.' });
+    if (people.length !== wanted.length) return res.status(400).json({ message: 'Everyone must be in this company.' });
     const timeZone = me?.timeZone ?? 'UTC';
     const range = dayRangeInZone(parsed.data.from, parsed.data.to, timeZone);
     const result = await availabilityFor(organizationId, people, range.start, range.end);
@@ -260,7 +272,7 @@ router.post('/slots', calendarLimiter, async (req, res) => {
   const optional = [...new Set(parsed.data.optionalIds)].filter((u) => !required.includes(u));
   try {
     const people = await peopleIn(organizationId, [...required, ...optional]);
-    if (people.length !== required.length + optional.length) return res.status(400).json({ message: 'Everyone must be an active member of this workspace.' });
+    if (people.length !== required.length + optional.length) return res.status(400).json({ message: 'Everyone must be in this company.' });
     const organiser = people.find((p) => p.userId === id)!;
     const range = dayRangeInZone(parsed.data.from, parsed.data.to, organiser.timeZone);
     const availability = await availabilityFor(organizationId, people, range.start, range.end);
@@ -291,6 +303,49 @@ router.post('/slots', calendarLimiter, async (req, res) => {
     });
   } catch (error) {
     return fail(res, error, 'POST /api/app/calendar/slots');
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/calendar/conflicts:
+ *   post:
+ *     summary: Who can't make this time — you and the people you'd invite — and free times near it.
+ *       Times only, never what someone is busy with or which leave it is. The time is in YOUR timezone.
+ *     tags: [Calendar]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [date, start, end]
+ *             properties:
+ *               date: { type: string, example: "2026-11-20" }
+ *               start: { type: string, example: "11:00" }
+ *               end: { type: string, example: "11:30" }
+ *               attendeeIds: { type: array, items: { type: string, format: uuid }, maxItems: 50 }
+ *               excludeId: { type: string, format: uuid, description: "The meeting being moved (it doesn't clash with itself)" }
+ *     responses:
+ *       200: { description: "{ timeZone, people: [{ userId, name, isYou, state: free|busy|away|outside_hours, busy: [{ start, end }], awayReason, calendarKnown }], suggestions: [{ start, end, reason }] }" }
+ *       400: { description: Validation error, or someone not in this workspace }
+ *       429: { description: Rate limited }
+ */
+router.post('/conflicts', conflictLimiter, async (req, res) => {
+  const parsed = conflictsSchema.safeParse(req.body);
+  if (!parsed.success) return bad(res, parsed.error);
+  const { id, organizationId } = req.user!;
+  const { date, start, end, excludeId } = parsed.data;
+  const attendeeIds = [...new Set(parsed.data.attendeeIds)].filter((u) => u !== id);
+  try {
+    const people = await peopleIn(organizationId, [id, ...attendeeIds]);
+    if (people.length !== attendeeIds.length + 1) return res.status(400).json({ message: 'Everyone must be in this company.' });
+    const zone = people.find((p) => p.userId === id)?.timeZone ?? 'UTC';
+    const [y, m, d] = date.split('-').map(Number);
+    const at = (hhmm: string) => zonedToUtc(y!, m!, d!, Number(hhmm.slice(0, 2)), Number(hhmm.slice(3)), zone);
+    return res.json(toTimeCheckDto(await checkTime(organizationId, id, { startAt: at(start), endAt: at(end), attendeeIds, excludeEntryId: excludeId })));
+  } catch (error) {
+    return fail(res, error, 'POST /api/app/calendar/conflicts');
   }
 });
 

@@ -35,7 +35,7 @@ export default function ProviderButtons({ inviteToken }: { inviteToken?: string 
         type="button"
         size="lg"
         variant="outline"
-        className="h-12 w-full justify-center gap-3 text-[15px]"
+        className="h-12 w-full justify-center gap-3 text-sm"
         disabled={!google}
         onClick={() => continueWith('google', inviteToken)}
       >
@@ -45,7 +45,7 @@ export default function ProviderButtons({ inviteToken }: { inviteToken?: string 
         type="button"
         size="lg"
         variant="outline"
-        className="h-12 w-full justify-center gap-3 text-[15px]"
+        className="h-12 w-full justify-center gap-3 text-sm"
         disabled={!microsoft}
         onClick={() => continueWith('microsoft', inviteToken)}
       >

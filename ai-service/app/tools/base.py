@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from app.agent.policies import ActionLevel
 from app.core.security import Actor
+from app.schemas.chat import ChatContext
 from app.services.business_client import BusinessClient
 
 
@@ -31,6 +32,14 @@ class ToolContext:
     # The user's workspace role (from /auth/me): a tool their role may not use is refused with a
     # plain "HR or a manager does this", never run.
     role: str | None = None
+    # Set when the question was asked in a team chat (D47): who is in it, and its last messages.
+    chat: ChatContext | None = None
+    # The user's timezone, for "now" worked out in code.
+    time_zone: str | None = None
+    # Times find_meeting_slots found this turn: (day, start, end) in the user's timezone, and the
+    # same times as text (used when the model can't put the answer together itself).
+    found_times: list[tuple[str, str, str]] = field(default_factory=list)
+    found_times_text: list[str] = field(default_factory=list)
 
 
 # What a tool says when a person isn't in the workspace. Measured: with "ask the user who they

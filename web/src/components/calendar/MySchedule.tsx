@@ -52,6 +52,8 @@ interface ChipHandlers {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
+/** "18:00" the way the person's device writes times ("6:00 PM"). */
+const clock = (hm: string) => formatTime(`2000-01-01T${hm}:00Z`, 'UTC')
 const hhmm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`
 
 
@@ -84,20 +86,20 @@ function EventChip({ event, timeZone, variant, height, past, handlers, style, cl
           {tall && (
             <span className={cn('hidden items-center gap-1 @min-[64px]:flex', meta.text)}>
               <meta.icon className="size-3 shrink-0" strokeWidth={2.25} />
-              <span className="truncate text-[10.5px] font-bold">{event.tentative ? 'Needs your reply' : meta.label}</span>
+              <span className="truncate text-2xs font-bold">{event.tentative ? 'Needs your reply' : meta.label}</span>
             </span>
           )}
           <span className="flex min-w-0 items-center gap-1">
             {!tall && <meta.icon className={cn('size-3 shrink-0', meta.text)} strokeWidth={2.25} />}
-            <span className="truncate text-[11.5px] leading-tight font-semibold">{event.title}</span>
+            <span className="truncate text-2xs leading-tight font-semibold">{event.title}</span>
           </span>
-          {(height ?? 0) >= 40 && <span className="block truncate text-[10.5px] text-muted-foreground tabular-nums">{timeText(event, timeZone)}</span>}
+          {(height ?? 0) >= 40 && <span className="block truncate text-2xs text-muted-foreground tabular-nums">{timeText(event, timeZone)}</span>}
         </>
       ) : (
         <span className="flex min-w-0 items-center justify-center gap-1 @min-[64px]:justify-start">
           <meta.icon className={cn('size-3 shrink-0', meta.text)} strokeWidth={2.25} />
-          <span className="hidden min-w-0 flex-1 truncate text-[11.5px] leading-tight font-semibold @min-[64px]:inline">{event.title}</span>
-          {!event.allDay && <span className="hidden shrink-0 text-[10.5px] text-muted-foreground tabular-nums @min-[150px]:inline">{formatTime(event.start, timeZone)}</span>}
+          <span className="hidden min-w-0 flex-1 truncate text-2xs leading-tight font-semibold @min-[64px]:inline">{event.title}</span>
+          {!event.allDay && <span className="hidden shrink-0 text-2xs text-muted-foreground tabular-nums @min-[150px]:inline">{formatTime(event.start, timeZone)}</span>}
         </span>
       )}
     </button>
@@ -143,7 +145,7 @@ function TimeGrid({ days, today, nowMinutes, timeZone, events, workingHours, onP
             key={day}
             type="button"
             onClick={() => onPickDay(day)}
-            className="flex flex-col items-center gap-0.5 border-l border-border py-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase hover:bg-muted"
+            className="flex flex-col items-center gap-0.5 border-l border-border py-2 text-2xs font-bold tracking-wide text-muted-foreground uppercase hover:bg-muted"
             aria-label={formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}
           >
             {formatDay(day, { weekday: 'short' })}
@@ -156,7 +158,7 @@ function TimeGrid({ days, today, nowMinutes, timeZone, events, workingHours, onP
 
       {hasAllDay && (
         <div className="grid border-b-[1.5px] border-edge" style={cols}>
-          <span className="self-center pr-2 text-right text-[10.5px] font-medium whitespace-nowrap text-muted-foreground">All day</span>
+          <span className="self-center pr-2 text-right text-2xs font-medium whitespace-nowrap text-muted-foreground">All day</span>
           {days.map((day) => (
             <div key={day} className="min-w-0 space-y-1 border-l border-border p-1">
               {(allDay.get(day) ?? []).map((event) => (
@@ -171,7 +173,7 @@ function TimeGrid({ days, today, nowMinutes, timeZone, events, workingHours, onP
         <div className="relative grid" style={{ ...cols, height: 24 * HOUR_PX }}>
           <div className="relative">
             {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
-              <span key={h} className="absolute right-2 -translate-y-1/2 text-[10.5px] font-medium text-muted-foreground tabular-nums" style={{ top: h * HOUR_PX }}>
+              <span key={h} className="absolute right-2 -translate-y-1/2 text-2xs font-medium text-muted-foreground tabular-nums" style={{ top: h * HOUR_PX }}>
                 {hourLabel(h)}
               </span>
             ))}
@@ -244,7 +246,7 @@ function MonthGrid({ days, anchor, today, timeZone, events, onPickDay, handlers 
     <div className="overflow-hidden rounded-xl border border-edge">
       <div className="grid grid-cols-7 border-b-[1.5px] border-edge bg-muted/50">
         {WEEKDAYS.map((d) => (
-          <span key={d} className="py-2.5 text-center text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+          <span key={d} className="py-2.5 text-center text-2xs font-bold tracking-wide text-muted-foreground uppercase">
             {d}
           </span>
         ))}
@@ -269,7 +271,7 @@ function MonthGrid({ days, anchor, today, timeZone, events, onPickDay, handlers 
                 }}
                 aria-label={`${formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}${items.length ? `, ${items.length} event${items.length > 1 ? 's' : ''}` : ''}`}
                 className={cn(
-                  'mb-0.5 ml-0.5 flex size-7 items-center justify-center rounded-full text-[12.5px] font-semibold tabular-nums hover:bg-muted',
+                  'mb-0.5 ml-0.5 flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums hover:bg-muted',
                   isToday ? 'bg-brand font-bold text-primary-foreground hover:bg-brand' : outside ? 'text-muted-foreground/60' : 'text-foreground',
                 )}
               >
@@ -286,7 +288,7 @@ function MonthGrid({ days, anchor, today, timeZone, events, onPickDay, handlers 
                       e.stopPropagation()
                       onPickDay(day)
                     }}
-                    className="mx-0.5 rounded bg-brand/10 px-1.5 py-0.5 text-[11px] font-bold text-brand-text hover:bg-brand/20">
+                    className="mx-0.5 rounded bg-brand/10 px-1.5 py-0.5 text-2xs font-bold text-brand-text hover:bg-brand/20">
                     +{items.length - 3} more
                   </button>
                 )}
@@ -312,7 +314,7 @@ function ConnectionCard({ me, status, onSettings }: { me: MyCalendar; status: My
           {ok ? <CalendarCheck className="size-5" /> : status === 'not_connected' ? <CalendarX className="size-5" /> : <AlertTriangle className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-heading text-[15px] font-bold">
+          <p className="font-heading text-sm font-bold">
             {ok ? `${provider ? PROVIDER_NAME[provider] : 'Calendar'} connected` : status === 'reconnect' ? 'Calendar needs reconnecting' : status === 'unavailable' ? 'Calendar unavailable' : 'No calendar connected'}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -322,14 +324,14 @@ function ConnectionCard({ me, status, onSettings }: { me: MyCalendar; status: My
                 ? 'Sign in again to bring your meetings back.'
                 : status === 'unavailable'
                   ? 'It couldn’t be read just now. Try again soon.'
-                  : 'Connect Google or Microsoft to see your meetings here, only for you.'}
+                  : 'Connect it to see those meetings here too. Only you see them.'}
           </p>
         </div>
       </div>
       {(status === 'not_connected' || status === 'reconnect') && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-1">
           <Button size="sm" onClick={() => continueWith('google')}>
-            {status === 'reconnect' ? <RefreshCw /> : <CalendarCheck />} {status === 'reconnect' ? 'Reconnect' : 'Connect Google'}
+            {status === 'reconnect' && <RefreshCw />} {status === 'reconnect' ? 'Reconnect' : 'Connect Google'}
           </Button>
           <Button size="sm" variant="outline" onClick={() => continueWith('microsoft')}>
             {status === 'reconnect' ? 'Use Microsoft' : 'Connect Microsoft'}
@@ -339,7 +341,7 @@ function ConnectionCard({ me, status, onSettings }: { me: MyCalendar; status: My
       <button type="button" onClick={onSettings} className="mt-3 flex w-full items-center gap-2 border-t border-border pt-3 text-left text-xs text-muted-foreground hover:text-foreground">
         <Clock3 className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate">
-          Working hours {wh.start}–{wh.end} · {me.timeZone.replace(/_/g, ' ')}
+          Working hours {clock(wh.start)} – {clock(wh.end)}
         </span>
         <span className="font-semibold text-brand-text">Edit</span>
       </button>
@@ -470,9 +472,12 @@ export default function MySchedule({
     // cells down to bare icons, so it goes underneath instead.
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
-        <div className="xl:hidden">
-          <ConnectionCard me={me} status={status} onSettings={onOpenSettings} />
-        </div>
+        {/* Above the calendar only when it needs you; otherwise the calendar itself comes first. */}
+        {(status === 'reconnect' || status === 'unavailable') && (
+          <div className="xl:hidden">
+            <ConnectionCard me={me} status={status} onSettings={onOpenSettings} />
+          </div>
+        )}
         {current?.error && <p className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{current.error}</p>}
 
         <div className="panel min-w-0 p-3 sm:p-4">
@@ -513,7 +518,7 @@ export default function MySchedule({
         aria-label="Calendar side panel"
       >
         {side && <div className="md:col-span-2 lg:col-span-3">{side}</div>}
-        <div className="hidden xl:block">
+        <div className={cn((status === 'reconnect' || status === 'unavailable') && 'hidden xl:block')}>
           <ConnectionCard me={me} status={status} onSettings={onOpenSettings} />
         </div>
         <CalendarFilters active={filter} onChange={setFilter} counts={counts} />

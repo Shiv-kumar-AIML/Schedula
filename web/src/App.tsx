@@ -22,6 +22,10 @@ const Tasks = lazy(() => import('@/pages/Tasks'))
 const Leave = lazy(() => import('@/pages/Leave'))
 const Chat = lazy(() => import('@/pages/Chat'))
 const Calendar = lazy(() => import('@/pages/Calendar'))
+const Meetings = lazy(() => import('@/pages/Meetings'))
+const MeetingDetail = lazy(() => import('@/pages/MeetingDetail'))
+const MeetingRoom = lazy(() => import('@/pages/MeetingRoom'))
+const GuestJoin = lazy(() => import('@/pages/GuestJoin'))
 const ComingSoon = lazy(() => import('@/pages/ComingSoon'))
 const Settings = lazy(() => import('@/pages/Settings'))
 
@@ -74,6 +78,7 @@ export default function App() {
             <Route path="/sign-up" element={<PublicOnly><DevSignUp /></PublicOnly>} />
             <Route path="/onboarding" element={<RequireOnboarding><Onboarding /></RequireOnboarding>} />
             <Route path="/invite/:token" element={<InviteAccept />} />
+            <Route path="/join/:token" element={<GuestJoin />} />
             <Route path="/app/welcome" element={<RequireWorkspace><Welcome /></RequireWorkspace>} />
             <Route path="/app" element={<RequireWorkspace><DashboardLayout /></RequireWorkspace>}>
               <Route index element={<Dashboard />} />
@@ -85,6 +90,9 @@ export default function App() {
               <Route path="tasks" element={<Tasks />} />
               <Route path="leave" element={<Leave />} />
               <Route path="calendar" element={<Calendar />} />
+              <Route path="meetings" element={<Meetings />} />
+              <Route path="meetings/:id" element={<MeetingDetail />} />
+              <Route path="meetings/:id/room" element={<MeetingRoom />} />
               <Route path="settings" element={<Settings />} />
               <Route path="settings/:section" element={<Settings />} />
               <Route path="chat" element={<Chat />} />

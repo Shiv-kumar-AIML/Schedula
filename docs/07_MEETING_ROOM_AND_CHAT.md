@@ -1,19 +1,120 @@
 # 07 · Meeting room and chat
 
-Meetings happen in Skedula's own video room (LiveKit). Pimon is in the room as a chat assistant.
-Everything here is **planned** (Phase 5).
+Meetings happen in Skedula's own video room (self-hosted LiveKit, D42). **Built:** meetings, RSVP,
+agenda, the meeting chat, the video room, guest links (D43), documents and Pimon inside the room
+(D44, `docs/08`), conflicts and urgent meetings (D45), calls (D46) and `@Pimon` in the meeting's chat
+(D47). **Planned:** guests asking, transcription (marked below).
+
+## What a meeting is (built, D42)
+
+A meeting is a Skedula calendar entry of kind `MEETING` (D28): made from the calendar dialog or
+"New meeting" on the Meetings page (or proposed by Pimon), with its organiser (the creator) and
+attendees (workspace colleagues). On top of the calendar entry it has:
+
+| Field | Meaning |
+|---|---|
+| `agenda` | Set by the organiser only, up to 4000 characters |
+| `meetingStatus` | `SCHEDULED` → `LIVE` (first person in the room) → `ENDED`. A CHECK keeps it to meetings |
+| `startedAt`, `endedAt` | When it went live / ended |
+| `conversationId` | Its chat: a team-chat conversation of kind `MEETING` |
+| attendee `response` | `PENDING`, `ACCEPTED`, `DECLINED` (+ `respondedAt`). The organiser is always going |
+
+Only the organiser and attendees can see a meeting; anyone else, and every other company, gets 404.
+All the rules are in `api/src/services/MeetingService.ts`; routes in `routes/app/meetings.ts`.
+
+| Page | What it does |
+|---|---|
+| `/app/meetings` | Your week (count, time in meetings, replies waiting), "Next" with Join, Upcoming / Past, search |
+| `/app/meetings/:id` | Time, place, people with their replies, Going / Can't make it, agenda (organiser edits), Edit (calendar dialog), Chat, Join, End for everyone |
+| `/app/meetings/:id/room` | Lobby (camera preview, mic/camera toggles) → the room: video tiles, speaking ring, screen share, the meeting chat and who's here in a side panel (full screen on a phone), Leave, End for everyone |
+
+The calendar's event dialog and Home's Today tile link to the meeting (Join when the room is open).
 
 ## Joining
 
 | Who | Link | Checks |
 |---|---|---|
-| Member | `/app/meetings/{id}/room` | Signed in, in the meeting's workspace, and an attendee (or the organiser). Another workspace's meeting reads as "not found" |
-| Guest | `/join/{guestToken}` | The token is valid for this meeting, from 15 minutes before the start until the meeting ends. The guest enters a display name and needs no account |
+| Member (built) | `/app/meetings/{id}/room` | Signed in, in the meeting's workspace, and an attendee (or the organiser). Another workspace's meeting reads as "not found" |
+| Guest (built, D43) | `/join/{guestToken}` | The organiser invited them by name. No account. Only while a member has the meeting LIVE (the page waits), until it ends or the organiser removes them. Name = the organiser's + "(guest)" |
 
-The api mints a LiveKit room token: identity = user id or `guest:<attendeeId>`, room =
-`meeting.roomName`, with publish and subscribe for audio, video and screen share, valid for 2 hours.
+`POST /api/app/meetings/:id/join` returns a LiveKit ticket: identity = user id, name and avatar in
+its metadata, room = `skedula-<meetingId>`, publish/subscribe for audio, video, screen share and
+data, valid **10 minutes** — only long enough to connect; LiveKit refreshes it for people in the room, so a copied ticket can't be replayed. The API creates the room itself (LiveKit's `auto_create` is off), so an old ticket can't reopen a closed room. Someone taken off a live meeting is removed from its room at once; a live meeting changed into busy time closes its room. The room is open from **15 minutes before the start until an hour after
+the end** (and whenever it is LIVE); never for all-day meetings or after it ended. The first ticket
+makes the meeting LIVE and tells the others (`meeting.started`). Media flows browser ↔ LiveKit
+only; Skedula stores none of it.
 
-## Room layout
+Ending: the organiser's **End for everyone** (`POST /:id/end`) closes the LiveKit room; otherwise
+LiveKit closes an empty room after 20 s and calls `POST /api/livekit/webhook` (`room_finished`,
+signed with our API secret, body hash checked). **After the scheduled end** the meeting becomes ENDED;
+**before it**, it goes back to SCHEDULED and can be joined again, so a failed connection or everyone
+stepping out never ends a meeting early. Changing a meeting
+keeps its chat in step (title, people); deleting a LIVE one closes the room.
+
+## Conflicts and urgent meetings (built, D45)
+
+The meeting dialog (`components/calendar/EntryDialog.tsx`) checks everyone's calendar while you choose
+(`useTimeCheck` → `POST /calendar/conflicts`) and says it next to the save button: "Everyone is free" or
+"<person> has a conflict", with when they are busy, better times, and people whose Google/Outlook
+calendar isn't connected. Rules in `ConflictService.ts` (`docs/06` "Conflicts").
+
+| Case | What happens |
+|---|---|
+| Someone is busy or on leave | Amber panel with their name and time, up to 3 times everyone can make. The button reads **Invite anyway** |
+| Their calendar fills up while you type | Saving returns 409 `CONFLICT` with the new clash; the dialog shows it and nothing is saved |
+| You are double-booked yourself | The same check: "You have a conflict" |
+| Outside someone's working hours | A note, not a conflict |
+| **Urgent** | Saved over other plans. Everyone gets `meeting.urgent` (can't be switched off in the bell) |
+| **Urgent + Now** | The organiser goes into the room and everyone's screen rings |
+| Changing a meeting | It never clashes with itself; moving it or cancelling it tells everyone (`meeting.changed`) |
+
+## Calls (built, D46)
+
+A call is a meeting that starts now (`instant`), usually from a chat, so the room, documents, Pimon,
+guests and permissions are the same code. Rules in `services/CallService.ts`.
+
+- **Start:** `POST /chat/conversations/:id/call`, the Call button, or Pimon's `start_call` card. The chat
+  it came from is its chat. Up to 50 people; a bigger chat plans a meeting.
+- **Who rings:** people who are free. Busy or away people aren't interrupted: bell and chat card only.
+  **Urgent** rings everyone. If calendars can't be read within 4 s, everyone rings.
+- **One call per chat:** calling again joins the open one (enforced by the database). Making a running
+  call urgent rings whoever isn't in it yet. **Ring again** in the room does the same for missing people.
+- **Ringing:** `call:ringing` shows the incoming-call card on every open tab (sound in one tab) for 40 s.
+  It stops when you answer or decline anywhere, or the call ends. In another room it stays silent.
+- **Ending:** everyone goes back to the chat. A call is over as soon as its room is empty; one nobody
+  joined is closed after 10 minutes (maintenance job). Its card then says how long it lasted, or
+  "No answer" with **Call again**.
+- `?join=now` on the room's address goes straight in, microphone on and camera off.
+
+## Guests (built, D43)
+
+- **Invite:** the organiser, on the meeting page → Guests → **Invite a guest** (name, optional
+  email) → **Create link**. The link `/join/<token>` is shown once with Copy; only its hash is
+  stored. Up to 20 per meeting. No email is sent (yet) — the organiser shares it.
+- **Join:** the guest opens the link — no sign-in. The lobby shows the company, who invited them,
+  "Joining as <name> (guest)", and waits ("Waiting for <organiser> to start…", checked every 10 s)
+  until a member has started the meeting. Then **Join now**: video, mic, screen share, people.
+- **What a guest can't do:** see or write the meeting chat, see emails, open any other page, start
+  or end the meeting, or send room data messages.
+- **Remove:** the organiser's ✕ next to the guest — the link stops (404) and LiveKit takes them out
+  of the room at once ("The organiser removed you from this meeting"). When the meeting ends, the
+  link says it has ended (410).
+- Attendees see guests by name; the organiser also sees their email and whether they joined.
+- **Every arrival is checked:** LiveKit's `participant_joined` webhook makes the API re-check the
+  person against the meeting as it is now (guest not removed; member still invited and active;
+  meeting not ended) and remove them if not — so a ticket handed out just before a removal can't
+  be used after it.
+
+## The meeting chat (built)
+
+One per meeting, made the first time someone opens the meeting. It is an ordinary team-chat
+conversation (`kind = MEETING`, `docs/14_TEAM_CHAT.md`) whose members follow the invite: someone
+removed from the meeting leaves the chat (their messages stay), someone added joins it. It can't be
+renamed, added to or left by hand, and it stays after the meeting ends. Guests never see it
+(the room's chat panel says so when guests are invited). In the room it is the side
+panel; in Chat it links back to the meeting.
+
+## Room layout (planned additions: Ask Pimon tab, documents, agenda in the bar)
 
 ```
 ┌──────────────────────────────────────────────┬──────────────────────────┐
@@ -28,79 +129,44 @@ The api mints a LiveKit room token: identity = user id or `guest:<attendeeId>`, 
 
 On a phone, the side panel becomes a bottom sheet.
 
-## Two chats
+## Pimon in the room (built, D44 — details in `docs/08`)
 
-### 1. Shared meeting chat (one per meeting)
+The room's side panel has **Chat · Pimon · Docs · People** (members only), and the controls gain
+✨ **Ask Pimon**. A question is private by default or shared with everyone in the meeting; Pimon
+answers from the meeting's documents, details, agenda and recent chat, with numbered sources.
+The meeting page has the same Ask Pimon and Documents cards.
 
-- The normal group chat. Everyone in the meeting, guests included, sees it.
-- **Pimon replies only when asked:** the message contains `@Pimon`, or it is sent with **Ask
-  Pimon**. Pimon never answers ordinary messages, so it never takes over the conversation.
-- Pimon's answer appears **as a reply to the question**, with the asker's name above it.
-- **Documents Pimon may use here:** only those every person currently in the room may see. If a
-  guest is present, that means only **All attendees** documents.
-- If the answer is only in a team-only document, Pimon says: "That's in a team-only document. Ask
-  me in your private panel."
+## The two ways to ask (built)
 
-### 2. Private "Ask Pimon" panel (one per person per meeting)
-
-- A thread between one person and Pimon. Nobody else sees it.
-- Uses every document **that person** may see. Members see team-only documents. Guests see only
-  All attendees documents.
-- The interview case: the interviewer asks about the resume here while the candidate is in the call.
-
-| Where the question is asked | Who sees the answer | Documents Pimon searches |
+| Where | Who sees the answer | Sources |
 |---|---|---|
-| Shared chat | Everyone in the room | Documents visible to **everyone present** |
-| Private panel | Only the asker | Documents visible to **the asker** |
+| `@Pimon` in the meeting's chat, or replying to its answer (D47) | Everyone in the meeting | This meeting's documents, details, agenda and chat, with numbered citations |
+| **Ask Pimon** panel (D44) | Only the asker, unless shared | The same |
 
-## Many people asking at once
+Pimon never answers a message that isn't for it. Each answer sits under its question and names the
+asker, so several at once never mix; each runs with the asker's own permissions. At most 3 replies are
+written at once per chat. Guests see neither (D43).
 
-Every question is its **own turn**, processed independently.
+**Doing something from a meeting** ("@Pimon book a follow-up tomorrow at 4") gives a card in the chat;
+only the asker can confirm it.
 
-| Rule | Value | Why |
-|---|---|---|
-| Questions answered in parallel per meeting | **3** | Fast answers without a runaway LLM bill |
-| Open questions per person | **1** | One person can't flood the queue |
-| Queue beyond the limit | FIFO, shown as "Pimon is answering 3 questions, yours is next" | Clear expectations |
-| Duplicate within 30 seconds | Not re-answered. Points to the existing answer | Two people often ask the same thing |
-| Failure | Only that answer shows **Retry**. Nothing else is affected | Isolation |
-
-How parallel answers stay clear:
-- Each answer is threaded **under its question** (`replyToId`) and labelled with the asker. Two
-  answers streaming at once never mix.
-- The context sent with a question is a **snapshot**: the last 20 shared messages at the moment it
-  was asked, plus the meeting title, agenda and attendee names. A question never depends on
-  another answer that is still streaming.
-- Each question runs with **the asker's permissions**. The API passes ai-service the list of
-  allowed document ids for that question.
-
-**Actions in a meeting** (for example "@Pimon book a follow-up tomorrow at 4"):
-- They go through the normal approval card. **Only the asker** can confirm.
-- One action runs at a time per meeting (a lock). A second request waits with "A follow-up is
-  already being set up."
+**Still to come:** documents marked for guests, and guests asking.
 
 ## Realtime events
 
-There is one Socket.IO namespace `/meetings`, and one room per meeting.
+**Built:** meetings use the app's one push connection (CLAUDE.md "Realtime is push-only"):
+`meeting:changed` `{ id, status? }` goes to the organiser and attendees after an RSVP, an agenda
+change, going live or ending; the meeting chat uses the normal chat events. Presence in the video
+room comes from LiveKit itself.
 
-| Event | Direction | Payload |
-|---|---|---|
-| `room:join` | client → server | `{ meetingId }` (auth from cookie or guest token) |
-| `room:presence` | server → room | `{ participants: [{id, name, kind}] }` |
-| `chat:send` | client → server | `{ meetingId, text, visibility: 'shared' \| 'private', askPimon?: boolean }` |
-| `chat:message` | server → room / person | the saved `MeetingMessage` |
-| `pimon:queued` | server → asker (shared: room) | `{ questionId, position }` |
-| `pimon:status` | server → same audience | `{ questionId, label }` ("Searching the project plan…") |
-| `pimon:delta` | server → same audience | `{ questionId, answerId, delta }` |
-| `pimon:done` | server → same audience | `{ questionId, message, sources[] }` |
-| `pimon:error` | server → same audience | `{ questionId, message, retryable }` |
-
-"Same audience" means the whole room for shared questions, and only the asker for private ones.
+Calls add `call:ringing` and `call:stopped`; `@Pimon` answers arrive as `message:new` and then
+`message:updated` (`docs/14`).
 
 ## Meeting lifecycle
 
-`SCHEDULED` → (first person joins) `LIVE` → (last person leaves, or the organiser ends it) `ENDED`.
-`CANCELLED` can happen any time before `LIVE`.
+`SCHEDULED` → (first person joins) `LIVE` → (the organiser ends it, or the last person leaves after the
+scheduled end) `ENDED`. The room emptying before the scheduled end → back to `SCHEDULED`.
+Cancelling = deleting the calendar entry (planned: a `CANCELLED` state that keeps the chat).
 
 - After `ENDED`, members can read the chat and documents, but nobody can rejoin the video.
 - Guests lose access when the meeting ends.

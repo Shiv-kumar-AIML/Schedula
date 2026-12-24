@@ -45,7 +45,7 @@ function Row({ conversation, active }: { conversation: ConversationSummary; acti
             {title}
           </span>
           {conversation.lastMessageAt && (
-            <span className={cn('shrink-0 text-[11px] tabular-nums', unread ? 'font-bold text-brand-text' : 'text-muted-foreground')}>{listTime(conversation.lastMessageAt)}</span>
+            <span className={cn('shrink-0 text-2xs tabular-nums', unread ? 'font-bold text-brand-text' : 'text-muted-foreground')}>{listTime(conversation.lastMessageAt)}</span>
           )}
         </span>
         <span className="mt-0.5 flex items-center gap-2">
@@ -59,7 +59,7 @@ function Row({ conversation, active }: { conversation: ConversationSummary; acti
             </span>
           )}
           {unread && (
-            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-primary-foreground tabular-nums">
+            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-2xs font-bold text-primary-foreground tabular-nums">
               {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
             </span>
           )}
@@ -73,7 +73,7 @@ function Section({ title, items, activeId }: { title: string; items: Conversatio
   if (!items.length) return null
   return (
     <div className="mb-3">
-      <p className="px-3 pt-2 pb-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase">{title}</p>
+      <p className="px-3 pt-2 pb-1.5 text-2xs font-semibold text-muted-foreground/80">{title}</p>
       <div className="space-y-0.5">
         {items.map((c) => (
           <Row key={c.id} conversation={c} active={c.id === activeId} />
@@ -121,8 +121,8 @@ export default function ConversationList({ activeId, onNewChat }: { activeId: st
 
       <div className="px-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats and people" aria-label="Search chats" className="h-9 rounded-lg pl-9" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats and people" aria-label="Search chats" className="h-10 rounded-lg pl-9" />
         </div>
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Filter chats">
           {FILTERS.map((f) => (
@@ -133,12 +133,12 @@ export default function ConversationList({ activeId, onNewChat }: { activeId: st
               aria-selected={filter === f.id}
               onClick={() => setFilter(f.id)}
               className={cn(
-                'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
+                'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs pointer-coarse:h-10 pointer-coarse:px-4 font-medium transition-colors',
                 filter === f.id ? 'border-edge bg-brand text-primary-foreground shadow-[var(--shadow-1)]' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
               {f.label}
-              {f.id === 'unread' && unreadTotal > 0 && <span className="rounded-full bg-brand px-1.5 text-[10px] font-bold text-primary-foreground">{unreadTotal}</span>}
+              {f.id === 'unread' && unreadTotal > 0 && <span className="rounded-full bg-brand px-1.5 text-2xs font-bold text-primary-foreground">{unreadTotal}</span>}
             </button>
           ))}
         </div>
@@ -161,7 +161,7 @@ export default function ConversationList({ activeId, onNewChat }: { activeId: st
           <div className="tile-1 bento mx-2 mt-6 p-5 text-center">
             <Users className="mx-auto size-6 text-brand" />
             <p className="mt-2 text-sm font-medium">No conversations yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">Join a team to get its channel, or message a colleague directly.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Message a colleague to start. Team chats appear here when you join a team.</p>
             <div className="mt-4 flex flex-col gap-2">
               <Button size="sm" onClick={onNewChat}>
                 <SquarePen /> New message
@@ -175,8 +175,8 @@ export default function ConversationList({ activeId, onNewChat }: { activeId: st
           <p className="px-3 py-8 text-center text-sm text-muted-foreground">{query ? 'Nothing matches that.' : filter === 'unread' ? 'You’re all caught up.' : 'Nothing here yet.'}</p>
         ) : (
           <>
-            <Section title="Team channels" items={teams} activeId={activeId} />
-            <Section title="Direct messages" items={people} activeId={activeId} />
+            <Section title="Team chats" items={teams} activeId={activeId} />
+            <Section title="People" items={people} activeId={activeId} />
           </>
         )}
       </nav>

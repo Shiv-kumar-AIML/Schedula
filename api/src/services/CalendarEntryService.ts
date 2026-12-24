@@ -1,6 +1,5 @@
 import type { CalendarEntry, CalendarEntryKind, Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { emitToUsers } from '../realtime/socket';
 import { peopleIn } from './calendar/CalendarService';
 import { prisma } from '../lib/prisma';
 import type { BusyInterval, CalendarEvent } from './calendar/types';
@@ -24,14 +23,20 @@ export interface EntryInput {
   start?: string;
   end?: string;
   attendeeIds: string[];
+  /** D45: an emergency — booked over people's other plans, and it reaches everyone in it. */
+  urgent: boolean;
+  /** D45: people the organiser saw are busy or away and invites anyway. */
+  acceptedConflicts: string[];
+  /** A chat to tell: the meeting is posted there as a card. Checked by the route. */
+  chatConversationId?: string;
 }
 
 const withPeople = {
   createdBy: { select: { id: true, firstName: true, lastName: true } },
-  attendees: { select: { user: { select: { id: true, firstName: true, lastName: true } } } },
+  attendees: { select: { response: true, user: { select: { id: true, firstName: true, lastName: true } } } },
 } satisfies Prisma.CalendarEntryInclude;
 
-type EntryWithPeople = Prisma.CalendarEntryGetPayload<{ include: typeof withPeople }>;
+export type EntryWithPeople = Prisma.CalendarEntryGetPayload<{ include: typeof withPeople }>;
 
 const nameOf = (u: { firstName: string | null; lastName: string | null }) => [u.firstName, u.lastName].filter(Boolean).join(' ') || 'Someone';
 
@@ -62,11 +67,15 @@ export const entriesInvolving = (organizationId: string, userIds: string[], from
     orderBy: { startAt: 'asc' },
   });
 
-/** One person's busy times from Skedula entries (times only — never titles). */
+/**
+ * One person's busy times from Skedula entries (times only — never titles). Not busy: a meeting
+ * they declined, and the rest of one that ended early.
+ */
 export const busyFromEntries = (entries: EntryWithPeople[], userId: string): BusyInterval[] =>
   entries
-    .filter((e) => e.createdById === userId || e.attendees.some((a) => a.user.id === userId))
-    .map((e) => ({ start: e.startAt, end: e.endAt }));
+    .filter((e) => e.createdById === userId || e.attendees.some((a) => a.user.id === userId && a.response !== 'DECLINED'))
+    .map((e) => ({ start: e.startAt, end: e.meetingStatus === 'ENDED' && e.endedAt && e.endedAt < e.endAt ? e.endedAt : e.endAt }))
+    .filter((b) => b.end > b.start);
 
 /** An entry as it appears on the calendar of `viewerId` (who created it or is invited). */
 export const toEvent = (e: EntryWithPeople, viewerId: string): CalendarEvent & { source: 'SKEDULA'; skedula: SkedulaDetails } => ({
@@ -83,6 +92,7 @@ export const toEvent = (e: EntryWithPeople, viewerId: string): CalendarEvent & {
   skedula: {
     id: e.id,
     kind: e.kind,
+    urgent: e.urgent,
     notes: e.notes,
     canEdit: e.createdById === viewerId,
     organizer: { userId: e.createdBy.id, name: nameOf(e.createdBy) },
@@ -93,6 +103,7 @@ export const toEvent = (e: EntryWithPeople, viewerId: string): CalendarEvent & {
 export interface SkedulaDetails {
   id: string;
   kind: CalendarEntryKind;
+  urgent: boolean;
   notes: string | null;
   canEdit: boolean;
   organizer: { userId: string; name: string };
@@ -109,15 +120,20 @@ export const createEntry = (organizationId: string, createdById: string, input: 
       notes: input.notes,
       location: input.location,
       allDay: input.allDay,
+      urgent: input.urgent,
       ...entryTimes(input, timeZone),
       attendees: { create: input.attendeeIds.map((userId) => ({ organizationId, userId })) },
     },
     include: withPeople,
   });
 
-/** Replaces an entry's fields and its attendee list in one transaction. */
-export const updateEntry = async (entry: CalendarEntry, input: EntryInput, timeZone: string) => {
-  const [, updated] = await prisma.$transaction([
+/**
+ * Replaces an entry's fields and its attendee list in one transaction. Moved to another time →
+ * everyone's earlier answer no longer holds: they're asked again.
+ */
+export const updateEntry = async (entry: CalendarEntry, input: EntryInput, timeZone: string, moved = false) => {
+  const results = await prisma.$transaction([
+    ...(moved ? [prisma.calendarEntryAttendee.updateMany({ where: { entryId: entry.id }, data: { response: 'PENDING', respondedAt: null } })] : []),
     prisma.calendarEntryAttendee.deleteMany({ where: { entryId: entry.id, userId: { notIn: input.attendeeIds } } }),
     prisma.calendarEntry.update({
       where: { id: entry.id },
@@ -127,6 +143,7 @@ export const updateEntry = async (entry: CalendarEntry, input: EntryInput, timeZ
         notes: input.notes,
         location: input.location,
         allDay: input.allDay,
+        urgent: input.urgent,
         ...entryTimes(input, timeZone),
         attendees: {
           connectOrCreate: input.attendeeIds.map((userId) => ({
@@ -138,7 +155,7 @@ export const updateEntry = async (entry: CalendarEntry, input: EntryInput, timeZ
       include: withPeople,
     }),
   ]);
-  return updated;
+  return results.at(-1) as EntryWithPeople;
 };
 
 /** The entry, if this person may see it: they created it or are invited. Anything else → null (404). */
@@ -177,6 +194,9 @@ export const entrySchema = z
     start: time.optional(),
     end: time.optional(),
     attendeeIds: z.array(z.string().uuid('Invalid user ID format')).max(MAX_ATTENDEES).default([]),
+    urgent: z.boolean().default(false),
+    acceptedConflicts: z.array(z.string().uuid('Invalid user ID format')).max(MAX_ATTENDEES + 1).default([]),
+    chatConversationId: z.string().uuid('Invalid conversation ID format').optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -190,6 +210,7 @@ export const entrySchema = z
       if (v.start && v.end && toMinutes(v.end) <= toMinutes(v.start)) ctx.addIssue({ code: 'custom', path: ['end'], message: 'The end must be after the start' });
     }
     if (v.kind === 'BUSY' && v.attendeeIds.length) ctx.addIssue({ code: 'custom', path: ['attendeeIds'], message: 'Busy time is just for you — make it a meeting to invite people' });
+    if (v.kind === 'BUSY' && v.urgent) ctx.addIssue({ code: 'custom', path: ['urgent'], message: 'Only a meeting can be urgent' });
   });
 
 
@@ -203,18 +224,10 @@ export async function validateEntry(organizationId: string, userId: string, body
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Validation Error', errors: parsed.error.issues };
   const attendeeIds = [...new Set(parsed.data.attendeeIds)].filter((u) => u !== userId);
   const people = await peopleIn(organizationId, [userId, ...attendeeIds]);
-  if (people.length !== attendeeIds.length + 1) return { ok: false, message: 'Everyone invited must be an active member of this workspace.' };
+  if (people.length !== attendeeIds.length + 1) return { ok: false, message: 'Everyone invited must be in this company.' };
   const timeZone = people.find((p) => p.userId === userId)?.timeZone ?? 'UTC';
   return { ok: true, input: { ...parsed.data, attendeeIds }, timeZone, names: new Map(people.map((p) => [p.userId, p.name])) };
 }
-
-/** Tells invited people (live) that an entry they're on was added, changed or removed. */
-export const notifyEntry = (
-  who: { id: string; organizationId: string },
-  by: string,
-  userIds: string[],
-  payload: { action: 'added' | 'changed' | 'removed'; entryId: string; title: string },
-) => emitToUsers(who.organizationId, userIds.filter((u) => u !== who.id), 'calendar:changed', { ...payload, by });
 
 export const organizerName = (e: { createdBy: { firstName: string | null; lastName: string | null } }) =>
   [e.createdBy.firstName, e.createdBy.lastName].filter(Boolean).join(' ') || 'Someone';

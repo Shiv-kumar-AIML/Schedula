@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Check, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
@@ -15,11 +16,13 @@ import ApplyLeaveDialog from '@/components/leave/ApplyLeaveDialog'
 import AdjustDialog from '@/components/leave/AdjustDialog'
 
 const dayLabel = (d: string) => new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))
+const plainDay = (d: string, year = false) =>
+  new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', ...(year && { year: 'numeric' as const }), timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))
 const rangeLabel = (r: LeaveRequest) => (r.startDate === r.endDate ? dayLabel(r.startDate) : `${dayLabel(r.startDate)} – ${dayLabel(r.endDate)}`)
 
 const EMPTY: Record<LeaveView, string> = {
-  mine: 'You haven’t applied for leave this year. Use Apply, or ask Pimon: “I need leave next Friday”.',
-  approvals: 'Nothing waiting for you. When someone who reports to you applies, it shows up here.',
+  mine: 'No leave yet this year. Press Apply for leave when you need a day off.',
+  approvals: 'Nothing to approve right now.',
   team: 'No leave from your team yet.',
   all: 'No leave in the company yet.',
 }
@@ -42,14 +45,14 @@ function RequestRow({ r, view, busy, onDecide, onCancel }: { r: LeaveRequest; vi
         </p>
         <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
           <span>{rangeLabel(r)}</span>
-          {r.sandwichDays > 0 && <span>incl. {daysText(r.sandwichDays)} sandwich</span>}
+          {r.sandwichDays > 0 && <span>includes {daysText(r.sandwichDays)} of weekend or holiday</span>}
           {r.reason && <span className="max-w-64 truncate">“{r.reason}”</span>}
           {r.status === 'PENDING' && r.approver && view === 'mine' && <span>with {r.approver}</span>}
           {r.decidedBy && r.status !== 'PENDING' && <span>by {r.decidedBy}</span>}
           {r.decisionNote && <span className="max-w-64 truncate">— {r.decisionNote}</span>}
         </p>
       </div>
-      <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold', STATUS_TONE[r.status])}>{STATUS_LABELS[r.status]}</span>
+      <span className={cn('rounded-md px-2 py-0.5 text-2xs font-semibold', STATUS_TONE[r.status])}>{STATUS_LABELS[r.status]}</span>
       {r.canDecide && (
         <div className="flex gap-1.5">
           <Button size="sm" disabled={busy} onClick={() => onDecide(true)}>
@@ -148,16 +151,16 @@ export default function Leave() {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title="Leave"
-        subtitle={balances ? `Leave year ${dayLabel(balances.leaveYear.start)} – ${dayLabel(balances.leaveYear.end)}` : 'Your balances and requests.'}
+        subtitle={balances ? `${plainDay(balances.leaveYear.start, true)} – ${plainDay(balances.leaveYear.end, true)}` : 'Your balances and requests.'}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {peopleAdmin && (
               <Button size="lg" variant="outline" onClick={() => setAdjusting(true)}>
-                <SlidersHorizontal /> Adjust
+                <SlidersHorizontal /> Change a balance
               </Button>
             )}
             <Button size="lg" disabled={!balances?.balances.length} onClick={() => setApplying('')}>
-              <Plus /> Apply
+              <Plus /> Apply for leave
             </Button>
           </div>
         }
@@ -168,8 +171,13 @@ export default function Leave() {
       {!balances ? (
         <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-32" />)}</div>
       ) : balances.balances.length === 0 ? (
-        <div className="panel mb-6 p-6 text-sm text-muted-foreground">
-          Your company hasn’t set up leave types yet.{peopleAdmin ? ' Add them in Settings → Leave policy.' : ' HR sets them up; they’ll appear here.'}
+        <div className="panel mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 p-6 text-sm text-muted-foreground">
+          <p className="min-w-0 flex-1 basis-60">Your company hasn’t set up leave types yet. {peopleAdmin ? 'Add them once, and everyone can apply.' : 'HR sets them up; they’ll appear here.'}</p>
+          {peopleAdmin && (
+            <Button size="sm" nativeButton={false} render={<Link to="/app/settings/leave" />}>
+              Set up leave types
+            </Button>
+          )}
         </div>
       ) : (
         <ul className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Balances">
@@ -180,13 +188,13 @@ export default function Leave() {
                 <div className="flex items-center gap-2">
                   <span className="size-2.5 rounded-full" style={{ background: b.leaveType.color ?? 'var(--brand)' }} aria-hidden />
                   <h2 className="min-w-0 flex-1 truncate font-semibold">{b.leaveType.name}</h2>
-                  <button type="button" className="text-xs font-semibold text-brand-text hover:underline" onClick={() => setApplying(b.leaveType.id)}>
+                  <Button size="sm" variant="outline" onClick={() => setApplying(b.leaveType.id)}>
                     Apply
-                  </button>
+                  </Button>
                 </div>
                 <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
-                  {b.leaveType.unlimited ? '—' : b.available}
-                  <span className="ml-1 text-sm font-normal text-muted-foreground">{b.leaveType.unlimited ? 'no fixed allowance' : 'days available'}</span>
+                  {b.leaveType.unlimited ? <span className="text-xl">When needed</span> : b.available}
+                  {!b.leaveType.unlimited && <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">{b.available === 1 ? 'day left' : 'days left'}</span>}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {daysText(b.used)} used{b.pending ? ` · ${daysText(b.pending)} waiting` : ''}
@@ -194,7 +202,7 @@ export default function Leave() {
                 </p>
                 {b.nextCredit && !b.leaveType.unlimited && (
                   <p className="mt-1 text-xs font-medium text-brand-text">
-                    Next: +{daysText(b.nextCredit.days)} on {dayLabel(b.nextCredit.on)}
+                    +{daysText(b.nextCredit.days)} on {plainDay(b.nextCredit.on)}
                   </p>
                 )}
                 {b.why && b.credited + b.carriedForward < 1 && (
@@ -208,7 +216,7 @@ export default function Leave() {
                     {ruleChips(t)
                       .slice(1)
                       .map((c) => (
-                        <span key={c} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        <span key={c} className="rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
                           {c}
                         </span>
                       ))}
@@ -220,18 +228,22 @@ export default function Leave() {
         </ul>
       )}
 
+      {manager || peopleAdmin || waiting > 0 ? (
       <Tabs value={view} onValueChange={(v) => (setRequests(null), setView(v as LeaveView))} className="mb-4">
         <TabsList>
           <TabsTrigger value="mine">My leave</TabsTrigger>
           {(manager || waiting > 0) && (
             <TabsTrigger value="approvals">
-              Waiting for you{waiting > 0 && <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 text-[11px] font-semibold text-brand-text tabular-nums">{waiting}</span>}
+              To approve{waiting > 0 && <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 text-2xs font-semibold text-brand-text tabular-nums">{waiting}</span>}
             </TabsTrigger>
           )}
           {manager && <TabsTrigger value="team">Team</TabsTrigger>}
           {peopleAdmin && <TabsTrigger value="all">Everyone</TabsTrigger>}
         </TabsList>
       </Tabs>
+      ) : (
+        <h2 className="mb-3 font-semibold">My leave</h2>
+      )}
 
       {!requests ? (
         <div className="space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-16" />)}</div>
@@ -256,7 +268,7 @@ export default function Leave() {
           }}
         />
       )}
-      {adjusting && <AdjustDialog onOpenChange={setAdjusting} onDone={() => (toast.success('Balance adjusted. They’ve been told.'), load(view))} />}
+      {adjusting && <AdjustDialog onOpenChange={setAdjusting} onDone={() => (toast.success('Balance changed. They’ve been told.'), load(view))} />}
     </div>
   )
 }

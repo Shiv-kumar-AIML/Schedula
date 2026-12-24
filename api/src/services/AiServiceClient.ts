@@ -58,4 +58,16 @@ export const aiServiceJson = async <T = unknown>(actor: Actor, path: string, ini
   return (await response.json()) as T;
 };
 
+/** Sends raw bytes (a meeting document for ai-service to read, D44) and returns the JSON reply. */
+export const aiServiceBytes = async <T = unknown>(actor: Actor, path: string, body: Buffer, timeoutMs = 120_000): Promise<T> => {
+  const response = await fetch(`${AI_SERVICE_URL}${path}`, {
+    method: 'POST',
+    headers: { ...headersFor(actor), 'Content-Type': 'application/octet-stream' },
+    body: new Uint8Array(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) throw new AiServiceError(response.status, await readError(response));
+  return (await response.json()) as T;
+};
+
 export { readError as readAiServiceError };

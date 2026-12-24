@@ -25,7 +25,7 @@ export default function HoursSection() {
 
   return (
     <div>
-      <SectionTitle title="Working hours & calendar">Pimon suggests meetings only inside these hours, in your timezone. Colleagues only ever see when you’re busy.</SectionTitle>
+      <SectionTitle title="Working hours & calendar">Pimon only finds meeting times inside these hours. Colleagues see when you’re busy, never why.</SectionTitle>
       {!data ? (
         <Skeleton className="h-72" />
       ) : (

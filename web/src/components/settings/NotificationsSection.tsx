@@ -42,17 +42,17 @@ export default function NotificationsSection() {
 
   return (
     <div>
-      <SectionTitle title="Notifications">Everything that needs you lands in your bell. Choose what also pops up while you work.</SectionTitle>
+      <SectionTitle title="Notifications">Choose what you hear about. Anything that needs your answer always reaches your bell.</SectionTitle>
       {!prefs ? (
         <Skeleton className="h-72" />
       ) : (
         <div className="bento overflow-x-auto p-2 sm:p-4">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+              <tr className="text-left text-2xs font-semibold text-muted-foreground">
                 <th className="px-2 py-2 font-bold">What</th>
                 <th className="w-16 px-2 py-2 text-center font-bold">Bell</th>
-                <th className="w-16 px-2 py-2 text-center font-bold">Pop-up</th>
+                <th className="w-16 px-2 py-2 text-center font-bold whitespace-nowrap">Pop-up</th>
               </tr>
             </thead>
             <tbody>

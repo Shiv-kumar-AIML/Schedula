@@ -90,15 +90,15 @@ export function Basics({ setup, onSaved }: { setup: Setup; onSaved: () => void }
         <div className="space-y-1.5">
           <Label>Email domain</Label>
           <p className="flex h-11 items-center rounded-[9px] border border-edge bg-muted/50 px-3 text-sm">
-            {setup.organization.emailDomain ? `@${setup.organization.emailDomain}` : 'Any email (legacy workspace)'}
+            {setup.organization.emailDomain ? `@${setup.organization.emailDomain}` : 'Any email'}
           </p>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">Only people with this domain can join. It’s fixed when the workspace is created.</p>
+      <p className="text-xs text-muted-foreground">Only people with this email domain can join. It can’t be changed.</p>
       <div className="space-y-1.5">
         <Label htmlFor="co-tz">Company timezone</Label>
         <TimezoneSelect id="co-tz" value={timezone} onChange={setTimezone} />
-        <p className="text-xs text-muted-foreground">The default for people who haven’t set their own, and for new offices.</p>
+        <p className="text-xs text-muted-foreground">Used for new offices, and for people who haven’t picked their own.</p>
       </div>
       <Button onClick={save} disabled={saving || !changed}>
         {saving ? 'Saving…' : 'Save'}
@@ -320,7 +320,7 @@ export function LeaveAndHr({ setup, onSaved }: { setup: Setup; onSaved: () => vo
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <p className="text-xs text-muted-foreground">Balances reset and carry forward on this day each year.</p>
+          <p className="text-xs text-muted-foreground">Leave balances start fresh on this day each year.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Weekend</Label>
@@ -350,13 +350,13 @@ export function LeaveAndHr({ setup, onSaved }: { setup: Setup; onSaved: () => vo
         {saving ? 'Saving…' : 'Save'}
       </Button>
       <div className="panel space-y-2 p-4">
-        <p className="text-sm font-semibold">{setup.hasHrPerson ? 'You have an HR person' : 'Who runs people operations?'}</p>
+        <p className="text-sm font-semibold">{setup.hasHrPerson ? 'You have an HR person' : 'Who looks after HR?'}</p>
         <p className="text-sm text-muted-foreground">
-          The HR role can add employees, send joining links and manage leave and policies — without workspace settings or billing.{' '}
-          {setup.hasHrPerson ? 'Change roles any time in Settings → People & roles.' : 'Give someone the HR role in Settings → People & roles, or invite them with it.'}
+          A person with the HR role can add employees, send invite links and manage leave.{' '}
+          {setup.hasHrPerson ? 'Change roles any time in Settings → Roles & access.' : 'Give someone this role in Settings → Roles & access.'}
         </p>
         <Button size="sm" variant="outline" render={<Link to="/app/settings/roles" />} nativeButton={false}>
-          Open People & roles
+          Open Roles & access
         </Button>
       </div>
     </div>

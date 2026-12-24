@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Clock, ExternalLink, MapPin, NotebookText, Pencil, UserRound, Users, Video, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { CalendarEvent, EventsResult } from '@/types/calendar'
@@ -14,7 +15,7 @@ function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string;
         <Icon className="size-4" />
       </span>
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
+        <p className="text-2xs font-semibold text-muted-foreground">{label}</p>
         <div className="text-sm break-words">{children}</div>
       </div>
     </div>
@@ -40,7 +41,7 @@ export default function CalendarEventDialog({
   const sk = event?.skedula
   return (
     <Dialog open={!!event} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         {event && meta && (
           <div className="space-y-4">
             <div>
@@ -85,11 +86,18 @@ export default function CalendarEventDialog({
                 </Row>
               )}
             </div>
-            {sk?.canEdit && (
-              <div className="flex justify-end border-t border-border pt-4">
-                <Button onClick={() => onEdit(event)}>
-                  <Pencil /> Edit
-                </Button>
+            {(sk?.canEdit || sk?.kind === 'MEETING') && (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+                {sk?.kind === 'MEETING' && (
+                  <Button variant={sk.canEdit ? 'outline' : 'default'} nativeButton={false} render={<Link to={`/app/meetings/${sk.id}`} />}>
+                    <Video /> Open meeting
+                  </Button>
+                )}
+                {sk?.canEdit && (
+                  <Button onClick={() => onEdit(event)}>
+                    <Pencil /> Edit
+                  </Button>
+                )}
               </div>
             )}
             {(event.joinUrl || event.webUrl) && (

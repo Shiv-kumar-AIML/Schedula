@@ -43,10 +43,19 @@ const supportsWebGL = (() => {
   }
 })()
 
-/** Pimon, lazy-loaded (three.js stays out of the main bundle). Give it a square box. */
-export default function LazyOrb({ mood = 'idle', className }: { mood?: PimonMood; className?: string }) {
+/**
+ * Pimon, lazy-loaded (three.js stays out of the main bundle). Give it a square box. `still`: the
+ * CSS-only Pimon, for small repeated avatars (one WebGL canvas per chat message would be too many).
+ */
+export default function LazyOrb({ mood = 'idle', className, still }: { mood?: PimonMood; className?: string; still?: boolean }) {
   // The GPU can drop the WebGL context (driver reset, too many canvases): show the still Pimon then.
   const [lost, setLost] = useState(false)
+  if (still)
+    return (
+      <div className={cn('relative', className)} aria-hidden>
+        <StillOrb />
+      </div>
+    )
   return (
     <div className={cn('relative', className)}>
       {/* Soft lavender halo behind Pimon — the "bloom" without a post-processing pass. */}

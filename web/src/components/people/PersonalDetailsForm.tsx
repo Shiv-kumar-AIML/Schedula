@@ -25,7 +25,7 @@ const fromPersonal = (p: EmployeePersonal | null): Form => ({
   emergencyContactPhone: p?.emergencyContactPhone ?? '',
 })
 
-const SectionLabel = ({ children }: { children: ReactNode }) => <p className="col-span-full pt-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{children}</p>
+const SectionLabel = ({ children }: { children: ReactNode }) => <p className="col-span-full pt-2 text-2xs font-semibold text-muted-foreground">{children}</p>
 
 /**
  * The details someone keeps about themselves (only they and HR see them, D34). Used by the

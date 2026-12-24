@@ -13,7 +13,7 @@ const timezoneSchema = z.string().max(64).refine(isValidTimeZone, 'Invalid timez
 
 const createSchema = z.object({
   // The company's name, shown everywhere (joining links say "Welcome to <name>") — never an email.
-  name: z.string().trim().min(2, 'Workspace name is required').max(120).refine((v) => !v.includes('@'), 'Use your company’s name (like Shiva Roots), not an email address.'),
+  name: z.string().trim().min(2, 'Enter the company’s name').max(120).refine((v) => !v.includes('@'), 'Use your company’s name (like Shiva Roots), not an email address.'),
   timezone: timezoneSchema.optional().default('UTC'),
 });
 
@@ -68,7 +68,7 @@ router.post('/organizations', authenticateIdentity, async (req, res) => {
     return res.status(201).json({ organization: { id: organization.id, name: organization.name, slug: organization.slug, emailDomain: organization.emailDomain } });
   } catch (error) {
     console.error('Error in POST /api/app/organizations:', error);
-    return res.status(500).json({ message: 'Failed to create workspace' });
+    return res.status(500).json({ message: 'Could not set up the company' });
   }
 });
 
@@ -87,7 +87,7 @@ router.get('/organization', authenticateUser, async (req, res) => {
     return res.json({ organization });
   } catch (error) {
     console.error('Error in GET /api/app/organization:', error);
-    return res.status(500).json({ message: 'Failed to load workspace' });
+    return res.status(500).json({ message: 'Could not load the company' });
   }
 });
 
@@ -115,7 +115,7 @@ router.patch('/organization', authenticateUser, requireRole('OWNER', 'ADMIN'), a
       // Auto-join can only ever open the workspace's own company domain.
       const current = await prisma.organization.findUnique({ where: { id: organizationId }, select: { emailDomain: true } });
       if (!current?.emailDomain) {
-        return res.status(400).json({ message: 'Auto-join needs a workspace that belongs to a company email domain.' });
+        return res.status(400).json({ message: 'Auto-join needs a company email domain.' });
       }
       data.autoJoinEnabled = true;
       data.autoJoinDomain = current.emailDomain;
@@ -127,7 +127,7 @@ router.patch('/organization', authenticateUser, requireRole('OWNER', 'ADMIN'), a
     return res.json({ organization });
   } catch (error) {
     console.error('Error in PATCH /api/app/organization:', error);
-    return res.status(500).json({ message: 'Failed to update workspace' });
+    return res.status(500).json({ message: 'Could not save the company’s settings' });
   }
 });
 
@@ -157,7 +157,7 @@ router.post('/organization/transfer-ownership', authenticateUser, requireRole('O
   if (!parsed.success) return res.status(400).json({ message: 'Validation Error', errors: parsed.error.issues });
   const { id: actorId, organizationId } = req.user!;
   const { userId } = parsed.data;
-  if (userId === actorId) return res.status(400).json({ message: 'You already own this workspace.' });
+  if (userId === actorId) return res.status(400).json({ message: 'You are already the owner.' });
   try {
     const target = await prisma.organizationMembership.findFirst({
       where: { organizationId, userId, isActive: true, user: { isActive: true } },
@@ -200,7 +200,7 @@ router.post('/organization/close', authenticateUser, requireRole('OWNER'), async
   const { id: userId, organizationId } = req.user!;
   try {
     const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
-    if (!org) return res.status(404).json({ message: 'Workspace not found' });
+    if (!org) return res.status(404).json({ message: 'Company not found' });
     if (parsed.data.confirmName.trim().toLowerCase() !== org.name.trim().toLowerCase()) {
       return res.status(400).json({ message: `Type “${org.name}” to confirm.` });
     }
@@ -217,7 +217,7 @@ router.post('/organization/close', authenticateUser, requireRole('OWNER'), async
     return res.json({ organizationId: next?.organizationId ?? null });
   } catch (error) {
     console.error('Error in POST /api/app/organization/close:', error);
-    return res.status(500).json({ message: 'Failed to close the workspace' });
+    return res.status(500).json({ message: 'Could not close the company' });
   }
 });
 

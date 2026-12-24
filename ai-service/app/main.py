@@ -17,7 +17,7 @@ if __package__ in (None, "") and str(SERVICE_ROOT) not in sys.path:
 
 from fastapi import FastAPI
 
-from app.api.routes import conversations, health, internal
+from app.api.routes import chat, conversations, health, internal, meetings
 from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
 from app.db.connection import close_db_pool, init_db_pool
@@ -66,6 +66,8 @@ def create_app() -> FastAPI:
     application.include_router(health.router)
     application.include_router(internal.router)
     application.include_router(conversations.router)
+    application.include_router(meetings.router)
+    application.include_router(chat.router)
     return application
 
 

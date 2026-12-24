@@ -39,7 +39,7 @@ const badRequest = (res: express.Response, ...results: { success: boolean; error
   res.status(400).json({ message: 'Validation Error', errors: results.flatMap((r) => r.error?.issues ?? []) });
 
 const notAllowed = (res: express.Response) =>
-  res.status(403).json({ message: 'Only this team’s leads or workspace managers can do this.', code: 'FORBIDDEN' });
+  res.status(403).json({ message: 'Only this team’s leads or a manager can do this.', code: 'FORBIDDEN' });
 
 const uniqueNameConflict = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
@@ -111,7 +111,7 @@ router.post('/', requireRole(...TEAM_CREATOR_ROLES), async (req, res) => {
 
   try {
     const valid = await activeMemberIds(organizationId, others);
-    if (valid.length !== others.length) return res.status(400).json({ message: 'Some of those people are not in this workspace.' });
+    if (valid.length !== others.length) return res.status(400).json({ message: 'Some of those people are not in this company.' });
 
     const team = await prisma.team.create({
       data: {
@@ -220,7 +220,11 @@ router.delete('/:id', async (req, res) => {
     // Read who was in it first: deleting the team deletes its channel.
     const formerMembers = await teamMemberIds(team.id).catch(() => [] as string[]);
     const files = await teamAttachmentKeys(req.user!.organizationId, team.id);
-    await prisma.team.delete({ where: { id: team.id } });
+    await prisma.$transaction([
+      // A call started from the channel outlives it (it keeps its own chat).
+      prisma.calendarEntry.updateMany({ where: { organizationId: req.user!.organizationId, sourceConversation: { teamId: team.id } }, data: { sourceConversationId: null } }),
+      prisma.team.delete({ where: { id: team.id } }),
+    ]);
     void removeStoredFiles(files);
     await recordAuditEvent(req, { action: 'team.deleted', entityType: 'Team', entityId: team.id, metadata: { name: team.name } });
     void notifyTeamChannelChanged(req.user!.organizationId, team.id, formerMembers);
@@ -266,7 +270,7 @@ router.post('/:id/members', async (req, res) => {
 
     const wanted = [...new Set(body.data.userIds)];
     const valid = await activeMemberIds(organizationId, wanted);
-    if (valid.length !== wanted.length) return res.status(400).json({ message: 'Some of those people are not in this workspace.' });
+    if (valid.length !== wanted.length) return res.status(400).json({ message: 'Some of those people are not in this company.' });
 
     const { count } = await prisma.teamMembership.createMany({
       data: wanted.map((userId) => ({ teamId: team.id, userId, role: body.data.role })),

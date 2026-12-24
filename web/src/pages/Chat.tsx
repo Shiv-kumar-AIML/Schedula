@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, MessagesSquare, PanelRight, Sparkles, SquarePen, Upload, UserPlus } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, ExternalLink, MessagesSquare, PanelRight, Sparkles, SquarePen, Upload, UserPlus } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { cn } from '@/lib/utils'
-import { conversationTitle, firstName } from '@/lib/chatFormat'
+import { conversationTitle, firstName, isFromMe } from '@/lib/chatFormat'
 import { useChatStore } from '@/store/useChatStore'
+import type { EntryDraft } from '@/types/calendar'
 import type { ChatMessage, ConversationSummary } from '@/types/chat'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import EntryDialog from '@/components/calendar/EntryDialog'
+import { newDraft } from '@/components/calendar/entryDraft'
+import CallButton from '@/components/chat/CallButton'
 import ConversationList from '@/components/chat/ConversationList'
 import MessageList from '@/components/chat/MessageList'
 import ChatComposer, { type ComposerHandle } from '@/components/chat/ChatComposer'
@@ -39,15 +43,10 @@ function useWideScreen() {
   return wide
 }
 
-/** What to ask Pimon when you want to meet with the people in this conversation. */
-const pimonPrompt = (c: ConversationSummary) =>
-  c.kind === 'TEAM'
-    ? `Find a time this week for a 30-minute meeting with the ${c.title} team`
-    : c.kind === 'DIRECT'
-      ? `Find a time this week for a 30-minute meeting with ${c.members[0]?.name ?? 'them'}`
-      : `Find a time this week for a 30-minute meeting with ${c.members.map((m) => m.name).join(', ')}`
+/** Put in the message box after "@Pimon"; Pimon knows who's in this chat. */
+const FIND_A_TIME = 'find 30 minutes for all of us this week'
 
-function Intro({ conversation, onAddPeople }: { conversation: ConversationSummary; onAddPeople: () => void }) {
+function Intro({ conversation, onAddPeople, onAskPimon }: { conversation: ConversationSummary; onAddPeople: () => void; onAskPimon: () => void }) {
   const title = conversationTitle(conversation)
   const other = conversation.members[0]
   return (
@@ -66,18 +65,25 @@ function Intro({ conversation, onAddPeople }: { conversation: ConversationSummar
       </h2>
       <p className="mt-1.5 max-w-lg text-sm text-muted-foreground">
         {conversation.kind === 'TEAM'
-          ? `The team’s own channel. Everyone in ${title} is here (${conversation.memberCount} ${conversation.memberCount === 1 ? 'person' : 'people'}), and anyone who joins the team later sees the history too.`
+          ? `Everyone in ${title} is here. People who join later can read older messages too.`
           : conversation.kind === 'DIRECT'
-            ? `This is the beginning of your conversation with ${firstName(other?.name ?? title)}. Only the two of you can see it.`
-            : 'Only the people in this group can see its messages and files.'}
+            ? `Only you and ${firstName(other?.name ?? title)} can see this chat.`
+            : conversation.kind === 'MEETING'
+              ? 'Everyone invited is here. The chat stays after the meeting ends.'
+              : 'Only the people in this group can see its messages and files.'}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button nativeButton={false} variant="outline" size="sm" render={<Link to={`/app/pimon?ask=${encodeURIComponent(pimonPrompt(conversation))}`} />}>
+        <Button variant="outline" size="sm" onClick={onAskPimon}>
           <Sparkles className="text-brand" /> Ask Pimon to find a time
         </Button>
         {conversation.kind === 'TEAM' && conversation.team && (
           <Button nativeButton={false} variant="ghost" size="sm" render={<Link to={`/app/teams/${conversation.team.id}`} />}>
             <ExternalLink /> Team page
+          </Button>
+        )}
+        {conversation.kind === 'MEETING' && conversation.meeting && (
+          <Button nativeButton={false} variant="ghost" size="sm" render={<Link to={`/app/meetings/${conversation.meeting.id}`} />}>
+            <ExternalLink /> Meeting page
           </Button>
         )}
         {conversation.kind === 'GROUP' && (
@@ -90,7 +96,7 @@ function Intro({ conversation, onAddPeople }: { conversation: ConversationSummar
   )
 }
 
-function Header({ conversation, onToggleDetails, detailsOpen }: { conversation: ConversationSummary; onToggleDetails: () => void; detailsOpen: boolean }) {
+function Header({ conversation, onToggleDetails, onSchedule, detailsOpen }: { conversation: ConversationSummary; onToggleDetails: () => void; onSchedule: () => void; detailsOpen: boolean }) {
   const members = useChatStore((s) => s.members[conversation.id])
   const online = useChatStore((s) => s.online)
   const typing = useTypingNames(conversation.id)
@@ -98,7 +104,7 @@ function Header({ conversation, onToggleDetails, detailsOpen }: { conversation: 
 
   const subtitle = (() => {
     if (conversation.kind === 'DIRECT') {
-      if (other?.isActive === false) return 'No longer in this workspace'
+      if (other?.isActive === false) return 'No longer in the company'
       return other && online[other.userId] ? 'Active now' : 'Offline'
     }
     const here = (members ?? []).filter((m) => online[m.userId]).length
@@ -113,7 +119,7 @@ function Header({ conversation, onToggleDetails, detailsOpen }: { conversation: 
       <button type="button" onClick={onToggleDetails} className="flex min-w-0 items-center gap-3 rounded-lg text-left" aria-label="Conversation details">
         <ConversationAvatar conversation={conversation} />
         <span className="min-w-0">
-          <span className="block truncate font-heading text-[15px] font-semibold">
+          <span className="block truncate font-heading text-sm font-semibold">
             {conversation.kind === 'TEAM' && <span className="text-muted-foreground">#</span>}
             {conversationTitle(conversation)}
           </span>
@@ -123,15 +129,10 @@ function Header({ conversation, onToggleDetails, detailsOpen }: { conversation: 
         </span>
       </button>
       <div className="ml-auto flex items-center gap-1.5">
-        <Button
-          nativeButton={false}
-          variant="outline"
-          size="sm"
-          className="hidden sm:inline-flex"
-          render={<Link to={`/app/pimon?ask=${encodeURIComponent(pimonPrompt(conversation))}`} />}
-        >
-          <Sparkles className="text-brand" /> Find a time
+        <Button variant="outline" size="sm" className="hidden lg:inline-flex" onClick={onSchedule}>
+          <CalendarPlus className="text-brand" /> Schedule
         </Button>
+        <CallButton conversation={conversation} onSchedule={onSchedule} />
         <Button
           variant="ghost"
           size="icon"
@@ -156,7 +157,7 @@ function EmptyThread({ onNewChat }: { onNewChat: () => void }) {
       </div>
       <h2 className="relative mt-6 font-heading text-2xl font-semibold tracking-tight">Your team, in one place</h2>
       <p className="relative mt-2 max-w-sm text-sm text-muted-foreground">
-        Every team you’re in has its own channel. Message anyone in the workspace directly, share files, and hand the scheduling to Pimon.
+        Pick a chat, or message anyone. Type @Pimon in any chat to get something done.
       </p>
       <Button className="relative mt-6" onClick={onNewChat}>
         <SquarePen /> New message
@@ -184,6 +185,7 @@ export default function Chat() {
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [draft, setDraft] = useState<EntryDraft | null>(null)
   const [unreadMark, setUnreadMark] = useState<{ conversationId: string; count: number; firstUnreadId: string | null } | null>(null)
   const composer = useRef<ComposerHandle>(null)
   const dragDepth = useRef(0)
@@ -222,7 +224,7 @@ export default function Chat() {
     let first: string | null = null
     for (let i = thread.messages.length - 1; i >= 0 && remaining > 0; i--) {
       const m = thread.messages[i]!
-      if (m.author.userId !== myId && !m.deleted) {
+      if (!isFromMe(m, myId) && !m.deleted) {
         remaining -= 1
         first = m.id
       }
@@ -254,7 +256,7 @@ export default function Chat() {
   const onEditLast = useCallback(() => {
     const mine = [...(useChatStore.getState().threads[conversationId ?? '']?.messages ?? [])]
       .reverse()
-      .find((m) => m.author.userId === myId && !m.deleted && !m.status && m.body)
+      .find((m) => m.kind === 'TEXT' && m.author.userId === myId && !m.deleted && !m.status && m.body)
     if (mine) setEditingId(mine.id)
   }, [conversationId, myId])
 
@@ -288,9 +290,17 @@ export default function Chat() {
       }
     : {}
 
+  // A meeting with everyone here; its card is posted in this chat.
+  const tz = me?.user.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone
+  const schedule = () => {
+    if (!active) return
+    const people = (members ?? []).filter((m) => m.userId !== myId && m.isActive !== false).map((m) => m.userId)
+    setDraft(newDraft(tz, { attendeeIds: people.slice(0, 50), chatConversationId: active.id }))
+  }
+
   const canModerate = me?.role === 'OWNER' || me?.role === 'ADMIN'
   const missing = !!conversationId && listLoaded && !active
-  const intro = useMemo(() => (active ? <Intro conversation={active} onAddPeople={() => setAddPeopleOpen(true)} /> : null), [active])
+  const intro = useMemo(() => (active ? <Intro conversation={active} onAddPeople={() => setAddPeopleOpen(true)} onAskPimon={() => composer.current?.askPimon(FIND_A_TIME)} /> : null), [active])
   const placeholder = active
     ? active.kind === 'TEAM'
       ? `Message #${conversationTitle(active)}`
@@ -316,7 +326,7 @@ export default function Chat() {
 
         {active ? (
           <>
-            <Header conversation={active} onToggleDetails={toggleDetails} detailsOpen={wide ? detailsOpen : sheetOpen} />
+            <Header conversation={active} onToggleDetails={toggleDetails} onSchedule={schedule} detailsOpen={wide ? detailsOpen : sheetOpen} />
             <MessageList
               conversation={active}
               members={members}
@@ -378,6 +388,7 @@ export default function Chat() {
         </Sheet>
       )}
 
+      <EntryDialog draft={draft} timeZone={tz} onClose={() => setDraft(null)} onSaved={() => setDraft(null)} />
       <NewChatDialog open={newChatOpen} onOpenChange={setNewChatOpen} />
       {active?.kind === 'GROUP' && (
         <NewChatDialog open={addPeopleOpen} onOpenChange={setAddPeopleOpen} addTo={active} exclude={(members ?? []).map((m) => m.userId)} />

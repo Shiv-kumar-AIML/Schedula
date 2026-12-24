@@ -5,12 +5,15 @@ import { useAuth } from '@/contexts/AuthContext'
 import { connectRealtime } from '@/lib/socket'
 import { CALENDAR_CHANGED_EVENT } from '@/components/calendar/entryDraft'
 import { conversationTitle } from '@/lib/chatFormat'
+import { notificationLink } from '@/lib/notifications'
 import { fullName } from '@/lib/utils'
+import { useCallStore, type IncomingCall } from '@/store/useCallStore'
 import { useChatStore } from '@/store/useChatStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import type { AppNotification } from '@/types/employee'
 import { TASKS_CHANGED_EVENT } from '@/types/task'
 import { LEAVE_CHANGED_EVENT } from '@/types/leave'
+import { MEETING_ASK_EVENT, MEETINGS_CHANGED_EVENT } from '@/types/meeting'
 import type { ChatMessage } from '@/types/chat'
 
 // Mounted once in the app shell: keeps the realtime connection for the active workspace, feeds
@@ -51,20 +54,38 @@ export default function ChatRealtime() {
     void useNotificationStore.getState().load()
     void useNotificationStore.getState().loadPreferences()
 
+    useCallStore.getState().reset()
+    const answeredToasts = new Set<string>()
     let connectedBefore = false
     const disconnect = connectRealtime(
       (event, payload) => {
         if (event === 'calendar:changed') {
-          // Someone added/changed/removed a meeting you're on: the Calendar page reloads, and you hear about it.
-          const p = payload as { action: 'added' | 'changed' | 'removed'; title: string; by: string }
-          window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT, { detail: p }))
-          const what = p.action === 'added' ? 'added you to' : p.action === 'changed' ? 'changed' : 'removed'
-          if (!useNotificationStore.getState().wantsPopup('calendar.changed')) return
-          toast(`${p.by} ${what} “${p.title}”`, { id: `calendar-${p.title}`, action: { label: 'Calendar', onClick: () => go.current('/app/calendar') } })
+          // Something on your calendar changed: open pages reload. What to tell you comes as a
+          // notification (invited, moved, cancelled), so nothing is said twice.
+          window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT, { detail: payload }))
+          return
+        }
+        if (event === 'call:ringing') {
+          const { call, from } = payload as { call: Omit<IncomingCall, 'from'>; from: IncomingCall['from'] }
+          useCallStore.getState().ring({ ...call, from })
+          return
+        }
+        if (event === 'call:stopped') {
+          useCallStore.getState().stop((payload as { id: string }).id)
           return
         }
         if (event === 'leave:changed') {
           window.dispatchEvent(new CustomEvent(LEAVE_CHANGED_EVENT, { detail: payload }))
+          return
+        }
+        if (event === 'meeting:changed') {
+          const changed = payload as { id: string; status?: string }
+          if (changed.status === 'ENDED') useCallStore.getState().stop(changed.id)
+          window.dispatchEvent(new CustomEvent(MEETINGS_CHANGED_EVENT, { detail: payload }))
+          return
+        }
+        if (event === 'meeting:ask') {
+          window.dispatchEvent(new CustomEvent(MEETING_ASK_EVENT, { detail: payload }))
           return
         }
         if (event === 'task:changed') {
@@ -74,19 +95,33 @@ export default function ChatRealtime() {
         if (event === 'notification:new') {
           const { notification } = payload as { notification: AppNotification }
           useNotificationStore.getState().push(notification)
-          if (!useNotificationStore.getState().wantsPopup(notification.kind)) return
-          toast(notification.title, { id: `notification-${notification.id}`, description: notification.body ?? undefined })
+          // A call has its own card (or deliberately stays quiet because you're busy).
+          if (notification.kind === 'call.incoming' || !useNotificationStore.getState().wantsPopup(notification.kind)) return
+          const to = notificationLink(notification)
+          // Already on that meeting's page or in its room: the bell is enough.
+          if (to && path.current.startsWith(to) && document.visibilityState === 'visible') return
+          toast(notification.title, {
+            id: `notification-${notification.id}`,
+            description: notification.body ?? undefined,
+            ...(to ? { action: { label: 'Open', onClick: () => go.current(to) } } : {}),
+          })
           return
         }
         useChatStore.getState().handleEvent(event, payload)
-        if (event !== 'message:new') return
+        if (event !== 'message:new' && event !== 'message:updated') return
         const { conversationId, message } = payload as { conversationId: string; message: ChatMessage }
-        const viewing = path.current === `/app/chat/${conversationId}` && document.visibilityState === 'visible'
-        if (message.author.userId === userId || viewing || !useNotificationStore.getState().wantsPopup('chat.message')) return
+        // Reading it already: on its chat page, or in the call's own room.
+        const viewing = (path.current === `/app/chat/${conversationId}` || useChatStore.getState().activeId === conversationId) && document.visibilityState === 'visible'
+        if (viewing || message.deleted || !useNotificationStore.getState().wantsPopup('chat.message')) return
+        if (message.kind === 'PIMON') {
+          // Pimon's answer pops up only for whoever asked, once it's written.
+          if (event !== 'message:updated' || message.author.userId !== userId || message.pimon?.status !== 'ANSWERED' || answeredToasts.has(message.id)) return
+          answeredToasts.add(message.id)
+        } else if (event !== 'message:new' || message.kind === 'CALL' || message.author.userId === userId) return
         const conversation = useChatStore.getState().conversations.find((c) => c.id === conversationId)
         const where = conversation && conversation.kind !== 'DIRECT' ? ` in ${conversation.kind === 'TEAM' ? '#' : ''}${conversationTitle(conversation)}` : ''
-        const text = message.body.trim() || (message.attachments.length ? `📎 ${message.attachments[0]!.fileName}` : '')
-        toast(`${message.author.name}${where}`, {
+        const text = message.body.replace(/\s*\[\d{1,3}\]/g, '').trim() || (message.attachments.length ? `📎 ${message.attachments[0]!.fileName}` : '')
+        toast(`${message.kind === 'PIMON' ? 'Pimon answered' : message.author.name}${where}`, {
           id: `chat-${conversationId}`,
           description: text.length > 120 ? `${text.slice(0, 119)}…` : text,
           action: { label: 'Open', onClick: () => go.current(`/app/chat/${conversationId}`) },
@@ -101,7 +136,10 @@ export default function ChatRealtime() {
         if (connected) connectedBefore = true
       },
     )
-    return disconnect
+    return () => {
+      disconnect()
+      useCallStore.getState().reset()
+    }
   }, [userId, organizationId])
 
   return null

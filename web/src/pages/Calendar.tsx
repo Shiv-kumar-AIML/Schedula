@@ -52,7 +52,7 @@ function DayTimeline({ dayStart, timeZone, people, slots }: { dayStart: string; 
   const daySlots = slots.filter((s) => new Date(s.start).getTime() < to && new Date(s.end).getTime() > from)
   return (
     <div className="mt-5">
-      <p className="mb-2 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+      <p className="mb-2 text-xs font-semibold text-muted-foreground">
         {new Intl.DateTimeFormat([], { timeZone, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(from))} · your time
       </p>
       <div className="space-y-2">
@@ -63,7 +63,7 @@ function DayTimeline({ dayStart, timeZone, people, slots }: { dayStart: string; 
             </span>
             <div className="relative h-7 overflow-hidden rounded-md border border-edge bg-card">
               {p.busy === null ? (
-                <div className="absolute inset-0 flex items-center bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--muted)_6px_12px)] px-2 text-[11px] font-semibold text-muted-foreground">
+                <div className="absolute inset-0 flex items-center bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--muted)_6px_12px)] px-2 text-2xs font-semibold text-muted-foreground">
                   {p.status === 'reconnect' ? 'Needs to reconnect' : 'Calendar not connected'}
                 </div>
               ) : (
@@ -84,7 +84,7 @@ function DayTimeline({ dayStart, timeZone, people, slots }: { dayStart: string; 
         ))}
         <div className="grid grid-cols-[6.5rem_1fr] gap-3 sm:grid-cols-[9rem_1fr]">
           <span />
-          <div className="relative h-4 text-[10px] text-muted-foreground">
+          <div className="relative h-4 text-2xs text-muted-foreground">
             {hours.map((h) => (
               <span key={h} className="absolute -translate-x-1/2 tabular-nums" style={{ left: `${((h - 7) / 14) * 100}%` }}>
                 {hourLabel(h)}
@@ -144,9 +144,9 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
     <section className="tile-4 bento p-4" aria-label="Find a time">
       <div className="flex items-center gap-2">
         <CalendarClock className="size-4 text-brand-text" />
-        <h2 className="text-xs font-bold tracking-wider uppercase">Find a time</h2>
+        <h2 className="font-semibold">Find a time</h2>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">Pimon’s scheduler finds when everyone is free, in their working hours.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Pick people and see when everyone is free.</p>
 
       <form onSubmit={search} className="mt-4 space-y-4" noValidate>
         <div className="space-y-1.5">
@@ -157,7 +157,7 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
             selected={people}
             onChange={setPeople}
             exclude={auth ? [auth.user.id] : []}
-            emptyText="No colleagues here yet. Invite people from the People page to find a time together."
+            emptyText="No colleagues here yet. Invite them from the People page."
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -178,11 +178,11 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="find-from">From</Label>
-            <Input id="find-from" type="date" min={dayKey(0)} value={from} onChange={(e) => (setFrom(e.target.value), e.target.value > to && setTo(e.target.value))} />
+            <Input id="find-from" type="date" className="px-2" min={dayKey(0)} value={from} onChange={(e) => (setFrom(e.target.value), e.target.value > to && setTo(e.target.value))} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="find-to">To</Label>
-            <Input id="find-to" type="date" min={from} max={dayKey(13)} value={to} onChange={(e) => setTo(e.target.value)} />
+            <Input id="find-to" type="date" className="px-2" min={from} max={dayKey(13)} value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
         </div>
         {error && <p className="text-sm font-medium text-destructive">{error}</p>}
@@ -201,9 +201,9 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
                   const { day, time } = spanText(slot.start, slot.end, tz)
                   return (
                     <li key={slot.start} className={cn('rounded-xl border bg-card p-3', i === 0 ? 'border-mint shadow-[var(--shadow-1)]' : 'border-edge')}>
-                      <p className="text-xs font-bold text-muted-foreground uppercase">
+                      <p className="text-xs font-semibold text-muted-foreground">
                         {day}
-                        {i === 0 && <span className="ml-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] text-mint normal-case">Best</span>}
+                        {i === 0 && <span className="ml-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-2xs text-mint normal-case">Best</span>}
                       </p>
                       <p className="mt-0.5 font-heading text-base font-extrabold tabular-nums">{time}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{slot.reason}</p>
@@ -218,7 +218,7 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
                           onBook({ kind: 'MEETING', date: a.key, start: t(a.minutes), end: t(b.key === a.key ? b.minutes : 23 * 60 + 45), attendeeIds: people })
                         }}
                       >
-                        <CalendarPlus /> Add to calendar
+                        <CalendarPlus /> Use this time
                       </Button>
                     </li>
                   )
@@ -242,8 +242,8 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
             <p className="mt-4 flex items-start gap-2 rounded-lg bg-rose/10 px-3 py-2 text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose" />
               <span>
-                Couldn’t check {result.slots.unknown.map((u) => u.name).join(', ')} — {result.slots.unknown.length === 1 ? 'their calendar isn’t' : 'their calendars aren’t'} connected. These
-                times only use the calendars Pimon could see.
+                Couldn’t check {result.slots.unknown.map((u) => u.name).join(', ')} — {result.slots.unknown.length === 1 ? 'their calendar isn’t' : 'their calendars aren’t'} connected. So check
+                with them too.
               </span>
             </p>
           )}
@@ -252,7 +252,7 @@ function FindATime({ me, onBook }: { me: MyCalendar; onBook: (prefill: Partial<E
 
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
             <Clock className="size-4 text-muted-foreground" />
-            <p className="min-w-0 flex-1 text-xs text-muted-foreground">“Add to calendar” puts it on Skedula’s calendar for everyone picked. Email invites and Google/Outlook come with booking.</p>
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">Nothing is booked until you send the invite.</p>
             <Button variant="outline" size="sm" nativeButton={false} render={<Link to={`/app/pimon?ask=${encodeURIComponent(askPimon)}`} />}>
               <Sparkles /> Ask Pimon
             </Button>
@@ -296,11 +296,11 @@ export default function Calendar() {
     <div className="mx-auto max-w-[96rem]">
       <PageHeader
         title="Calendar"
-        subtitle="Your meetings, your working hours, and the best times to meet."
+        subtitle="Press any empty time to add something."
         actions={
           data && (
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => openSettings(true)}>
+              <Button variant="outline" aria-label="Calendar settings" onClick={() => openSettings(true)}>
                 <Settings2 /> <span className="hidden sm:inline">Calendar settings</span>
               </Button>
               <Button onClick={() => create()}>
@@ -336,7 +336,7 @@ export default function Calendar() {
           <SheetContent side="right" className="w-[28rem] max-w-[94vw] overflow-y-auto p-5 sm:max-w-[28rem]">
             <SheetHeader className="p-0">
               <SheetTitle>Calendar settings</SheetTitle>
-              <SheetDescription>Your connected calendar and the hours Pimon may book you in.</SheetDescription>
+              <SheetDescription>Your connected calendar and your working hours.</SheetDescription>
             </SheetHeader>
             <ConnectionCard data={data} />
             <WorkingHoursCard key={data.timeZone + data.workingHours.start} data={data} onSaved={setData} />

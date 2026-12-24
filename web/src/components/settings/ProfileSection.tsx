@@ -50,7 +50,7 @@ function NameCard() {
         <PersonAvatar person={{ name, avatarUrl: me.user.avatarUrl }} className="size-14" />
         <div className="min-w-0">
           <p className="truncate font-semibold">{name}</p>
-          <p className="truncate text-sm text-muted-foreground">{me.user.email} · your sign-in, can’t be changed</p>
+          <p className="truncate text-sm text-muted-foreground">{me.user.email}</p>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -123,7 +123,7 @@ function JobCard({ data, onSaved }: { data: MyEmployee; onSaved: (employee: Empl
   ]
   return (
     <section className="bento h-fit p-5" aria-label="Your job">
-      <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">Your job · from HR</p>
+      <p className="font-semibold">Your job <span className="text-xs font-normal text-muted-foreground">· from HR</span></p>
       <dl className="mt-3 space-y-1.5 text-sm">
         {facts.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3">
@@ -160,7 +160,7 @@ function JobCard({ data, onSaved }: { data: MyEmployee; onSaved: (employee: Empl
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setReporting(true)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-text hover:underline">
+        <button type="button" onClick={() => setReporting(true)} className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-brand-text hover:underline">
           <MessageSquareWarning className="size-4" /> Something wrong? Tell HR
         </button>
       )}

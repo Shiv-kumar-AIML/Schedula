@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, CalendarDays, MessagesSquare, Plus, Users } from 'lucide-react'
+import { ArrowRight, CalendarDays, MessagesSquare, Plus, Users, Video } from 'lucide-react'
 import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
 import { MANAGER_ROLES } from '@/types/auth'
@@ -35,7 +35,7 @@ function BlockTitle({ icon: Icon, title, extra }: { icon: typeof Users; title: s
   return (
     <div className="mb-3 flex items-center gap-2">
       <Icon className="size-4" />
-      <h2 className="flex-1 text-xs font-bold tracking-wider uppercase">{title}</h2>
+      <h2 className="flex-1 font-semibold">{title}</h2>
       {extra}
     </div>
   )
@@ -54,14 +54,14 @@ function UnreadBlock() {
       <BlockTitle
         icon={MessagesSquare}
         title={unread.length ? 'Unread' : 'Recent chats'}
-        extra={total > 0 && <span className="rounded-full bg-brand px-2 text-[11px] leading-5 font-bold text-primary-foreground tabular-nums">{total}</span>}
+        extra={total > 0 && <span className="rounded-full bg-brand px-2 text-2xs leading-5 font-bold text-primary-foreground tabular-nums">{total}</span>}
       />
       {!loaded ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 bg-background/60" />)}</div>
       ) : shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No chats yet. Every team you join has its own channel.</p>
+        <p className="text-sm text-muted-foreground">No chats yet. Message anyone to start.</p>
       ) : (
-        <ul className="-mx-1.5 space-y-0.5">
+        <ul className="-mx-1.5 mb-3 space-y-0.5">
           {shown.map((c) => {
             const who = c.lastMessageAuthor ? (c.lastMessageAuthor.userId === myId ? 'You: ' : c.kind === 'DIRECT' ? '' : `${firstName(c.lastMessageAuthor.name)}: `) : ''
             return (
@@ -71,12 +71,12 @@ function UnreadBlock() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className="min-w-0 flex-1 truncate text-sm font-bold">{conversationTitle(c)}</span>
-                      {c.lastMessageAt && <span className="shrink-0 text-[11px] text-muted-foreground">{listTime(c.lastMessageAt)}</span>}
+                      {c.lastMessageAt && <span className="shrink-0 text-2xs text-muted-foreground">{listTime(c.lastMessageAt)}</span>}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">{c.lastMessagePreview ? `${who}${c.lastMessagePreview}` : 'No messages yet'}</span>
                   </span>
                   {c.unreadCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-primary-foreground tabular-nums">{c.unreadCount}</span>
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-2xs font-bold text-primary-foreground tabular-nums">{c.unreadCount}</span>
                   )}
                 </Link>
               </li>
@@ -85,7 +85,7 @@ function UnreadBlock() {
         </ul>
       )}
       <Button variant="outline" size="sm" className="mt-auto self-start" nativeButton={false} render={<Link to="/app/chat" />}>
-        Open chat <ArrowRight />
+        All chats <ArrowRight />
       </Button>
     </section>
   )
@@ -113,7 +113,7 @@ function TodayBlock({ timeZone }: { timeZone: string }) {
   const isNow = (e: CalendarEvent) => !e.allDay && new Date(e.start).getTime() <= now && new Date(e.end).getTime() > now
 
   return (
-    <section className="tile-1 bento flex flex-col p-4 md:col-span-2 lg:col-span-1" aria-label="Today">
+    <section className="tile-1 bento flex flex-col p-4" aria-label="Today">
       <BlockTitle
         icon={CalendarDays}
         title="Today"
@@ -127,16 +127,29 @@ function TodayBlock({ timeZone }: { timeZone: string }) {
             <li key={e.id} className="panel p-3">
               <div className="flex items-start gap-2">
                 <p className="min-w-0 flex-1 truncate text-sm font-bold">{e.title || 'Busy'}</p>
-                {isNow(e) && <span className="shrink-0 rounded-full bg-mint/15 px-2 text-[11px] leading-5 font-bold text-mint">Now</span>}
+                {isNow(e) && <span className="shrink-0 rounded-full bg-mint/15 px-2 text-2xs leading-5 font-bold text-mint">Now</span>}
               </div>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {timeText(e, zone)}
                 {e.location && ` · ${e.location}`}
               </p>
-              {e.joinUrl && (
-                <Button size="sm" className="mt-2" nativeButton={false} render={<a href={e.joinUrl} target="_blank" rel="noopener noreferrer" />}>
-                  Join
-                </Button>
+              {e.skedula?.kind === 'MEETING' ? (
+                // Skedula's own room: open from 15 minutes before the start (MeetingService joinState).
+                !e.allDay && new Date(e.start).getTime() - 15 * 60_000 <= now ? (
+                  <Button size="sm" className="mt-2" nativeButton={false} render={<Link to={`/app/meetings/${e.skedula.id}/room`} />}>
+                    <Video /> Join
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" className="mt-2" nativeButton={false} render={<Link to={`/app/meetings/${e.skedula.id}`} />}>
+                    Open
+                  </Button>
+                )
+              ) : (
+                e.joinUrl && (
+                  <Button size="sm" className="mt-2" nativeButton={false} render={<a href={e.joinUrl} target="_blank" rel="noopener noreferrer" />}>
+                    Join
+                  </Button>
+                )
               )}
             </li>
           ))}
@@ -149,7 +162,7 @@ function TodayBlock({ timeZone }: { timeZone: string }) {
               ? 'Your calendar didn’t answer just now. Open the calendar to try again.'
               : result?.status === 'connected'
                 ? 'Your calendar is clear for the rest of the day.'
-                : 'Connect Google or Microsoft on the Calendar page and your meetings show up here. Busy time you add in Skedula shows up too.'}
+                : 'Meetings you’re invited to show up here.'}
           </p>
         </>
       )}
@@ -157,8 +170,8 @@ function TodayBlock({ timeZone }: { timeZone: string }) {
         <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/app/calendar" />}>
           Calendar <ArrowRight />
         </Button>
-        <Button size="sm" nativeButton={false} render={<Link to="/app/pimon" />}>
-          Ask Pimon to find a time
+        <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/app/calendar?tab=find" />}>
+          Find a time
         </Button>
       </div>
     </section>
@@ -184,7 +197,7 @@ function TeamsBlock() {
       ) : teams.length === 0 ? (
         <p className="text-sm text-muted-foreground">{canCreate ? 'You’re not in a team yet. Start one for the people you work with most.' : 'You’re not in a team yet. Your manager or HR adds you.'}</p>
       ) : (
-        <ul className="-mx-1.5 space-y-0.5">
+        <ul className="-mx-1.5 mb-3 space-y-0.5">
           {teams.slice(0, 4).map((t) => (
             <li key={t.id}>
               <Link to={`/app/teams/${t.id}`} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-background/60">
@@ -231,7 +244,7 @@ export default function Dashboard() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-muted-foreground">{today()}</p>
-          <h1 className="mt-1 text-3xl md:text-4xl">
+          <h1 className="mt-1 text-2xl md:text-3xl">
             {greeting()}, {me?.user.firstName} 👋
           </h1>
         </div>
@@ -241,14 +254,14 @@ export default function Dashboard() {
       <CompanySetupCard />
       <JoiningDatePrompt />
       <FirstWeekCard onAskPimon={ask} />
-      <TasksCard />
 
       {/* Ask Pimon: the main thing to do from Home. */}
       <section className="tile-4 bento grid items-center gap-4 p-4 md:grid-cols-[1fr_auto] md:p-5" aria-label="Ask Pimon">
         <div className="min-w-0">
-          <p className="mb-3 text-sm font-semibold">Tell Pimon what you need done</p>
-          <Composer value={draft} onChange={setDraft} onSubmit={() => ask(draft)} placeholder="Set up a meeting, check who’s free, ask about your team…" />
-          <div className="mt-3 flex flex-wrap gap-2">
+          <h2 className="mb-3 font-semibold">What do you need done?</h2>
+          <Composer value={draft} onChange={setDraft} onSubmit={() => ask(draft)} placeholder="Ask Pimon anything…" />
+          {/* One line to swipe on a phone, so today stays in sight. */}
+          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
             {PIMON_SUGGESTIONS.map((s) => (
               <Button key={s} variant="outline" size="sm" onClick={() => ask(s)}>
                 {s}
@@ -259,8 +272,9 @@ export default function Dashboard() {
         <LazyOrb mood={draft ? 'listening' : 'idle'} className="mx-auto hidden aspect-square w-44 md:block" />
       </section>
 
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <TodayBlock timeZone={me?.user.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} />
+        <TasksCard />
         <UnreadBlock />
         <TeamsBlock />
       </div>

@@ -81,7 +81,7 @@ const employeeCreate: ActionDef<CreateOk> = {
     const parsed = createEmployeeSchema.safeParse(payload);
     if (!parsed.success) return fail(firstIssue(parsed.error));
     const role = await roleOf(organizationId, userId);
-    if (!role) return fail('You are no longer in this workspace.');
+    if (!role) return fail('You are no longer in this company.');
     try {
       await checkNewEmployee(prisma, { organizationId, role }, parsed.data);
     } catch (error) {
@@ -99,12 +99,12 @@ const employeeCreate: ActionDef<CreateOk> = {
   describe: ({ input, names }): Described => {
     const name = [input.firstName, input.lastName].filter(Boolean).join(' ');
     return {
-      summary: `Add ${name}${input.designation ? ` as ${input.designation}` : ''} and make their joining link`,
+      summary: `Add ${name}${input.designation ? ` as ${input.designation}` : ''} and make their invite link`,
       details: [
         `Joins ${dayText(input.joiningDate)}${input.probationEndsOn ? ` · probation until ${dayText(input.probationEndsOn)}` : ''}`,
         `Work email: ${input.workEmail}${input.employeeCode ? ` · Employee ID ${input.employeeCode}` : ''}`,
         [names.department && `Department: ${names.department}`, `Reports to: ${names.manager ?? 'nobody (top of the chart)'}`].filter(Boolean).join(' · '),
-        `${EMPLOYMENT_WORD[input.employmentType]}${names.location ? ` · ${names.location}` : ''} · Workspace role: ${ROLE_WORD[input.role]}`,
+        `${EMPLOYMENT_WORD[input.employmentType]}${names.location ? ` · ${names.location}` : ''} · Role: ${ROLE_WORD[input.role]}`,
         names.teams.length ? `Teams: ${names.teams.join(', ')}` : 'No teams yet',
         'A single-use link for that email, valid 14 days. You’ll see it once, right after you confirm.',
       ],
@@ -115,8 +115,8 @@ const employeeCreate: ActionDef<CreateOk> = {
     await recordAuditEvent(req, { action: 'employee.created', entityType: 'EmployeeProfile', entityId: result.employee.id, metadata: { email: result.employee.workEmail, via: 'pimon_approval' } });
     return {
       entityId: result.employee.id,
-      text: `${result.employee.name} is added. Send them the joining link below — it’s shown only now.`,
-      reveal: { label: `Joining link for ${result.employee.workEmail}`, url: result.url },
+      text: `${result.employee.name} is added. Send them the invite link below — it’s shown only now.`,
+      reveal: { label: `Invite link for ${result.employee.workEmail}`, url: result.url },
     };
   },
 };
@@ -192,20 +192,20 @@ const employeeResendLink: ActionDef<ResendOk> = {
     const parsed = resendPayload.safeParse(payload);
     if (!parsed.success) return fail(firstIssue(parsed.error));
     const role = await roleOf(organizationId, userId);
-    if (!role || !isPeopleAdmin(role)) return fail('Only HR, admins and the owner can send joining links.');
+    if (!role || !isPeopleAdmin(role)) return fail('Only HR, admins and the owner can send invite links.');
     const e = await prisma.employeeProfile.findFirst({ where: { id: parsed.data.employeeId, organizationId }, select: { firstName: true, lastName: true, workEmail: true, status: true } });
     if (!e) return fail('That person isn’t in this company.');
     if (e.status !== 'INVITED') return fail(`${fullName(e)} has already joined.`);
     return { ok: true, input: parsed.data, names: { employee: fullName(e), email: e.workEmail } };
   },
   describe: ({ names }) => ({
-    summary: `Make a new joining link for ${names.employee}`,
+    summary: `Make a new invite link for ${names.employee}`,
     details: [`For ${names.email}, valid 14 days`, 'Their old link stops working. You’ll see the new one once, right after you confirm.'],
   }),
   execute: async (req, { input, names }) => {
     const link = await run(() => resendJoiningLink(req.user!, input.employeeId));
     await recordAuditEvent(req, { action: 'employee.link_resent', entityType: 'EmployeeProfile', entityId: input.employeeId, metadata: { via: 'pimon_approval' } });
-    return { entityId: input.employeeId, text: `New joining link for ${names.employee} — shown only now.`, reveal: { label: `Joining link for ${names.email}`, url: link.url } };
+    return { entityId: input.employeeId, text: `New invite link for ${names.employee} — shown only now.`, reveal: { label: `Invite link for ${names.email}`, url: link.url } };
   },
 };
 
@@ -327,18 +327,18 @@ const teamCreate: ActionDef<TeamCreateOk> = {
     const parsed = teamCreatePayload.safeParse(payload);
     if (!parsed.success) return fail(firstIssue(parsed.error));
     const role = await roleOf(organizationId, userId);
-    if (!role) return fail('You are no longer in this workspace.');
+    if (!role) return fail('You are no longer in this company.');
     if (!TEAM_CREATOR_ROLES.includes(role)) return fail('Teams are created by managers, HR, admins or the owner.');
     const input = { ...parsed.data, memberIds: [...new Set(parsed.data.memberIds)].filter((id) => id !== userId) };
     const taken = await prisma.team.findFirst({ where: { organizationId, name: { equals: input.name, mode: 'insensitive' } }, select: { id: true } });
     if (taken) return fail(`There’s already a team called ${input.name}.`);
     const members = await activeMembers(organizationId, input.memberIds);
-    if (members.length !== input.memberIds.length) return fail('Some of those people are not in this workspace.');
+    if (members.length !== input.memberIds.length) return fail('Some of those people are not in this company.');
     return { ok: true, input, names: { members: members.map((m) => fullName(m.user)) } };
   },
   describe: ({ input, names }) => ({
     summary: `Create the team “${input.name}”`,
-    details: [names.members.length ? `With you as lead, and ${names.members.join(', ')}` : 'With you as lead', ...(input.description ? [input.description] : []), 'It gets its own chat channel.'],
+    details: [names.members.length ? `With you as lead, and ${names.members.join(', ')}` : 'With you as lead', ...(input.description ? [input.description] : []), 'It gets its own chat.'],
   }),
   execute: async (req, { input }) => {
     const { id: userId, organizationId } = req.user!;
@@ -369,16 +369,16 @@ const teamAddMembers: ActionDef<AddMembersOk> = {
     const parsed = addMembersPayload.safeParse(payload);
     if (!parsed.success) return fail(firstIssue(parsed.error));
     const role = await roleOf(organizationId, userId);
-    if (!role) return fail('You are no longer in this workspace.');
+    if (!role) return fail('You are no longer in this company.');
     const team = await prisma.team.findFirst({ where: { id: parsed.data.teamId, organizationId }, select: { id: true, name: true } });
-    if (!team) return fail('That team isn’t in this workspace.');
-    if (!(await canManageTeam({ id: userId, role }, team.id))) return fail(`Only ${team.name}’s leads or workspace managers can add people to it.`);
+    if (!team) return fail('That team isn’t in this company.');
+    if (!(await canManageTeam({ id: userId, role }, team.id))) return fail(`Only ${team.name}’s leads or a manager can add people to it.`);
     const userIds = [...new Set(parsed.data.userIds)];
     const members = await activeMembers(organizationId, userIds);
-    if (members.length !== userIds.length) return fail('Some of those people are not in this workspace.');
+    if (members.length !== userIds.length) return fail('Some of those people are not in this company.');
     return { ok: true, input: { teamId: team.id, userIds }, names: { team: team.name, members: members.map((m) => fullName(m.user)) } };
   },
-  describe: ({ names }) => ({ summary: `Add ${names.members.join(', ')} to ${names.team}`, details: ['They join the team and its chat channel.'] }),
+  describe: ({ names }) => ({ summary: `Add ${names.members.join(', ')} to ${names.team}`, details: ['They join the team and its chat.'] }),
   execute: async (req, { input, names }) => {
     const { count } = await prisma.teamMembership.createMany({ data: input.userIds.map((userId) => ({ teamId: input.teamId, userId, role: 'MEMBER' as const })), skipDuplicates: true });
     await recordAuditEvent(req, { action: 'team.members_added', entityType: 'Team', entityId: input.teamId, metadata: { userIds: input.userIds, added: count, via: 'pimon_approval' } });
@@ -415,7 +415,7 @@ const joinLinkCreate: ActionDef<JoinLinkOk> = {
     summary: input.label ? `Make a company join link: “${input.label}”` : 'Make a company join link',
     details: [
       `Works for ${input.expiresInDays} day${input.expiresInDays === 1 ? '' : 's'}${input.maxUses ? ` · up to ${input.maxUses} people` : ' · no limit on people'}`,
-      names.domain ? `Only @${names.domain} accounts can use it, even if it’s forwarded` : 'Anyone with the link can join (this workspace has no company domain)',
+      names.domain ? `Only @${names.domain} accounts can use it, even if it’s forwarded` : 'Anyone with the link can join (this company has no email domain)',
       'Everyone joins as a member and fills in their own position and team; you review them in People',
       'You’ll see the link once, right after you confirm — post it in your group.',
     ],

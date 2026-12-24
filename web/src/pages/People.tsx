@@ -112,7 +112,7 @@ export default function People() {
             <TabsTrigger value="chart">Org chart</TabsTrigger>
           </TabsList>
           {isAdmin && (
-            <Link to="/app/settings/roles" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-text hover:underline">
+            <Link to="/app/settings/roles" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-brand-text hover:underline">
               <ShieldCheck className="size-4" /> Roles & access
             </Link>
           )}

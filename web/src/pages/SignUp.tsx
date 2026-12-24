@@ -43,7 +43,7 @@ export default function SignUp() {
     if (form.password.length < 8) next.password = 'Password must be at least 8 characters'
     if (joining) {
       // no workspace of their own
-    } else if (form.organizationName.trim().length < 2) next.organizationName = 'Organization name is required'
+    } else if (form.organizationName.trim().length < 2) next.organizationName = 'Enter your company’s name'
     else if (form.organizationName.includes('@')) next.organizationName = 'Use your company’s name (like Shiva Roots), not an email address.'
     setErrors(next)
     if (Object.values(next).some(Boolean)) return
@@ -60,7 +60,7 @@ export default function SignUp() {
       })
       navigate(safeNext(params, '/app'), { replace: true })
     } catch (err) {
-      setFormError(apiErrorMessage(err, 'Could not create your workspace. Please try again.'))
+      setFormError(apiErrorMessage(err, 'Could not set up your company. Please try again.'))
     } finally {
       setSubmitting(false)
     }
@@ -68,8 +68,8 @@ export default function SignUp() {
 
   return (
     <AuthShell
-      title={joining ? 'Create your test account' : 'Create your workspace'}
-      subtitle={joining ? 'Developer sign-up for this joining link. Use the email the link is for — you’ll go straight back to it.' : "Set up Skedula for your organization. You'll be its owner."}
+      title={joining ? 'Create your test account' : 'Set up your company'}
+      subtitle={joining ? 'Developer sign-up for this invite link. Use the email the link is for — you’ll go straight back to it.' : 'You’ll be the owner. Invite your team next.'}
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -79,11 +79,11 @@ export default function SignUp() {
         <FormField id="email" label="Work email" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => update('email', e.target.value)} />
         <FormField id="password" label="Password" type="password" autoComplete="new-password" value={form.password} error={errors.password} onChange={(e) => update('password', e.target.value)} />
         {!joining && (
-          <FormField id="organizationName" label="Organization name" autoComplete="organization" value={form.organizationName} error={errors.organizationName} onChange={(e) => update('organizationName', e.target.value)} />
+          <FormField id="organizationName" label="Company name" autoComplete="organization" value={form.organizationName} error={errors.organizationName} onChange={(e) => update('organizationName', e.target.value)} />
         )}
         {formError && <p className="text-sm text-destructive">{formError}</p>}
         <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-          {submitting ? 'Creating…' : joining ? 'Create account and continue' : 'Create workspace'}
+          {submitting ? 'Creating…' : joining ? 'Create account and continue' : 'Set up company'}
         </Button>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">

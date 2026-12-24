@@ -119,7 +119,7 @@ function ComingUp({ team, myId, timeZone }: { team: Team; myId?: string; timeZon
 
   return (
     <section className="panel p-4" aria-label="Coming up">
-      <h2 className="mb-3 flex items-center gap-2 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold">
         <CalendarDays className="size-3.5" /> Coming up
       </h2>
       {events === null ? (
@@ -155,7 +155,7 @@ function AskPimon({ team }: { team: Team }) {
   }
   return (
     <section className="panel p-4" aria-label="Ask Pimon">
-      <h2 className="mb-3 flex items-center gap-2 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold">
         <Sparkles className="size-3.5" /> Ask Pimon
       </h2>
       <Composer value={draft} onChange={setDraft} onSubmit={() => ask(draft)} placeholder={`Find a time for ${team.name} this week…`} />
@@ -214,7 +214,7 @@ export default function TeamDetail() {
   const remove = (person: Person) => run(() => api.delete(`/teams/${id}/members/${person.userId}`), `${person.name} removed from ${team?.name}`)
   const leave = () => run(() => api.delete(`/teams/${id}/members/${myId}`), `You left ${team?.name}`, () => navigate('/app/teams'))
   const deleteTeam = () => {
-    if (!window.confirm(`Delete ${team?.name}? People stay in the workspace.`)) return
+    if (!window.confirm(`Delete ${team?.name}? The people stay in the company.`)) return
     void run(() => api.delete(`/teams/${id}`), `${team?.name} deleted`, () => navigate('/app/teams'))
   }
 
@@ -238,13 +238,14 @@ export default function TeamDetail() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link to="/app/teams" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/app/teams" className="mb-3 inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Back to teams
       </Link>
 
       <header className="tile-4 bento mb-6 flex flex-wrap items-center gap-4 p-4 md:p-5">
         <TeamGlyph seed={team.id} name={team.name} size="lg" />
-        <div className="min-w-0 flex-1">
+        {/* Wide enough that on a phone the buttons go below the name instead of squeezing it. */}
+        <div className="min-w-0 flex-1 basis-56">
           <h1 className="text-2xl md:text-3xl">{team.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {team.description ? `${team.description} · ` : ''}
@@ -258,10 +259,10 @@ export default function TeamDetail() {
               onClick={async () => {
                 const id = await teamChannelId(team.id).catch(() => null)
                 if (id) navigate(`/app/chat/${id}`)
-                else toast.error('Couldn’t open the team’s channel.')
+                else toast.error('Couldn’t open the team’s chat.')
               }}
             >
-              <MessagesSquare /> Open channel
+              <MessagesSquare /> Open chat
             </Button>
           )}
           {canManage && (
@@ -295,7 +296,7 @@ export default function TeamDetail() {
         </div>
       </header>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section className="panel overflow-hidden" aria-label="People">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2 className="font-bold">People</h2>
@@ -309,7 +310,7 @@ export default function TeamDetail() {
                 key={person.userId}
                 person={person}
                 you={person.userId === myId}
-                badge={person.role === 'LEAD' ? <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand-text">Lead</span> : null}
+                badge={person.role === 'LEAD' ? <span className="rounded-full bg-brand-soft px-2 py-0.5 text-2xs font-bold text-brand-text">Lead</span> : null}
                 actions={
                   canManage && person.userId !== myId ? (
                     <DropdownMenu>

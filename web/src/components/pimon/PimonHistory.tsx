@@ -186,8 +186,8 @@ export default function PimonHistory({ onNavigate, className }: { onNavigate?: (
         </Button>
         {conversations.length > 4 && (
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search conversations" aria-label="Search conversations" className="h-9 pl-9" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search conversations" aria-label="Search conversations" className="h-10 pl-9" />
           </div>
         )}
       </div>
@@ -200,7 +200,7 @@ export default function PimonHistory({ onNavigate, className }: { onNavigate?: (
         ) : (
           groups.map((group) => (
             <div key={group.label} className="mb-3">
-              <p className="px-2 pt-2 pb-1.5 text-[11px] font-bold tracking-wider text-muted-foreground/80 uppercase">{group.label}</p>
+              <p className="px-2 pt-2 pb-1.5 text-2xs font-semibold text-muted-foreground/80">{group.label}</p>
               <div className="space-y-0.5">
                 {group.items.map((c) => (
                   <Row

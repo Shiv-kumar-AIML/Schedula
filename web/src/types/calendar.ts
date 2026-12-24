@@ -69,6 +69,7 @@ export interface SkedulaDetails {
   id: string
   kind: SkedulaEntryKind
   notes: string | null
+  urgent?: boolean
   /** You added it (only then can you change or remove it). */
   canEdit: boolean
   organizer: { userId: string; name: string }
@@ -88,6 +89,35 @@ export interface EntryDraft {
   start: string
   end: string
   attendeeIds: string[]
+  urgent: boolean
+  /** The chat this is planned from: its card appears there. */
+  chatConversationId?: string
+}
+
+/** How one person stands at a time (POST /calendar/conflicts, D45). Times only, never what for. */
+export interface PersonCheck {
+  userId: string
+  name: string
+  isYou: boolean
+  /** busy and away are conflicts; outside_hours is only a heads-up. */
+  state: 'free' | 'busy' | 'away' | 'outside_hours'
+  busy: Busy[]
+  awayReason: 'leave' | 'holiday' | null
+  timeZone: string
+  /** false: only what's on Skedula was checked (no Google/Outlook connected, or it didn't answer). */
+  calendarKnown: boolean
+}
+
+export interface TimeSuggestion {
+  start: string
+  end: string
+  reason: string
+}
+
+export interface TimeCheck {
+  timeZone: string
+  people: PersonCheck[]
+  suggestions: TimeSuggestion[]
 }
 
 export interface EventsResult {

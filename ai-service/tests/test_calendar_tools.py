@@ -8,16 +8,22 @@ from pydantic import ValidationError
 from app.agent.tool_planner import matched_categories, select_tools
 from app.core.security import Actor
 from app.prompts.system import date_table
+from app.schemas.chat import ChatContext
 from app.tools.base import ToolContext
 from app.tools.calendar_tools import (
+    NO_TIME_GIVEN,
+    AddToCalendarArgs,
     CheckAvailabilityArgs,
     FindSlotsArgs,
     MyAgendaArgs,
     _check_availability,
     _find_slots,
     _my_agenda,
+    _propose_entry,
+    chose_one_time,
     format_event_time,
     format_span,
+    left_time_to_pimon,
 )
 from tests.conftest import ORG_ID, USER_ID
 
@@ -102,7 +108,9 @@ async def test_find_slots_drops_the_user_and_formats_times():
     out = await _find_slots(ctx(client), args)
     assert client.calls[0][0] == [str(other)]  # the user is added by the API, not sent twice
     assert client.calls[0][2] == 30  # default length
-    assert out["slots"] == [{"when": "Fri 20 Nov, 2:30 pm – 3 pm", "why": "Everyone is free"}]
+    assert [(s["when"], s["why"]) for s in out["slots"]] == [
+        ("Fri 20 Nov, 2:30 pm – 3 pm", "Everyone is free")
+    ]
     # The user is "you", never their own name as if they were someone else.
     assert out["couldnt_check"] == [
         "<person> (hasn't connected a calendar)",
@@ -319,3 +327,124 @@ async def test_an_all_day_block_only_when_a_whole_day_was_asked(actor):
     assert (await _propose_entry(ctx, args))["error"] == ALL_DAY_NOT_ASKED
     ctx = ToolContext(actor=actor, client=None, user_message="I'm on leave on monday, block it")
     assert "error" not in await _propose_entry(ctx, args)
+
+
+# ── "Find a time and book it": the user leaves the time to Pimon ─────────────
+
+
+def _asked(message: str) -> ToolContext:
+    slot = {"start": "2027-01-05T04:30:00Z", "end": "2027-01-05T05:00:00Z", "reason": "Everyone free"}
+    context = ctx(FakeClient(slots={"timeZone": "Asia/Kolkata", "slots": [slot], "unknown": []}))
+    context.user_message = message
+    return context
+
+
+OTHER = "22222222-2222-4222-8222-222222222222"
+
+
+def _meeting(start: str, end: str) -> AddToCalendarArgs:
+    return AddToCalendarArgs(
+        kind="meeting", title="Release", day=date(2027, 1, 5), start=start, end=end, attendee_ids=[OTHER]
+    )
+
+
+def test_a_question_about_free_time_books_nothing():
+    assert not left_time_to_pimon("is <person> free any time tomorrow?")
+    assert not left_time_to_pimon("book it at 4 pm and set up the room")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "find 30 minutes for all of us tomorrow and book it",
+        "book <person> any time tomorrow",
+        "kal jab bhi sab free ho meeting rakh do",
+        "set up a meeting at the earliest",
+    ],
+)
+async def test_left_to_pimon_only_a_found_slot_is_proposed(message) -> None:
+    ctx = _asked(message)
+    assert "find_meeting_slots" in (await _propose_entry(ctx, _meeting("10:00", "10:30")))["error"]
+    found = await _find_slots(
+        ctx, FindSlotsArgs(attendee_ids=[OTHER], date_from=date(2027, 1, 5), date_to=date(2027, 1, 5))
+    )
+    assert found["slots"][0]["add_to_calendar_with"] == {
+        "day": "2027-01-05",
+        "start": "10:00",
+        "end": "10:30",
+    }
+    assert "add_to_calendar NOW" in found["next_step"]
+    assert (await _propose_entry(ctx, _meeting("10:00", "10:30")))["start"] == "10:00"
+    # Any other time is still the model's own idea.
+    assert "error" in await _propose_entry(ctx, _meeting("15:00", "15:30"))
+
+
+async def test_found_times_are_offered_when_the_user_should_pick() -> None:
+    ctx = _asked("find 30 minutes for us tomorrow")
+    found = await _find_slots(
+        ctx, FindSlotsArgs(attendee_ids=[OTHER], date_from=date(2027, 1, 5), date_to=date(2027, 1, 5))
+    )
+    assert "ask which one" in found["next_step"]
+    assert await _propose_entry(ctx, _meeting("10:00", "10:30")) == {"error": NO_TIME_GIVEN}
+
+
+# ── People the user named must be in the proposal ────────────────────────────
+
+
+def _chat_turn(message: str) -> ToolContext:
+    context = ctx(FakeClient())
+    context.user_message = message
+    context.chat = ChatContext(
+        id=ORG_ID,
+        kind="TEAM",
+        people=[
+            {"id": USER_ID, "name": "Asker One", "is_asker": True},
+            {"id": OTHER, "name": "Zed Colleague"},
+        ],
+    )
+    return context
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["set up a meeting with Zed at 11:00", "@Pimon sab ke saath 11:00 baje", "11:00 sync for all of us"],
+)
+async def test_a_meeting_with_named_people_is_never_proposed_without_them(message) -> None:
+    context = _chat_turn(message)
+    alone = AddToCalendarArgs(kind="busy", title="Sync", day=date(2027, 1, 5), start="11:00", end="11:30")
+    refused = await _propose_entry(context, alone)
+    assert "Zed Colleague" in refused["error"] and OTHER in refused["error"]
+    assert (await _propose_entry(context, _meeting("11:00", "11:30")))["attendeeIds"] == [OTHER]
+
+
+async def test_a_name_that_was_looked_up_counts_too() -> None:
+    context = ctx(FakeClient())
+    context.user_message = "meeting with Zed at 11:00"
+    found = {"match": "exact", "people": [{"userId": OTHER, "name": "Zed Colleague"}]}
+    context.seen["find_people:zed"] = {"results": [found]}
+    alone = AddToCalendarArgs(kind="busy", title="Sync", day=date(2027, 1, 5), start="11:00", end="11:30")
+    assert "error" in await _propose_entry(context, alone)
+    # Only once: if the model still insists, the card shows it and the person decides.
+    assert "error" not in await _propose_entry(context, alone)
+
+
+@pytest.mark.parametrize(
+    "message", ["block 11:00 to 11:30, busy meeting with Zed", "meeting at 11:00 without Zed", "gym at 11:00"]
+)
+async def test_people_left_out_on_purpose_stay_out(message) -> None:
+    alone = AddToCalendarArgs(kind="busy", title="Focus", day=date(2027, 1, 5), start="11:00", end="11:30")
+    assert "error" not in await _propose_entry(_chat_turn(message), alone)
+
+
+def test_one_exact_time_is_the_users_choice() -> None:
+    assert chose_one_time("set up a 30 minute meeting with <person> on 2026-12-28 at 11:00")
+    assert chose_one_time("<person> ke saath kal 5 baje meeting rakh do")
+    assert not chose_one_time("schedule something between 2 pm and 5 pm")
+    assert not chose_one_time("book 30 minutes after 3 pm")
+    assert not chose_one_time("is <person> free at 11:00?")
+
+
+async def test_slots_for_a_time_already_chosen_say_to_propose_it() -> None:
+    context = _asked("set up a meeting with <person> on 2027-01-05 at 16:00")
+    args = FindSlotsArgs(attendee_ids=[OTHER], date_from=date(2027, 1, 5), date_to=date(2027, 1, 5))
+    assert "add_to_calendar NOW" in (await _find_slots(context, args))["next_step"]

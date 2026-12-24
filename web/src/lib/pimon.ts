@@ -1,1 +1,1 @@
-export const PIMON_SUGGESTIONS = ['Which teams am I on?', 'Who is on my team?', 'What can you do for me today?']
+export const PIMON_SUGGESTIONS = ['Find 30 minutes for my team this week', 'What’s on my calendar today?', 'What tasks do I have?']

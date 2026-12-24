@@ -20,6 +20,8 @@ export interface PimonToolActivity {
  */
 export interface PimonApproval {
   id: string
+  // Who asked: only they can confirm or cancel (in a chat, everyone else just sees it).
+  requesterId: string
   conversationId: string
   action: string
   summary: string

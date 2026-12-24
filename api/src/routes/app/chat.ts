@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
-import { chatMessageLimiter, chatUploadLimiter } from '../../middleware/rateLimiters';
+import { callLimiter, chatMessageLimiter, chatUploadLimiter, pimonMentionLimiter } from '../../middleware/rateLimiters';
 import { emitToUsers, onlineUserIds } from '../../realtime/socket';
 import {
   ChatError,
@@ -23,12 +23,17 @@ import {
   listMessages,
   loadMessageDto,
   markRead,
+  pushMessage,
   recipientIds,
   refreshLastMessage,
   sendMessage,
   softDeleteMessage,
   toggleReaction,
 } from '../../services/ChatService';
+import { recordAuditEvent } from '../../services/AuditEventService';
+import { startCall } from '../../services/CallService';
+import { MeetingError } from '../../services/MeetingService';
+import { answerInChat, isForPimon, mentionsPimon } from '../../services/PimonChatService';
 import { deleteFile, newStorageKey, openFile, putFile } from '../../services/StorageService';
 import { detectFileType } from '../../utils/fileType';
 
@@ -66,12 +71,15 @@ const sendSchema = z.object({
 const editSchema = z.object({ body: z.string().trim().min(1, 'Message is empty').max(MESSAGE_MAX_LENGTH, 'Message is too long') });
 const reactionSchema = z.object({ emoji: z.string().refine(isSingleEmoji, 'Pick a single emoji') });
 
+const callSchema = z.object({ title: z.string().trim().max(200, 'Keep the title under 200 characters').nullish(), urgent: z.boolean().default(false) }).strict();
+
 const NOT_FOUND = { message: 'Conversation not found' };
 
 const validationError = (res: Response, error: z.ZodError) => res.status(400).json({ message: error.issues[0]?.message ?? 'Validation Error', errors: error.issues });
 
 const fail = (res: Response, error: unknown, route: string, fallback: string) => {
   if (error instanceof ChatError) return res.status(error.status).json({ message: error.message });
+  if (error instanceof MeetingError) return res.status(error.status).json({ message: error.message, code: error.code });
   console.error(`Error in ${route}:`, error);
   return res.status(500).json({ message: fallback });
 };
@@ -122,7 +130,7 @@ router.post('/conversations/direct', chatMessageLimiter, async (req, res) => {
   if (parsed.data.userId === user.id) return res.status(400).json({ message: 'Pick someone other than yourself.' });
   try {
     if (!(await activeMemberIds(user.organizationId, [parsed.data.userId])).length) {
-      return res.status(400).json({ message: 'That person is not in this workspace.' });
+      return res.status(400).json({ message: 'That person is not in this company.' });
     }
     const { id, created } = await getOrCreateDirect(user, parsed.data.userId);
     if (created) notifyListChanged(user.organizationId, [user.id, parsed.data.userId], id);
@@ -160,7 +168,7 @@ router.post('/conversations/group', chatMessageLimiter, async (req, res) => {
   if (!wanted.length) return res.status(400).json({ message: 'Pick at least one other person.' });
   try {
     const valid = await activeMemberIds(user.organizationId, wanted);
-    if (valid.length !== wanted.length) return res.status(400).json({ message: 'Everyone in a group must be in this workspace.' });
+    if (valid.length !== wanted.length) return res.status(400).json({ message: 'Everyone in a group must be in this company.' });
     const { id } = await createGroup(user, parsed.data.title || null, wanted);
     notifyListChanged(user.organizationId, [user.id, ...wanted], id);
     return res.status(201).json({ conversation: await conversationSummary(user, id) });
@@ -248,7 +256,7 @@ router.post('/conversations/:id/members', withConversation, async (req, res) => 
   const wanted = [...new Set(parsed.data.userIds)];
   try {
     const valid = await activeMemberIds(organizationId, wanted);
-    if (valid.length !== wanted.length) return res.status(400).json({ message: 'Everyone in a group must be in this workspace.' });
+    if (valid.length !== wanted.length) return res.status(400).json({ message: 'Everyone in a group must be in this company.' });
     await prisma.$transaction(
       wanted.map((userId) =>
         prisma.conversationMember.upsert({
@@ -339,26 +347,58 @@ router.get('/conversations/:id/messages', withConversation, async (req, res) => 
  *       404: { description: Not found }
  *       429: { description: Rate limited }
  */
-router.post('/conversations/:id/messages', chatMessageLimiter, withConversation, async (req, res) => {
+router.post('/conversations/:id/messages', chatMessageLimiter, withConversation, pimonMentionLimiter((req) => mentionsPimon(req.body?.body)), async (req, res) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) return validationError(res, parsed.error);
   const conversation = res.locals.conversation;
   const user = req.user!;
   try {
     const message = await sendMessage(user, conversation, parsed.data);
-    const summary = await prisma.conversation.findUnique({
-      where: { id: conversation.id },
-      select: { lastMessageAt: true, lastMessagePreview: true },
-    });
-    emitToUsers(user.organizationId, await recipientIds(conversation), 'message:new', {
-      conversationId: conversation.id,
-      message,
-      clientId: parsed.data.clientId ?? null,
-      conversation: { id: conversation.id, kind: conversation.kind, ...summary, lastMessageAuthor: { userId: user.id, name: message.author.name } },
-    });
+    await pushMessage(conversation, message, 'message:new', parsed.data.clientId ?? null);
+    // "@Pimon …", or a reply to Pimon: it answers in the chat (D47). The message is already sent;
+    // trouble starting the answer never turns it into an error.
+    if (await isForPimon(conversation.id, parsed.data)) {
+      await answerInChat(user, conversation, { id: message.id, body: message.body, replyToId: parsed.data.replyToId }, { limited: !!res.locals.pimonLimited }).catch((error) => console.error('Pimon in chat failed to start:', error));
+    }
     return res.status(201).json({ message, clientId: parsed.data.clientId ?? null });
   } catch (error) {
     return fail(res, error, 'POST /api/app/chat/conversations/:id/messages', 'Failed to send the message');
+  }
+});
+
+/**
+ * @swagger
+ * /api/app/chat/conversations/{id}/call:
+ *   post:
+ *     summary: Start a call with everyone in this chat, now — or join the one already going. It
+ *       rings the people who are free; an urgent call rings everyone. A card in the chat lets
+ *       anyone join. Get into the room with POST /meetings/{meetingId}/join.
+ *     tags: [Chat]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               title: { type: string, maxLength: 200, description: "What it's about (default: named after the chat)" }
+ *               urgent: { type: boolean, default: false, description: "Ring people even if they're busy" }
+ *     responses:
+ *       200: { description: "{ call: { meetingId, title, created: false, ringing, notRung } } — a call was already going" }
+ *       201: { description: "{ call: { meetingId, title, created: true, ringing: [{ userId, name }], notRung: [{ userId, name, state }] } }" }
+ *       400: { description: Nobody else in this chat, or too many people }
+ *       404: { description: Not found }
+ *       429: { description: Rate limited }
+ *       503: { description: "VIDEO_OFF — video isn't set up on this server" }
+ */
+router.post('/conversations/:id/call', callLimiter, withConversation, async (req, res) => {
+  const parsed = callSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return validationError(res, parsed.error);
+  try {
+    const call = await startCall(req.user!, { conversationId: res.locals.conversation.id, ...parsed.data });
+    if (call.created) await recordAuditEvent(req, { action: 'call.started', entityType: 'CalendarEntry', entityId: call.meetingId, metadata: { urgent: parsed.data.urgent, people: call.ringing.length + call.notRung.length } });
+    return res.status(call.created ? 201 : 200).json({ call });
+  } catch (error) {
+    return fail(res, error, 'POST /api/app/chat/conversations/:id/call', 'Failed to start the call');
   }
 });
 
@@ -546,6 +586,8 @@ router.patch('/messages/:id', chatMessageLimiter, async (req, res) => {
   try {
     const found = await accessibleMessage(user, params.data.id);
     if (!found || found.message.deletedAt) return res.status(404).json({ message: 'Message not found' });
+    // Pimon's replies and call cards are written by Skedula: they can be deleted, not reworded.
+    if (found.message.kind === 'PIMON' || found.message.kind === 'CALL') return res.status(403).json({ message: 'This message can’t be edited.' });
     if (found.message.authorId !== user.id) return res.status(403).json({ message: 'You can only edit your own messages.' });
     await prisma.message.update({ where: { id: found.message.id }, data: { body: body.data.body, editedAt: new Date() } });
     await refreshLastMessage(found.conversation.id);

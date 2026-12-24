@@ -35,9 +35,9 @@ export default function CalendarEventHoverCard({ hover, timeZone, provider }: { 
             </span>
             {meta.label}
           </span>
-          {e.tentative && <span className="rounded-full bg-rose/18 px-2 py-0.5 text-[10.5px] font-semibold text-wood-text">Needs your reply</span>}
+          {e.tentative && <span className="rounded-full bg-rose/18 px-2 py-0.5 text-2xs font-semibold text-wood-text">Needs your reply</span>}
         </div>
-        <p className="mt-1.5 line-clamp-2 text-[13px] leading-snug font-semibold">{e.title}</p>
+        <p className="mt-1.5 line-clamp-2 text-xs leading-snug font-semibold">{e.title}</p>
         <div className="mt-2 space-y-1 text-xs">
           <p className="flex items-start gap-2">
             <Clock className="mt-px size-3.5 shrink-0 text-muted-foreground" /> {whenText(e, timeZone)}
@@ -54,7 +54,7 @@ export default function CalendarEventHoverCard({ hover, timeZone, provider }: { 
           )}
         </div>
       </div>
-      <p className="border-t border-border bg-muted/60 px-3.5 py-2 text-[11px] text-muted-foreground">
+      <p className="border-t border-border bg-muted/60 px-3.5 py-2 text-2xs text-muted-foreground">
         {e.skedula
           ? e.skedula.canEdit
             ? 'Added by you in Skedula · click to see or change it'

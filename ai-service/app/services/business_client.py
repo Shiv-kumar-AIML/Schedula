@@ -166,6 +166,9 @@ class BusinessClient:
     async def list_leave_requests(self, view: str) -> dict[str, Any]:
         return await self.request("GET", "/leave/requests", params={"view": view})
 
+    async def list_meetings(self, when: str) -> dict[str, Any]:
+        return await self.request("GET", "/meetings", params={"when": when})
+
     # ── People & calendar (reads only; times come back in UTC ISO) ──────────
 
     async def resolve_people(self, names: list[str]) -> dict[str, Any]:

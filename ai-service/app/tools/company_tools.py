@@ -46,7 +46,7 @@ class NoArgs(BaseModel):
 
 
 _STATUS_TEXT = {
-    "INVITED": "hasn't joined yet (joining link sent)",
+    "INVITED": "hasn't joined yet (invite link sent)",
     "ACTIVE": "works here",
     "NOTICE": "serving notice",
     "EXITED": "has left",
@@ -513,7 +513,7 @@ COMPANY_TOOLS += [
         progress_label=_FOR_OK,
         approval_action="employee.resend_link",
         roles=PEOPLE_ADMINS,
-        plain="sending joining links",
+        plain="sending invite links",
     ),
     Tool(
         name="add_department",

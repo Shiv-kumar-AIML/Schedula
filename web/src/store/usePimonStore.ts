@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import api, { API_URL, readCsrfToken, refreshSession } from '@/lib/api'
-import type { ApprovalReveal, PimonApproval, PimonConversation, PimonMessage, PimonStreamFrame, PimonToolActivity } from '@/types/pimon'
-import { CALENDAR_CHANGED_EVENT } from '@/components/calendar/entryDraft'
+import type { PimonApproval, PimonConversation, PimonMessage, PimonStreamFrame, PimonToolActivity } from '@/types/pimon'
+import { decideApproval, type DecideFn } from '@/lib/approvals'
 
 interface PimonState {
   conversations: PimonConversation[]
@@ -26,7 +26,7 @@ interface PimonState {
   send: (message: string) => Promise<void>
   // Confirm or cancel a proposed change. Only ever from here — the person's own session.
   // Resolves with a one-time secret when the action made one (e.g. a joining link).
-  decide: (id: string, decision: 'approve' | 'reject') => Promise<ApprovalReveal | null>
+  decide: DecideFn
 }
 
 const STREAM_URL = `${API_URL}/app/ai/chat/stream`
@@ -109,18 +109,7 @@ export const usePimonStore = create<PimonState>((set, get) => ({
 
   decide: async (id, decision) => {
     const update = (a: PimonApproval) => set((s) => ({ approvals: s.approvals.map((x) => (x.id === a.id ? a : x)) }))
-    try {
-      const { data } = await api.post<{ approval: PimonApproval; reveal?: ApprovalReveal }>(`/approvals/${encodeURIComponent(id)}/${decision}`)
-      update(data.approval)
-      // Something was added: an open Calendar page reloads.
-      if (data.approval.status === 'APPROVED' && data.approval.action.startsWith('calendar')) window.dispatchEvent(new CustomEvent(CALENDAR_CHANGED_EVENT))
-      return data.reveal ?? null
-    } catch (err) {
-      // 409/410 still carry the approval's real state (expired, already decided, no longer valid).
-      const body = (err as { response?: { data?: { approval?: PimonApproval } } }).response?.data
-      if (body?.approval) update(body.approval)
-      throw err
-    }
+    return decideApproval(id, decision, update)
   },
 
   send: async (message) => {

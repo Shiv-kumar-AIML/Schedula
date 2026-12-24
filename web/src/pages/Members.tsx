@@ -32,13 +32,11 @@ function InviteForm({
   onCreated,
   isOwner,
   domain,
-  compact = false,
 }: {
   onCreated: () => void
   isOwner: boolean
   // The company domain everyone must be on (null = legacy workspace, any email).
   domain: string | null
-  compact?: boolean
 }) {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<OrganizationRole>('MEMBER')
@@ -58,7 +56,7 @@ function InviteForm({
   const create = async (event?: FormEvent, asLink = false) => {
     event?.preventDefault()
     if (!asLink && !EMAIL_PATTERN.test(email.trim())) return setError('Enter a valid email, or create a link anyone can use')
-    if (!asLink && domain && email.trim().split('@')[1]?.toLowerCase() !== domain) return setError(`Only @${domain} emails can join this workspace`)
+    if (!asLink && domain && email.trim().split('@')[1]?.toLowerCase() !== domain) return setError(`Only @${domain} emails can join`)
     setSaving(true)
     try {
       const { data } = await api.post<{ url: string }>('/invitations', { email: asLink ? null : email.trim(), role })
@@ -105,9 +103,9 @@ function InviteForm({
   }
 
   return (
-    <form onSubmit={create} className={compact ? 'space-y-3' : 'space-y-4'} noValidate>
+    <form onSubmit={create} className="space-y-4" noValidate>
       <FormField
-        id={compact ? 'invite-email-inline' : 'invite-email'}
+        id="invite-email"
         label="Work email"
         type="email"
         placeholder={domain ? `name@${domain}` : 'name@company.com'}
@@ -119,7 +117,7 @@ function InviteForm({
         }}
       />
       <div className="space-y-1.5">
-        {!compact && <p className="text-sm font-medium">Role</p>}
+        <p className="text-sm font-medium">Role</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Role">
           {roles.map((r) => (
             <Button key={r} type="button" size="sm" variant={role === r ? 'default' : 'outline'} role="radio" aria-checked={role === r} onClick={() => setRole(r)}>
@@ -186,7 +184,7 @@ type RoleFilter = 'ALL' | OrganizationRole
 
 /**
  * Workspace access: roles, deactivating people and plain invite links. Shown embedded in
- * Settings → People & roles (D39).
+ * Settings → Roles & access (D39).
  */
 export default function Members({ embedded = false }: { embedded?: boolean }) {
   const { me } = useAuth()
@@ -230,9 +228,9 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
     try {
       await api.delete(`/invitations/${id}`)
       setInvites((list) => list.filter((i) => i.id !== id))
-      toast.success('Invite revoked')
+      toast.success('Invite cancelled')
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not revoke the invite.'))
+      toast.error(apiErrorMessage(err, 'Could not cancel the invite.'))
     }
   }
 
@@ -268,7 +266,7 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
             ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={() => update(person, { isActive: false }, `${person.name} was removed`)}>
-              Remove from workspace
+              Remove from company
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -286,7 +284,7 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
       {embedded ? (
         isAdmin && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">Roles, removing access and plain invite links. To add a new hire with their job and teams, use Add employee.</p>
+            <p className="text-sm text-muted-foreground">New hire? Use Add employee in People, so their job is set up too.</p>
             <Button variant="outline" onClick={() => setInviting(true)}>
               <UserPlus /> Invite by link
             </Button>
@@ -297,8 +295,8 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
         title="People"
         subtitle={
           members
-            ? `${members.length} ${members.length === 1 ? 'person' : 'people'} in ${me?.organization?.name ?? 'your workspace'}. Pimon can only schedule with people who are here.`
-            : `Everyone in ${me?.organization?.name ?? 'your workspace'}.`
+            ? `${members.length} ${members.length === 1 ? 'person' : 'people'} in ${me?.organization?.name ?? 'your company'}.`
+            : `Everyone in ${me?.organization?.name ?? 'your company'}.`
         }
         actions={
           isAdmin && (
@@ -313,7 +311,7 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center">
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search people</span>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" className="h-10 pl-9" />
         </label>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Filter by role">
@@ -334,7 +332,7 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
       ) : (
         <div className="panel overflow-hidden">
           {/* Column heads: wide screens only; on a phone each person is a stacked row. */}
-          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_8rem_10rem_2.5rem] items-center gap-4 border-b border-border bg-muted/50 px-4 py-2.5 text-[11px] font-bold tracking-wider text-muted-foreground uppercase lg:grid">
+          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_8rem_10rem_2.5rem] items-center gap-4 border-b border-border bg-muted/50 px-4 py-2.5 text-2xs font-semibold text-muted-foreground lg:grid">
             <span>Name</span>
             <span>Teams</span>
             <span>Role</span>
@@ -388,13 +386,9 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
         </div>
       )}
 
-      {isAdmin && (
-        <div className="mt-6 grid gap-5 md:grid-cols-2">
-          <section className="panel p-4" aria-label="Pending invites">
-            <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Pending invites · {invites.length}</h2>
-            {invites.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No open invites. People you invite show here until they join.</p>
-            ) : (
+      {isAdmin && invites.length > 0 && (
+          <section className="panel mt-6 p-4" aria-label="Pending invites">
+            <h2 className="mb-3 font-semibold">Invited, not joined yet · {invites.length}</h2>
               <ul className="divide-y divide-border">
                 {invites.map((invite) => (
                   <li key={invite.id} className="flex items-center gap-3 py-2.5">
@@ -405,19 +399,12 @@ export default function Members({ embedded = false }: { embedded?: boolean }) {
                       <p className="text-xs text-muted-foreground">Expires {new Date(invite.expiresAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</p>
                     </div>
                     <Button variant="outline" size="sm" onClick={() => revoke(invite.id)}>
-                      <X /> Revoke
+                      <X /> Cancel invite
                     </Button>
                   </li>
                 ))}
               </ul>
-            )}
           </section>
-          <section className="panel p-4" aria-label="Invite people">
-            <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Invite people</h2>
-            <InviteForm compact onCreated={load} isOwner={isOwner} domain={domain} />
-            <p className="mt-3 text-xs text-muted-foreground">{domain ? `Only @${domain} emails can join. ` : ''}An invite link works for 7 days.</p>
-          </section>
-        </div>
       )}
 
       <InviteDialog open={inviting} onOpenChange={setInviting} onCreated={load} isOwner={isOwner} domain={domain} />

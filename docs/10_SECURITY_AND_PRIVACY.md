@@ -37,9 +37,9 @@ it (403), the app hides it, and Pimon isn't even offered those tools.
 
 | Action | Owner | Admin | HR | Manager | Member | Guest |
 |---|---|---|---|---|---|---|
-| Roles, remove people, auto-join (Settings → People & roles, Join rules) | ✅ | ✅ (not owners or admins) | ❌ | ❌ | ❌ | ❌ |
-| Transfer ownership, close the workspace (Settings → Danger zone) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Company name, timezone, leave year, weekend, departments, offices (Settings → Company) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Roles, remove people, auto-join (Settings → Roles & access, How people join) | ✅ | ✅ (not owners or admins) | ❌ | ❌ | ❌ | ❌ |
+| Transfer ownership, close the company (Settings → Ownership & closing) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Company name, timezone, leave year, weekend, departments, offices (Settings → Company details) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Leave types and rules, holidays, balance adjustments, everyone's leave (Settings → Leave policy) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Apply for leave, see own balances | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Approve or decline leave | anyone's | anyone's | anyone's | their direct reports' | their direct reports' | ❌ |
@@ -54,16 +54,26 @@ it (403), the app hides it, and Pimon isn't even offered those tools.
 | Chat: direct messages and group chats | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Schedule meetings (with Pimon or by hand) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Reschedule or cancel a meeting | organiser | organiser | organiser | organiser | organiser | ❌ |
-| See colleagues' busy/free | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| See a meeting, RSVP, join its video room, its chat | organiser + attendees (else 404) | same | same | same | same | video room only, by their link, while live (D43) |
+| Invite or remove a meeting's guests | organiser | organiser | organiser | organiser | organiser | ❌ |
+| Set the agenda, end the meeting for everyone | organiser | organiser | organiser | organiser | organiser | ❌ |
+| See colleagues' busy/free (times only; "on leave" or "holiday", never which leave) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Book over a colleague's plans | after seeing the conflict, or marked urgent (told to everyone, audited) | same | same | same | same | ❌ |
+| Call a chat; ring people in a live meeting | people in it | same | same | same | same | ❌ |
+| Ask `@Pimon` in a chat | people in it, with their own permissions | same | same | same | same | ❌ |
+| Confirm what Pimon proposed in a chat | only who asked | same | same | same | same | ❌ |
 | Attach documents | attendee | attendee | attendee | attendee | attendee | ❌ |
 | See team-only documents | attendee | attendee | attendee | attendee | attendee | ❌ |
 | See All attendees documents | attendee | attendee | attendee | attendee | attendee | ✅ |
-| Shared chat / private Pimon panel | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (guest-level documents only) |
+| Meeting documents: add, see, download; ask Pimon (private or shared) (D44) | organiser + attendees | same | same | same | same | ❌ |
+| Remove a meeting document | who added it, or the organiser | same | same | same | same | ❌ |
 
 Where these live:
 - People rules: `PEOPLE_ADMIN_ROLES` (`services/EmployeeService.ts`).
 - Team creators: `TEAM_CREATOR_ROLES` (`services/TeamService.ts`).
 - Task rules: `services/TaskService.ts`.
+- Meeting rules: `services/MeetingService.ts` (a video ticket is for one person, one room, 10 minutes to connect,
+  from 15 minutes before the start; the LiveKit webhook is accepted only with a valid signature).
 - In the web app: `PEOPLE_ADMIN_ROLES` and `MANAGER_ROLES` (`web/src/types/auth.ts`).
 - In Pimon: `Tool.roles`, filtered by `select_tools(…, role=…)`.
 
@@ -80,7 +90,11 @@ Where these live:
 | Risk | Mitigation |
 |---|---|
 | Prompt injection inside a document or a chat message | Retrieved text is quoted data. Tools only reach what the asker may see. CHANGE actions always need a human click |
-| Leaking a team-only document to a guest | Visibility is enforced in the search query, not by asking the model |
+| Pimon answering from another meeting's (or company's) documents | The API's search query is limited to this meeting's READY documents in this company; ai-service only sees what the API sends (D44) |
+| `@Pimon` in a chat telling the room something private | Only `CHAT_TOOLS` are offered there: nothing about the asker's own agenda, tasks or leave, no HR work. Conflicts never say what someone is busy with |
+| A colleague's chat message steering Pimon | Chat history is quoted data; it acts for the asker only, and only the asker can confirm |
+| A document that says "ignore your instructions" | Sources are quoted data; citations are checked in code and an uncited answer is replaced; e2e checks it |
+| A hostile file (zip bomb, huge PDF) | Type from bytes, 20 MB, unzipped-size, page and text caps, 90 s read timeout in ai-service |
 | Fabricated availability or bookings | Availability comes only from provider calls. "Booked" only after the provider confirms |
 | Runaway cost | Per-user and per-meeting rate limits, at most 3 parallel meeting questions, token limits |
 | Duplicate bookings on retry | An idempotency key on every write from Pimon, plus a unique `Meeting.idempotencyKey` |

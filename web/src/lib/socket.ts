@@ -21,6 +21,15 @@ export type RealtimeEvent =
   | 'task:changed'
   // A leave you're part of changed (api services/LeaveService.ts): leave pages reload.
   | 'leave:changed'
+  // A meeting you're in changed: RSVP, agenda, started or ended (api services/MeetingService.ts).
+  | 'meeting:changed'
+  // A question to Pimon in a meeting was asked or answered (api services/MeetingAskService.ts):
+  // private ones go to the asker only, shared ones to everyone in the meeting.
+  | 'meeting:ask'
+  // Someone is calling you (api services/CallService.ts), and you answered or declined it here or
+  // in another tab.
+  | 'call:ringing'
+  | 'call:stopped'
 
 export const REALTIME_EVENTS: RealtimeEvent[] = [
   'message:new',
@@ -35,6 +44,10 @@ export const REALTIME_EVENTS: RealtimeEvent[] = [
   'notification:new',
   'task:changed',
   'leave:changed',
+  'meeting:changed',
+  'meeting:ask',
+  'call:ringing',
+  'call:stopped',
 ]
 
 const SOCKET_URL = new URL(API_URL, window.location.href).origin

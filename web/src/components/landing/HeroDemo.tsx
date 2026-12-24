@@ -93,7 +93,7 @@ export default function HeroDemo() {
         <LazyOrb mood={mood} className="size-11 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Pimon</p>
-          <p className="text-[13px] text-muted-foreground" aria-live="polite">
+          <p className="text-xs text-muted-foreground" aria-live="polite">
             {STATUS[phase]}
           </p>
         </div>
@@ -117,7 +117,7 @@ export default function HeroDemo() {
               initial={reduced ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              className="flex items-center gap-2 text-[13px] text-muted-foreground"
+              className="flex items-center gap-2 text-xs text-muted-foreground"
             >
               <Check className="size-3.5 shrink-0 text-mint" strokeWidth={3} />
               {step.text}

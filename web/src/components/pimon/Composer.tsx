@@ -58,7 +58,7 @@ export default function Composer({ value, onChange, onSubmit, disabled, placehol
           autoFocus={autoFocus}
           placeholder={speech.listening ? 'Listening…' : placeholder}
           aria-label="Message Pimon"
-          className="min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-[15px] outline-none placeholder:text-muted-foreground"
+          className="min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground"
         />
         {speech.supported && (
           <Button

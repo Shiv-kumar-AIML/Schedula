@@ -28,7 +28,7 @@ only starting points) has its own rules:
 | Longest single leave | `maxConsecutiveDays` | |
 | Notice | `noticeDays` | apply 7 days ahead |
 | Carry forward | `carryForwardMax` | the rest expires at year end |
-| Sandwich rule | `sandwich` | Fri + Mon off → Sat and Sun count too; also across two back-to-back requests |
+| Weekends in between count (the "sandwich rule") | `sandwich` | Fri + Mon off → Sat and Sun count too; also across two back-to-back requests |
 | Half days | `allowHalfDay` | |
 | Can go negative | `allowNegative` | borrowing from future credits |
 | Needs approval | `requiresApproval` | off → booked straight away (e.g. sick leave), the manager is told |

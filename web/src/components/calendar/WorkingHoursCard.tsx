@@ -57,10 +57,7 @@ export default function WorkingHoursCard({ data, onSaved, bare = false, submitLa
   return (
     <form onSubmit={save} className={bare ? 'space-y-4' : 'panel space-y-4 p-5'} aria-label="Working hours" noValidate>
       {!bare && (
-        <div>
-          <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Working hours</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Pimon only suggests meeting times inside everyone’s working hours.</p>
-        </div>
+        <h2 className="font-semibold">Working hours</h2>
       )}
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Working days">
         {DAYS.map((d) => (

@@ -2,6 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { hasCalendarScope } from '../../services/calendar/CalendarService';
+import { matchesPerson } from '../../utils/nameSearch';
 
 // Names → people in this workspace, for scheduling ("Raj and Meera"). Each name resolves to
 // exactly one person, several candidates (Pimon asks which), or nobody (Pimon asks for an email).
@@ -14,7 +15,7 @@ const querySchema = z.object({
     .trim()
     .min(1, 'Give at least one name')
     .max(500)
-    .transform((v) => [...new Set(v.split(',').map((n) => n.trim()).filter(Boolean))].slice(0, 10)),
+    .transform((v) => [...new Set(v.split(',').map((n) => n.trim().replace(/^@/, '')).filter(Boolean))].slice(0, 10)),
 });
 
 const isExact = (name: string, email: string, q: string) => {
@@ -47,10 +48,7 @@ router.get('/resolve', async (req, res) => {
           where: {
             organizationId,
             isActive: true,
-            user: {
-              isActive: true,
-              OR: [{ firstName: { contains: q, mode: 'insensitive' } }, { lastName: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }],
-            },
+            user: { isActive: true, ...matchesPerson(q) },
           },
           take: 10,
           select: {

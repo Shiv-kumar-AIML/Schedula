@@ -31,7 +31,7 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: stri
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="space-y-3 rounded-xl border border-edge p-3">
-      <legend className="px-1 text-xs font-bold tracking-wide text-muted-foreground uppercase">{title}</legend>
+      <legend className="px-1 text-xs font-semibold text-muted-foreground">{title}</legend>
       {children}
     </fieldset>
   )
@@ -114,12 +114,12 @@ export default function LeaveTypeDialog({ editing, preset, onOpenChange, onSaved
           </div>
 
           <Group title="How much">
-            <Toggle label="No fixed allowance" hint="Like loss of pay: no balance, every day is counted." checked={r.unlimited} onChange={(v) => set('unlimited', v)} />
+            <Toggle label="No fixed number of days" hint="Like loss of pay: people take it when needed." checked={r.unlimited} onChange={(v) => set('unlimited', v)} />
             {!r.unlimited && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField id="lt-allowance" label="Days a year" inputMode="decimal" value={allowance} error={errors.allowance} onChange={(e) => (setAllowance(e.target.value), clear('allowance'))} />
                 <div className="space-y-1.5">
-                  <Label htmlFor="lt-accrual">Credited</Label>
+                  <Label htmlFor="lt-accrual">Days are added</Label>
                   <NativeSelect id="lt-accrual" value={r.accrual} onChange={(e) => set('accrual', e.target.value as LeaveAccrual)}>
                     {ACCRUALS.map((a) => (
                       <NativeSelectOption key={a} value={a}>
@@ -130,7 +130,7 @@ export default function LeaveTypeDialog({ editing, preset, onOpenChange, onSaved
                 </div>
                 <FormField id="lt-carry" label="Carry forward up to (days)" inputMode="decimal" value={carry} error={errors.carry} onChange={(e) => (setCarry(e.target.value), clear('carry'))} />
                 <div className="self-end">
-                  <Toggle label="Prorate for joiners" checked={r.prorate} onChange={(v) => set('prorate', v)} />
+                  <Toggle label="Give less to people who join mid-year" checked={r.prorate} onChange={(v) => set('prorate', v)} />
                 </div>
               </div>
             )}
@@ -191,11 +191,11 @@ export default function LeaveTypeDialog({ editing, preset, onOpenChange, onSaved
             </div>
           </Group>
 
-          <Group title="Counting & approval">
-            <Toggle label="Sandwich rule" hint="Weekends and holidays between two leave days count as leave — also Friday + Monday." checked={r.sandwich} onChange={(v) => set('sandwich', v)} />
+          <Group title="Counting and approval">
+            <Toggle label="Count weekends in between" hint="The “sandwich rule”: leave on Friday and Monday also uses Saturday and Sunday." checked={r.sandwich} onChange={(v) => set('sandwich', v)} />
             <Toggle label="Half days allowed" checked={r.allowHalfDay} onChange={(v) => set('allowHalfDay', v)} />
-            {!r.unlimited && <Toggle label="Can go below zero" hint="Lets people borrow from future credits." checked={r.allowNegative} onChange={(v) => set('allowNegative', v)} />}
-            <Toggle label="Needs approval" hint="Off: booked straight away, the manager is told." checked={r.requiresApproval} onChange={(v) => set('requiresApproval', v)} />
+            {!r.unlimited && <Toggle label="Can go below zero" hint="People can take leave before they earn it." checked={r.allowNegative} onChange={(v) => set('allowNegative', v)} />}
+            <Toggle label="Needs approval" hint="If off, leave is booked straight away and the manager is told." checked={r.requiresApproval} onChange={(v) => set('requiresApproval', v)} />
           </Group>
 
           {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}

@@ -28,6 +28,17 @@ def test_follow_ups_and_scheduling_need_a_lookup():
     assert not requires_lookup("thanks!")
 
 
+def test_a_time_or_a_length_is_about_the_calendar():
+    for asked in (
+        "set up 30 minutes with <person> on 2027-01-04 at 17:00 about pricing",
+        "<person> and me, 5pm, pricing",
+        "half an hour with <person>",
+        "<person> ke saath 30 min",
+    ):
+        assert "add_to_calendar" in {t.name for t in select_tools(asked)}, asked
+    assert "calendar" not in matched_categories("version 2 of the 30 page report")
+
+
 def test_company_questions_get_the_company_tools():
     names = {t.name for t in select_tools("who is <person>'s manager?")}
     assert {"find_employees", "get_reporting_line"} <= names

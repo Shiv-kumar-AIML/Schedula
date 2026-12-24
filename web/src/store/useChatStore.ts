@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import api from '@/lib/api'
+import { isFromMe } from '@/lib/chatFormat'
 import type { RealtimeEvent } from '@/lib/socket'
 import type { ChatMessage, ChatPerson, ConversationMember, ConversationSummary, Reaction } from '@/types/chat'
 
@@ -43,6 +44,7 @@ interface ChatState {
   remove: (message: ChatMessage) => Promise<void>
   react: (message: ChatMessage, emoji: string) => Promise<void>
   markRead: (conversationId: string) => void
+  patchMessage: (conversationId: string, messageId: string, update: (m: ChatMessage) => Partial<ChatMessage>) => void
   upsertConversation: (conversation: ConversationSummary) => void
   // After a reconnect: anything may have been missed, so reload what's on screen.
   resync: () => void
@@ -195,7 +197,10 @@ export const useChatStore = create<ChatState>((set, get) => {
         clientId,
         status: 'sending',
         conversationId,
+        kind: 'TEXT',
         author,
+        pimon: null,
+        call: null,
         body,
         createdAt: new Date().toISOString(),
         editedAt: null,
@@ -203,7 +208,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         attachments,
         reactions: [],
         replyTo: replyTo
-          ? { id: replyTo.id, authorId: replyTo.author.userId, authorName: replyTo.author.name, snippet: replyTo.body.slice(0, 120), deleted: replyTo.deleted }
+          ? { id: replyTo.id, authorId: replyTo.author.userId, authorName: replyTo.kind === 'PIMON' ? 'Pimon' : replyTo.author.name, snippet: replyTo.body.slice(0, 120), deleted: replyTo.deleted }
           : null,
       }
       patchThread(conversationId, (t) => ({ messages: [...t.messages, pending] }))
@@ -254,6 +259,9 @@ export const useChatStore = create<ChatState>((set, get) => {
         throw error
       }
     },
+
+    patchMessage: (conversationId, messageId, update) =>
+      patchThread(conversationId, (t) => ({ messages: t.messages.map((m) => (m.id === messageId ? { ...m, ...update(m) } : m)) })),
 
     // Debounced: a burst of incoming messages while you watch → one request.
     markRead: (conversationId) => {
@@ -311,14 +319,14 @@ export const useChatStore = create<ChatState>((set, get) => {
           // Whoever sent it has stopped typing.
           set((s) => {
             const forConversation = { ...(s.typing[conversationId] ?? {}) }
-            delete forConversation[message.author.userId]
+            if (message.kind === 'TEXT') delete forConversation[message.author.userId]
             return { typing: { ...s.typing, [conversationId]: forConversation } }
           })
           if (!get().conversations.some((c) => c.id === conversationId)) {
             reloadListSoon()
             break
           }
-          const fromOther = message.author.userId !== me
+          const fromOther = !isFromMe(message, me)
           patchConversation(conversationId, (c) => ({
             ...conversation,
             unreadCount: fromOther && !isViewing(conversationId) ? c.unreadCount + 1 : c.unreadCount,
@@ -327,10 +335,21 @@ export const useChatStore = create<ChatState>((set, get) => {
           break
         }
         case 'message:updated': {
-          const { conversationId, message } = payload as { conversationId: string; message: ChatMessage }
+          const { conversationId, message, conversation } = payload as {
+            conversationId: string
+            message: ChatMessage
+            conversation?: Pick<ConversationSummary, 'lastMessageAt' | 'lastMessagePreview' | 'lastMessageAuthor'>
+          }
           patchThread(conversationId, (t) => ({ messages: replaceMessage(t.messages, message) }))
-          // An edit or delete of the latest message changes the list preview.
-          reloadListSoon()
+          // An edit, a delete or Pimon's answer can change the list's preview.
+          if (conversation)
+            patchConversation(conversationId, (c) => ({
+              lastMessageAt: conversation.lastMessageAt,
+              lastMessagePreview: conversation.lastMessagePreview,
+              // The API names the author only when it's this message's; otherwise the latest one is still theirs.
+              lastMessageAuthor: conversation.lastMessageAuthor ?? (c.lastMessageAt === conversation.lastMessageAt ? c.lastMessageAuthor : null),
+            }))
+          else reloadListSoon()
           break
         }
         case 'reaction:updated': {

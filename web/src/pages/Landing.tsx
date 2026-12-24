@@ -25,12 +25,12 @@ import ThemeToggle from '@/components/shared/ThemeToggle'
 
 const YEAR = new Date().getFullYear()
 
-// What Skedula does today and next — only what's built or on the roadmap (docs/11_ROADMAP.md).
-const FEATURES: { title: string; body: string; icon: LucideIcon; tile: string; status?: string }[] = [
-  { title: 'Team chat', body: 'Every team gets its own channel. Message anyone directly, start groups and share files.', icon: MessagesSquare, tile: 'tile-1' },
+// What Skedula does today — only what's built (docs/11_ROADMAP.md).
+const FEATURES: { title: string; body: string; icon: LucideIcon; tile: string }[] = [
+  { title: 'Team chat', body: 'Every team gets its own chat. Message anyone directly, start groups and share files.', icon: MessagesSquare, tile: 'tile-1' },
   { title: 'Pimon scheduling', body: 'Ask in plain words. Pimon checks everyone’s Google or Microsoft calendar and finds the time.', icon: CalendarSearch, tile: 'tile-2' },
-  { title: 'Meeting room', body: 'Meet in Skedula’s own video room with the meeting’s documents at hand.', icon: Video, tile: 'tile-3', status: 'Coming soon' },
-  { title: 'Answers from your docs', body: 'Ask Pimon in the meeting and it answers from the attached documents, with the source.', icon: FileText, tile: 'tile-4', status: 'Coming soon' },
+  { title: 'Meeting room', body: 'Meet in Skedula’s own video room with the meeting’s documents at hand.', icon: Video, tile: 'tile-3' },
+  { title: 'Answers from your docs', body: 'Ask Pimon in the meeting and it answers from the attached documents, with the source.', icon: FileText, tile: 'tile-4' },
 ]
 
 const STEPS: { title: string; body: string; icon: LucideIcon }[] = [
@@ -55,7 +55,7 @@ export default function Landing() {
   const { me } = useAuth()
   const [booked, setBooked] = useState(false)
   usePageTitle(null)
-  const primary = me ? { to: '/app', label: 'Open workspace' } : { to: '/sign-up', label: 'Create your workspace' }
+  const primary = me ? { to: '/app', label: 'Open Skedula' } : { to: '/sign-up', label: 'Set up your company' }
 
   return (
     <div className="relative overflow-x-clip">
@@ -77,7 +77,7 @@ export default function Landing() {
               </Button>
             )}
             <Button nativeButton={false} render={<Link to={primary.to} />}>
-              {me ? 'Open workspace' : 'Get started'}
+              {me ? 'Open Skedula' : 'Get started'}
             </Button>
           </nav>
         </div>
@@ -100,14 +100,14 @@ export default function Landing() {
               Ask in plain words. Pimon checks everyone’s Google or Microsoft calendar, finds the time that works and asks before anything is sent.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Button size="lg" className="h-12 px-5 text-[15px]" nativeButton={false} render={<Link to={primary.to} />}>
+              <Button size="lg" className="h-12 px-5 text-sm" nativeButton={false} render={<Link to={primary.to} />}>
                 {primary.label} <ArrowRight />
               </Button>
-              <Button size="lg" variant="outline" className="h-12 px-5 text-[15px]" nativeButton={false} render={<a href="#how" />}>
+              <Button size="lg" variant="outline" className="h-12 px-5 text-sm" nativeButton={false} render={<a href="#how" />}>
                 See how it works
               </Button>
             </div>
-            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-semibold">
+            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold">
               {TRUST.map((t) => (
                 <li key={t.label} className="flex items-center gap-1.5">
                   <Check className="size-4 text-mint" strokeWidth={2.5} /> {t.label}
@@ -123,14 +123,11 @@ export default function Landing() {
 
         <section id="product" className="scroll-mt-20">
           <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-            <p className="text-center text-[11px] font-semibold tracking-[0.07em] text-muted-foreground uppercase">Everything your team needs</p>
+            <p className="text-center text-2xs font-semibold tracking-[0.07em] text-muted-foreground uppercase">Everything your team needs</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {FEATURES.map((f) => (
                 <article key={f.title} className={`${f.tile} bento flex flex-col p-5`}>
-                  <div className="flex items-center justify-between">
-                    <f.icon className="size-5 text-brand-text" />
-                    {f.status && <span className="rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold text-rose-text">{f.status}</span>}
-                  </div>
+                  <f.icon className="size-5 text-brand-text" />
                   <h3 className="mt-4 font-semibold">{f.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
                 </article>
@@ -192,7 +189,7 @@ export default function Landing() {
                 <h2 className="max-w-xl text-3xl font-bold tracking-tight sm:text-4xl">Give Pimon your next meeting to set up.</h2>
                 <p className="mt-3 max-w-md text-primary-foreground/80">Sign in with your work Google or Microsoft account and invite your team in a minute.</p>
               </div>
-              <Button size="lg" variant="outline" className="h-12 shrink-0 border-white/30 bg-white/15 px-5 text-[15px] text-white hover:bg-white/25" nativeButton={false} render={<Link to={primary.to} />}>
+              <Button size="lg" variant="outline" className="h-12 shrink-0 border-white/30 bg-white/15 px-5 text-sm text-white hover:bg-white/25" nativeButton={false} render={<Link to={primary.to} />}>
                 {primary.label} <ArrowRight />
               </Button>
             </div>

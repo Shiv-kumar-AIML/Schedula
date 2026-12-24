@@ -61,7 +61,7 @@ router.post('/', authenticateUser, requireRole('OWNER', 'ADMIN'), async (req, re
   const { id: userId, organizationId, role } = req.user!;
   const { email, role: inviteRole } = parsed.data;
   if (inviteRole === 'ADMIN' && role !== 'OWNER') {
-    return res.status(403).json({ message: 'Only the workspace owner can invite admins.', code: 'FORBIDDEN' });
+    return res.status(403).json({ message: 'Only the company’s owner can invite admins.', code: 'FORBIDDEN' });
   }
   try {
     if (email) {
@@ -73,7 +73,7 @@ router.post('/', authenticateUser, requireRole('OWNER', 'ADMIN'), async (req, re
         where: { organizationId, isActive: true, user: { email } },
         select: { id: true },
       });
-      if (member) return res.status(409).json({ message: 'That person is already in this workspace.' });
+      if (member) return res.status(409).json({ message: 'That person is already in this company.' });
     }
     const result = await createInvitation({ organizationId, invitedById: userId, email: email ?? null, role: inviteRole });
     await recordAuditEvent(req, { action: 'invitation.created', entityType: 'Invitation', entityId: result.invitation.id, metadata: { email: email ?? null, role: inviteRole } });

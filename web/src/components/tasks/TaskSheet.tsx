@@ -98,10 +98,10 @@ export default function TaskSheet({ taskId, onClose, onChanged }: { taskId: stri
           <div className="space-y-5">
             <SheetHeader className="p-0 pr-8">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold', task.status === 'DONE' ? 'bg-mint/15 text-mint' : task.status === 'CANCELLED' ? 'bg-muted text-muted-foreground' : 'bg-brand-soft text-brand-text')}>
+                <span className={cn('rounded-md px-2 py-0.5 text-2xs font-semibold', task.status === 'DONE' ? 'bg-mint/15 text-mint' : task.status === 'CANCELLED' ? 'bg-muted text-muted-foreground' : 'bg-brand-soft text-brand-text')}>
                   {STATUS_LABELS[task.status]}
                 </span>
-                {task.priority !== 'MEDIUM' && <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold', PRIORITY_TONE[task.priority])}>{PRIORITY_LABELS[task.priority]}</span>}
+                {task.priority !== 'MEDIUM' && <span className={cn('rounded-md px-2 py-0.5 text-2xs font-semibold', PRIORITY_TONE[task.priority])}>{PRIORITY_LABELS[task.priority]}</span>}
               </div>
               <SheetTitle className={cn('text-xl leading-snug', task.status === 'CANCELLED' && 'line-through')}>{task.title}</SheetTitle>
               <SheetDescription className="sr-only">Task details</SheetDescription>
@@ -188,7 +188,7 @@ export default function TaskSheet({ taskId, onClose, onChanged }: { taskId: stri
             </div>
 
             <section aria-label="Comments" className="space-y-3 border-t border-edge pt-4">
-              <h3 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                 <MessageSquare className="size-3.5" /> Comments
               </h3>
               {data.comments.length === 0 ? (

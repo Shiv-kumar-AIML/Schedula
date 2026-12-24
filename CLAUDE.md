@@ -84,7 +84,8 @@ file current: when a new convention is agreed, add it here.
   calendar block needs the user to ask for a whole day (`ALL_DAY_NOT_ASKED`). Tool results steer with `next_step`
   (e.g. someone not in the workspace: say so once, carry on without them), repeated lookups in a
   turn return the earlier answer (`ToolContext.seen`), and a time is only proposed when the user
-  gave or picked one (`time_was_given`). When a measured failure repeats, add a check here rather
+  gave or picked one (`time_was_given`), or left it to Pimon ("find a time and book it") and it is a
+  slot `find_meeting_slots` just returned (`ctx.found_times`). When a measured failure repeats, add a check here rather
   than another prompt sentence.
 - **Truthfulness.** Pimon never says something happened unless a tool confirmed it. It states
   what exists from tool results in the current turn, not from chat history.
@@ -123,6 +124,25 @@ file current: when a new convention is agreed, add it here.
 - Leave rules are the company's data (`LeaveType`), never constants in code (D40). Counting and
   every check live in `services/LeaveService.ts` (`countLeave`, `quoteLeave`); the Apply preview,
   the route and Pimon's `leave.apply` all use the same quote. Balances are only ledger rows.
+- A meeting is a `CalendarEntry` of kind MEETING (D42); its rules (who sees it, RSVP, agenda, the
+  room's opening window, ending) live only in `services/MeetingService.ts`. A LiveKit token is
+  minted only there (one person, one room `skedula-<id>`, 10 min; the API creates the room — LiveKit's `auto_create` is off; people taken off a live meeting are removed from its room); the webhook is trusted only after
+  `WebhookReceiver` checks its signature. Guests (D43) reach only `/api/app/guest/:token` (public,
+  per-IP limit): the room while LIVE, under the organiser's name for them — never chat or data. Meetings must keep working with `LIVEKIT_*` unset.
+- Pimon in a meeting (D44, `docs/08`) answers only from sources the API chose: documents are read
+  by ai-service (bytes in, passages out — it stores nothing), passages live in
+  `MeetingDocumentChunk`, and `MeetingAskService.searchPassages` searches only that meeting's READY
+  passages (full-text always; vectors only with `EMBEDDING_MODEL`). Citations are checked in code
+  (`meeting_answer.py`). Guests never see documents or Pimon. Must keep working with no embedding model.
+- **Conflicts (D45):** who can't make a time is decided only in `services/ConflictService.ts` — the dialog,
+  `POST/PUT /calendar/entries` (409 `CONFLICT` until every clash is in `acceptedConflicts`, or `urgent`),
+  Pimon's card and calls all use it. It returns times, never what someone is busy with or which leave.
+- **Calls (D46):** a call is a meeting row with `instant = true` (`services/CallService.ts`), never a second
+  kind of room. It rings only free people unless urgent, and there is one open call per chat (unique
+  index). Must keep working with `LIVEKIT_*` unset (503 `VIDEO_OFF`).
+- **@Pimon in chat (D47):** `services/PimonChatService.ts` posts and fills in a `PIMON` message whose author
+  is the person who asked; only they can confirm its card. ai-service offers only `CHAT_TOOLS`
+  (`agent/tool_planner.py`) there: never add a tool whose result is private to the asker or HR's.
 - A change someone should hear about writes a `Notification` through `notify()`
   (`services/NotificationService.ts`), which also pushes it. A new kind is added to
   `NOTIFICATION_KINDS` in the same change (label, `roles`, `required` if it asks the person to
@@ -180,8 +200,18 @@ file current: when a new convention is agreed, add it here.
   brand's one big visual. Always render it through `LazyOrb` in a **square** box, so three.js stays
   out of the main bundle and there is a still CSS fallback for no-WebGL. Body shading is
   `pimonShader.ts`; colour and motion per state come from `moods.ts` (map Pimon's state to a
-  mood, don't add ad-hoc colours). It waves hello when it appears, when pointed at and when a
+  mood, don't add ad-hoc colours). Small repeated ones (chat avatars) use `<LazyOrb still>`: no WebGL. It waves hello when it appears, when pointed at and when a
   task is `done`; otherwise it only breathes, blinks and rocks while searching.
+- **Text sizes (D49):** `text-2xs` 13px (labels, times) is the smallest, `text-xs` 14px, `text-sm` 15px
+  (body), base 16px; set in `index.css`. No arbitrary `text-[Npx]` (only initials inside small avatars).
+- **Touch sizes (D49):** on a touch screen buttons, tabs and icon buttons are at least 36px, main ones
+  44px (`pointer-coarse:` in `ui/button.tsx`, `ui/tabs.tsx`). Don't shrink them on a page.
+- **Phone bar (D49):** the five daily places sit at the bottom of the screen on a phone (`onPhoneBar` in
+  `lib/navigation.ts`; hidden inside a chat and the video room). Keep it at five.
+- **Plain words (D49):** people read "company" (never workspace), "team chat" (never channel), "invite
+  link" (never joining link). One short sentence per hint, buttons start with a verb, no ALL-CAPS labels.
+  This covers API messages and Pimon's cards too. Code, routes and table names keep their old names.
+- A grid that is one column on a phone says `grid-cols-1`, or a long line makes its card wider than the page.
 - **Motion:** only one orchestrated moment per page (the landing hero demo). Elsewhere, animate only
   in response to the user or Pimon's state. No fade-up on every section and no hover bounce on
   every card. Every animation must respect `prefers-reduced-motion`.
@@ -199,6 +229,8 @@ file current: when a new convention is agreed, add it here.
   the same person and workspace: a change is broadcast (`BroadcastChannel 'skedula-auth'`) and
   re-checked when a tab becomes visible; a tab showing someone else reloads. Never cache the
   signed-in user anywhere else.
+- The video room (`pages/MeetingRoom.tsx`) uses `livekit-client` directly with our shadcn
+  components — no `@livekit/components-react` (one component library). It stays a lazy chunk.
 - After `npx shadcn add …`, check the generated files: imports must use `@/lib/utils` (the CLI
   once pulled in an unrelated npm package called `cn`), and Base UI marks state with
   `data-orientation=…`, `data-active` etc. — Tailwind variants must match those attributes.
@@ -207,7 +239,7 @@ file current: when a new convention is agreed, add it here.
   section from `lib/settingsSections.ts` (with `roles` for company ones), not on a module's own
   page. Closing a workspace deactivates it (`isActive = false`) and never deletes data.
 - Sidebar and routes come from `lib/navigation.ts`. Unbuilt modules use `comingSoon` and render
-  `<ComingSoon>`.
+  `<ComingSoon>`. Items have a `group`: the working day first, then Company, then Settings (D48).
 - Forms validate before submit, and a field's error clears as soon as the user edits it
   (`components/shared/FormField.tsx`).
 - Layouts work at phone width.

@@ -68,7 +68,7 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
 }
 
 function Section({ title }: { title: string }) {
-  return <p className="col-span-full -mb-1 pt-1 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{title}</p>
+  return <p className="col-span-full -mb-1 pt-1 text-2xs font-semibold text-muted-foreground">{title}</p>
 }
 
 /**
@@ -183,7 +183,7 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
     if (!done) return
     if (await copyText(done.url)) {
       setCopied(true)
-      toast.success('Joining link copied')
+      toast.success('Invite link copied')
     } else toast.error('Copy didn’t work — select the link and copy it.')
   }
 
@@ -199,7 +199,7 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
         {done ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Send this joining link to <span className="font-medium text-foreground">{done.email}</span>. It only works for that address, once, until{' '}
+              Send this invite link to <span className="font-medium text-foreground">{done.email}</span>. It only works for that address, once, until{' '}
               {formatDay(done.expiresAt.slice(0, 10), { day: 'numeric', month: 'short' })}. They’ll show as <span className="font-medium text-rose-text">Invited</span> in People until they join.
             </p>
             <div className="flex items-center gap-2 rounded-lg border border-edge bg-muted p-2">
@@ -223,7 +223,7 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
               <FormField id="emp-first" label="First name" value={form.firstName} error={errors.firstName} autoFocus onChange={(e) => set('firstName', e.target.value)} />
               <FormField id="emp-last" label="Last name" value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />
               <div className="col-span-full">
-                <Field id="emp-email" label="Work email" error={errors.emailLocal} hint="The joining link goes here. Only this address can use it.">
+                <Field id="emp-email" label="Work email" error={errors.emailLocal} hint="Only this address can use the invite link.">
                   <div className={cn('flex items-center rounded-[9px] border border-input bg-card shadow-[var(--shadow-1)] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50', errors.emailLocal && 'border-destructive')}>
                     <Input
                       id="emp-email"
@@ -243,7 +243,7 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
               <Section title="Job" />
               <FormField id="emp-code" label="Employee ID" value={form.employeeCode} error={errors.employeeCode} onChange={(e) => set('employeeCode', e.target.value)} />
               <FormField id="emp-designation" label="Designation" placeholder="e.g. Frontend Engineer" value={form.designation} onChange={(e) => set('designation', e.target.value)} />
-              <Field id="emp-department" label="Department" hint={options && !options.departments.length ? 'No departments yet — add them in Company setup.' : undefined}>
+              <Field id="emp-department" label="Department" hint={options && !options.departments.length ? 'No departments yet. Add them in Settings.' : undefined}>
                 <NativeSelect id="emp-department" value={form.departmentId} onChange={(e) => set('departmentId', e.target.value)}>
                   <NativeSelectOption value="">No department</NativeSelectOption>
                   {options?.departments.map((d) => (
@@ -255,7 +255,7 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
               </Field>
               <Field id="emp-manager" label="Reports to">
                 <NativeSelect id="emp-manager" value={form.managerId} onChange={(e) => set('managerId', e.target.value)}>
-                  <NativeSelectOption value="">No manager (top of the chart)</NativeSelectOption>
+                  <NativeSelectOption value="">No manager</NativeSelectOption>
                   {options?.people.map((p) => (
                     <NativeSelectOption key={p.id} value={p.id}>
                       {p.name}
@@ -288,10 +288,10 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
               <FormField id="emp-joining" label="Joining date" type="date" value={form.joiningDate} error={errors.joiningDate} onChange={(e) => set('joiningDate', e.target.value)} />
               <Field id="emp-probation" label="Probation ends" error={errors.probationEndsOn}>
                 <div className="flex gap-2">
-                  <Input id="emp-probation" type="date" value={form.probationEndsOn} aria-invalid={!!errors.probationEndsOn} onChange={(e) => set('probationEndsOn', e.target.value)} />
+                  <Input id="emp-probation" type="date" className="px-2" value={form.probationEndsOn} aria-invalid={!!errors.probationEndsOn} onChange={(e) => set('probationEndsOn', e.target.value)} />
                   {form.joiningDate && (
-                    <Button type="button" variant="outline" className="h-11 shrink-0" onClick={() => set('probationEndsOn', addMonths(form.joiningDate, 3))}>
-                      3 mo
+                    <Button type="button" variant="outline" className="h-11 shrink-0 px-2.5" onClick={() => set('probationEndsOn', addMonths(form.joiningDate, 3))}>
+                      3 months
                     </Button>
                   )}
                 </div>
@@ -325,8 +325,8 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
                 )}
               </div>
               <div className="col-span-full space-y-1.5">
-                <Label>Workspace role</Label>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Workspace role">
+                <Label>Role in Skedula</Label>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Role in Skedula">
                   {roles.map((r) => (
                     <button
                       key={r}
@@ -365,7 +365,7 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
                 {teams.length > 0 && (
                   <div className="flex flex-wrap gap-1 pt-1">
                     {teams.map((t) => (
-                      <span key={t.id} className="rounded-md bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-text">
+                      <span key={t.id} className="rounded-md bg-brand-soft px-2 py-0.5 text-2xs font-semibold text-brand-text">
                         {t.name}
                       </span>
                     ))}
@@ -375,14 +375,15 @@ export default function AddEmployeeDialog({ open, onOpenChange, onAdded }: { ope
               <p className="text-xs text-muted-foreground">The link works for 14 days. You can make a new one or cancel it from People.</p>
             </aside>
 
-            <div className="col-span-full flex flex-wrap items-center justify-between gap-3 border-t border-edge pt-4">
-              {formError ? <p className="text-sm font-medium text-destructive">{formError}</p> : <span className="text-xs text-muted-foreground">Sent to {email || 'their work email'}</span>}
+            {/* Always in sight: this form is longer than most screens. */}
+            <div className="sticky -bottom-5 z-20 col-span-full -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t border-edge bg-popover px-5 py-4">
+              {formError ? <p className="text-sm font-medium text-destructive">{formError}</p> : <span className="text-xs text-muted-foreground">{form.emailLocal ? `Link for ${email}` : ''}</span>}
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" disabled={saving || !options}>
-                  {saving ? 'Adding…' : 'Add and get joining link'}
+                  {saving ? 'Adding…' : 'Add and get invite link'}
                 </Button>
               </div>
             </div>

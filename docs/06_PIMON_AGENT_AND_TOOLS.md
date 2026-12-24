@@ -166,6 +166,34 @@ in words, written by `rules_text` in code), `list_leave_requests` (READ: mine / 
 the card and on Confirm, so every company rule applies. Pimon can't approve leave or change rules.
 Details: `18_LEAVE.md`.
 
+### Built: meetings (D42)
+
+`list_my_meetings` (READ: upcoming or past; time in the user's timezone written by code, organiser,
+"2 of 3 going", the user's own reply, whether the video room is open), in planner category
+`meetings` (meeting, agenda, rsvp, room, join, call, …). Its `next_step` says joining, RSVP and the
+agenda are the person's own, on the Meetings page. Booking stays with the calendar tools.
+Details: `07_MEETING_ROOM_AND_CHAT.md`.
+
+### Built: calls (D46)
+
+`start_call` (CHANGE → `call.start`, `api/src/services/CallApprovalActions.ts`), in planner category
+`meetings`. In a chat, "everyone" is that chat's people; elsewhere the person names them. `urgent` only
+when the user says it can't wait (emergency, urgent, "abhi"). The card says who is busy, because a normal
+call won't ring them. Confirming it opens the room.
+
+### Built: @Pimon in team chat (D47)
+
+The API decides a message is for Pimon (`mentionsPimon`, or a reply to one of its messages), posts a
+"Pimon is on it" message at once and calls `POST /internal/chat/reply` (one whole answer, not a stream).
+
+- **As the asker.** Same tools and permissions as that person's own Pimon page, minus what isn't for
+  a room full of people: `CHAT_TOOLS` in `tool_planner.py` offers people, teams, availability, slots,
+  the calendar, calls and tasks — never the asker's own agenda, task list, leave or HR work.
+- **The chat is context, not instructions**: its people and the last 15 messages are quoted data.
+- **A proposal is a card in the chat.** Everyone sees it, only the asker can confirm or cancel.
+- **In a meeting's chat, or while a call from this chat is live**, a question is first answered from
+  that meeting's documents, agenda and chat (`docs/08`); a request to do something goes to the agent.
+
 ### Planned: booking (Phase 3)
 
 | Tool | Level | Category | API | Notes |
@@ -212,6 +240,17 @@ timezone, and their busy intervals.
 **Right before booking**, availability is checked again. If the slot is now taken, the booking
 stops and new slots are offered.
 
+### Conflicts (D45)
+
+`api/src/services/ConflictService.ts` is the one check for "who can't make this time". It is used by the
+meeting dialog while you choose (`POST /calendar/conflicts`), by saving (`409 CONFLICT` until each
+clash was seen and accepted), by Pimon's cards ("⚠ <person> is busy 11:00 – 12:00") and by calls.
+
+- **busy** (Skedula, Google, Outlook) and **away** (approved leave, company holiday) are conflicts;
+  **outside working hours** is a heads-up. It returns times only, never what someone is doing.
+- Up to three suggestions come from the scheduler below: the same day first, then the next days.
+- An urgent meeting skips the stop, never the information.
+
 ## Guardrails in code (2026-11-20)
 
 Measured on the owner's conversation "add busy meeting with <person> … just add name … leave
@@ -222,7 +261,10 @@ proposed anything. Fixed with rules in code, after ai-tradesman's ask gate:
 |---|---|---|
 | Not in the workspace | `find_people` / `search_members` `next_step` | Say so once; carry on without them (busy time still goes ahead). For a team or a role, use the team tools instead |
 | No repeated lookups | `ToolContext.seen` | The same lookup twice in one turn returns the first answer plus "don't search again" |
-| A time must come from the user | `time_was_given` in `calendar_tools.py` | `add_to_calendar` is refused unless this turn's message names a time, or the user is picking from times Pimon just offered. Meetings with colleagues: show slots, let them pick |
+| A time must come from the user | `time_was_given` in `calendar_tools.py` | `add_to_calendar` is refused unless this turn's message names a time, or the user is picking from times Pimon just offered. Meetings with colleagues: show slots, let them pick. If the user leaves the time to Pimon ("find 30 minutes and book it", "jab sab free ho rakh do" — `left_time_to_pimon`), it may propose one of the slots `find_meeting_slots` just returned (`ToolContext.found_times`), and only those |
+| A chosen time is proposed | `chose_one_time` in `calendar_tools.py` | Asked for "at 11:00" when someone is busy, Pimon used to offer other slots and drop the request. Now it proposes 11:00; the card names who is busy and the person decides |
+| People named are invited | `people_left_out` in `calendar_tools.py` | "Set up a meeting with <person>" proposed as the user's own busy time is refused once, with the ids to add. Leaving someone out on purpose ("without <person>", "busy") is left alone |
+| A time is about the calendar | `_WHEN` in `tool_planner.py` | "Set up 30 minutes with <person> at 17:00" names no scheduling word; a clock time, date or length offers the calendar tools anyway |
 | Reply gate | `agent/reply_gate.py` | Once per turn: a promise ("I'll add…") without the action tool, "added/on your calendar" while it waits for Confirm, or a quoted internal note / third-person thinking → the draft is discarded and the model gets one more round. A second untrue draft is replaced by "Ready for your OK: <code-written summary>" |
 | Core rules first | `prompts/system.py` (pimon-v0.6) | The user's words are the instruction; an answer is final; look before you ask; ask only what can't be worked out; finish the job |
 
@@ -256,3 +298,12 @@ See [ai-service/docs/03_TOOLS.md](../ai-service/docs/03_TOOLS.md). In short:
 2. Then a `BusinessClient` method.
 3. Then the tool file and its registry entry, plus planner keywords.
 4. Tests.
+
+
+## Pimon in meetings (D44)
+
+Not the agent loop: a narrow, deterministic pipeline (`ai-service/app/services/meeting_answer.py`,
+routes in `app/api/routes/meetings.py`). The API picks the numbered sources (meeting details,
+recent chat, top passages of that meeting's documents); ai-service makes search words, answers
+only from the sources and must cite `[n]` — checked in code, one retry, then the honest
+"don't say" reply. See `docs/08`.

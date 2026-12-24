@@ -1,8 +1,7 @@
 # 02 · User flows
 
-Every flow below is the **target** behaviour. Today the code has email/password sign-in, teams
-and Pimon chat with read-only tools. Everything else here is planned
-(see [11_ROADMAP.md](11_ROADMAP.md)).
+Every flow below is the **target** behaviour. Flows
+marked "built" work today; [11_ROADMAP.md](11_ROADMAP.md) says what is still to come.
 
 ---
 
@@ -38,22 +37,52 @@ the domain. A link forwarded to someone outside the company doesn't let them in.
 
 1. **Team → New team**, for example "Dev Team", then add members.
 2. Teams let Pimon resolve "my team" or "the dev team" into people.
-3. Every team has its own **chat channel**. Being added to the team adds you to the channel,
+3. Every team has its own **team chat**. Being added to the team adds you to the chat,
    with its full history. Leaving the team removes it. See Flow 3b.
 3. The member list shows whose calendar is **connected**, and whose availability Pimon can't
    check yet.
 
 ## Flow 3b: Chatting with the team (built)
 
-1. **Chat** in the sidebar lists your team channels and your direct messages and groups, newest
+1. **Chat** in the sidebar lists your team chats and your direct messages and groups, newest
    first, with unread counts.
-2. Open **#Dev Team** and write. Everyone in the team sees it live, with typing and online dots.
+2. Open **Dev Team** and write. Everyone in the team sees it live, with typing and online dots.
 3. Message one person from the **People** page (message icon) or **New message**. Pick several
    people for a group.
 4. Drop or paste files into the conversation. Teammates open them from the message or the
    **Files** tab.
-5. **Find a time** in a conversation opens Pimon with "find a time for a meeting with these
-   people" filled in.
+5. **Ask Pimon right there** (D47): type `@Pimon` (or press the **@ Pimon** button) and say what you
+   need. "@Pimon find 30 minutes for all of us tomorrow", "@Pimon kal sab kab free hai?". The answer
+   appears under the question for everyone. A change comes as a card only the asker can confirm.
+6. **Schedule** opens the meeting dialog with the chat's people already chosen. The meeting's card
+   stays in the chat.
+
+## Flow 3c: Calling the team (built, D46)
+
+1. Press **Call** in any chat. Before anyone's screen rings you see who is free, busy or on leave.
+2. **Call now** rings the people who are free. Someone busy isn't interrupted: they find it in the
+   chat and their bell, and can join.
+3. **Urgent: ring everyone** rings the busy ones too. "@Pimon call everyone now, production is
+   down" does the same after one Confirm.
+4. **Answer** goes straight into the room (mic on, camera off). **Can't talk** stops the ringing.
+5. The chat shows the call's card: Join while it's on, then how long it lasted, or "No answer" with
+   **Call again**. Pressing Call twice, or two people pressing it, ends up in the same call.
+
+## Flow 3d: Making a meeting by hand (built, D45)
+
+1. **New meeting** (Meetings, Calendar) or **Schedule** (a chat). Choose who and when.
+2. While you choose, everyone's calendar is checked: "Everyone is free", or "Kabir has a conflict"
+   with *Busy 11:00 – 12:00* or *On leave* (never with what) and up to three times everyone can make.
+3. Press a suggested time, or **Invite anyway**. If someone's calendar fills up while the dialog is
+   open, saving stops and shows it: nothing is booked over a conflict nobody saw.
+4. **Emergency?** Switch on **Urgent**: it goes over other plans and everyone is told it's urgent.
+   With **Now**, the room opens and everyone's screen rings.
+
+## Flow 3e: Answering an invite (built, D49)
+
+1. The invite is in the bell and in **Meetings**. Press **Going** or **Can't make it** right in the
+   list; there is no need to open the meeting. The organiser is told.
+2. The list says when you can join. The room opens 15 minutes before the start.
 
 Details and rules: [14_TEAM_CHAT.md](14_TEAM_CHAT.md).
 
@@ -129,7 +158,8 @@ the agenda and the documents the person is allowed to see. Full rules are in
 
 ## Flow 9: During the meeting
 
-- People chat normally. Pimon stays quiet until someone writes **@Pimon** or uses **Ask Pimon**.
+- People chat normally. Pimon stays quiet until someone writes **@Pimon** in the meeting's chat or
+  uses **Ask Pimon** (built: D44, D47). Replying to Pimon's answer asks a follow-up.
 - **Shared** question: everyone sees the answer. It only uses documents everyone in the room may
   see.
 - **Private** question: only the asker sees it. It uses everything the asker may see.

@@ -82,7 +82,7 @@ export default function InviteAccept() {
       // Someone new goes through the three welcome steps first; a returning member doesn't.
       navigate(alreadyMember ? '/app' : '/app/welcome', { replace: true })
     } catch (err) {
-      setJoinError(apiErrorMessage(err, 'Could not join this workspace.'))
+      setJoinError(apiErrorMessage(err, 'Could not join this company.'))
       setJoining(false)
     }
   }
@@ -112,7 +112,7 @@ export default function InviteAccept() {
       title={employee ? `Welcome to ${preview.organizationName}, ${employee.firstName}` : `Join ${preview.organizationName}`}
       subtitle={
         employee
-          ? `Your joining link${preview.invitedBy ? ` from ${preview.invitedBy}` : ''}. Sign in with your work account to start.`
+          ? `Your invite link${preview.invitedBy ? ` from ${preview.invitedBy}` : ''}. Sign in with your work account to start.`
           : preview.joinLink
             ? `${preview.invitedBy ? `${preview.invitedBy} shared` : 'This is'} the company join link${preview.joinLink.label ? ` “${preview.joinLink.label}”` : ''}. Sign in with your work account, then add your employee ID, team and manager.`
             : `${who} to join as ${ROLE_LABELS[preview.role]}.`
@@ -164,7 +164,7 @@ export default function InviteAccept() {
             </p>
           )}
           <Button size="lg" className="w-full" onClick={join} disabled={joining || wrongDomain}>
-            {alreadyMember ? 'Open workspace' : joining ? 'Joining…' : `Join ${preview.organizationName}`}
+            {alreadyMember ? 'Open Skedula' : joining ? 'Joining…' : `Join ${preview.organizationName}`}
           </Button>
         </div>
       ) : (

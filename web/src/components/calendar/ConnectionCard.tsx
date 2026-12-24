@@ -15,7 +15,7 @@ export default function ConnectionCard({ data }: { data: MyCalendar }) {
   const slug = provider === 'MICROSOFT' ? 'microsoft' : 'google'
   return (
     <section className="panel p-5" aria-label="Your calendar">
-      <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Your calendar</h2>
+      <h2 className="font-semibold">Your calendar</h2>
       {status === 'connected' ? (
         <div className="mt-3 flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-mint/15 text-mint">
@@ -24,7 +24,7 @@ export default function ConnectionCard({ data }: { data: MyCalendar }) {
           <div className="min-w-0">
             <p className="font-bold">{provider ? PROVIDER_LABEL[provider] : 'Calendar'} connected</p>
             <p className="truncate text-sm text-muted-foreground">{email}</p>
-            <p className="mt-2 text-sm text-muted-foreground">Your meeting details are shown only to you (and to Pimon when you ask it). Colleagues and the scheduler only see when you’re busy.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Only you see your meeting details. Colleagues just see when you’re busy.</p>
           </div>
         </div>
       ) : (
@@ -36,8 +36,8 @@ export default function ConnectionCard({ data }: { data: MyCalendar }) {
             <p className="font-bold">{status === 'reconnect' ? 'Your calendar needs reconnecting' : 'No calendar connected'}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {status === 'reconnect'
-                ? 'Access to your calendar stopped working. Sign in again to give Pimon access back.'
-                : 'Sign in with Google or Microsoft so Pimon can see when you’re free. Until then, colleagues see your calendar as unknown.'}
+                ? 'We lost access to your calendar. Sign in again to fix it.'
+                : 'Connect it so people know when you’re free.'}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={() => continueWith(slug)}>

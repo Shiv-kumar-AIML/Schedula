@@ -37,7 +37,7 @@ function Files({ conversationId }: { conversationId: string }) {
       <div className="rounded-xl border border-dashed border-edge/50 p-6 text-center">
         <FolderOpen className="mx-auto size-6 text-muted-foreground" />
         <p className="mt-2 text-sm font-medium">No files yet</p>
-        <p className="mt-1 text-xs text-muted-foreground">Files shared here — drag them into the chat — will be collected in this tab.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Files shared in this chat show up here.</p>
       </div>
     )
   return (
@@ -85,7 +85,7 @@ function RenameGroup({ conversation, onDone }: { conversation: ConversationSumma
   }
   return (
     <form onSubmit={save} className="mt-3 flex w-full gap-1.5">
-      <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} autoFocus aria-label="Group name" className="h-8" />
+      <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} autoFocus aria-label="Group name" className="h-10" />
       <Button size="icon" type="submit" aria-label="Save name">
         <Check />
       </Button>
@@ -145,7 +145,7 @@ export default function DetailsPanel({ conversation, className }: { conversation
         )}
         <p className="mt-1 text-xs text-muted-foreground">
           {conversation.kind === 'TEAM'
-            ? conversation.team?.description || 'Team channel'
+            ? conversation.team?.description || 'Team chat'
             : conversation.kind === 'DIRECT'
               ? conversation.members[0]?.email
               : `${conversation.memberCount} people`}
@@ -154,6 +154,11 @@ export default function DetailsPanel({ conversation, className }: { conversation
           {conversation.kind === 'TEAM' && conversation.team && (
             <Button nativeButton={false} size="sm" variant="outline" render={<Link to={`/app/teams/${conversation.team.id}`} />}>
               <ExternalLink /> Team page
+            </Button>
+          )}
+          {conversation.kind === 'MEETING' && conversation.meeting && (
+            <Button nativeButton={false} size="sm" variant="outline" render={<Link to={`/app/meetings/${conversation.meeting.id}`} />}>
+              <ExternalLink /> Meeting page
             </Button>
           )}
           {conversation.kind === 'GROUP' && (
@@ -190,9 +195,9 @@ export default function DetailsPanel({ conversation, className }: { conversation
                         <span className="flex items-center gap-1.5 truncate text-sm font-medium">
                           {m.name}
                           {m.userId === myId && <span className="text-xs font-normal text-muted-foreground">(you)</span>}
-                          {m.role === 'LEAD' && <span className="rounded-full border border-edge bg-brand-soft px-1.5 text-[10px] font-bold text-brand-text">Lead</span>}
+                          {m.role === 'LEAD' && <span className="rounded-full border border-edge bg-brand-soft px-1.5 text-2xs font-bold text-brand-text">Lead</span>}
                         </span>
-                        <span className="block truncate text-xs text-muted-foreground">{m.isActive === false ? 'No longer in the workspace' : m.email}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{m.isActive === false ? 'No longer in the company' : m.email}</span>
                       </span>
                       {m.userId !== myId && conversation.kind !== 'DIRECT' && m.isActive !== false && (
                         <Button

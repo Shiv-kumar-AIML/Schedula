@@ -16,8 +16,8 @@ type StepKey = 'basics' | 'locations' | 'departments' | 'leaveAndHr'
 const STEPS: { key: StepKey; title: string; hint: (s: Setup) => string }[] = [
   { key: 'basics', title: 'Company basics', hint: (s) => [s.organization.emailDomain ? `@${s.organization.emailDomain}` : null, s.organization.timezone].filter(Boolean).join(' · ') },
   { key: 'locations', title: 'Offices', hint: (s) => (s.locations.length ? s.locations.map((l) => l.name).join(', ') : 'Where people work') },
-  { key: 'departments', title: 'Departments', hint: (s) => (s.departments.length ? `${s.departments.length} added` : 'The structure on your org chart') },
-  { key: 'leaveAndHr', title: 'Leave year & HR person', hint: () => 'When leave resets; who runs people ops' },
+  { key: 'departments', title: 'Departments', hint: (s) => (s.departments.length ? `${s.departments.length} added` : 'Like Engineering or Sales') },
+  { key: 'leaveAndHr', title: 'Leave year & HR person', hint: () => 'When leave starts fresh, and who does HR' },
 ]
 
 /** First-run "Set up <company>" (design A). Every step is optional and can be changed later. */
@@ -53,7 +53,7 @@ export default function CompanySetup() {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title={`Set up ${me?.organization?.name ?? 'your company'}`}
-        subtitle="Four short steps for the people side of Skedula. You can change all of it later."
+        subtitle="Four short steps. You can change everything later."
         actions={
           setup && (
             <div className="w-56">

@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { Link2, MoreHorizontal, Search } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Link2, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { copyText, daysUntil, formatDay, tenure } from '@/lib/employees'
+import { openDirectChat } from '@/lib/openChat'
 import { apiErrorMessage, cn } from '@/lib/utils'
+import { useAuth } from '@/contexts/AuthContext'
 import type { Employee } from '@/types/employee'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,17 +17,19 @@ import { PersonAvatar } from '@/components/people/PersonRow'
 type Filter = 'all' | 'waiting' | 'review'
 
 /** The status pill: Active, or for someone not joined yet, how their link stands (design B2). */
-function StatusBadge({ employee }: { employee: Employee }) {
+function StatusBadge({ employee, canManage }: { employee: Employee; canManage: boolean }) {
+  // Colleagues only need to know who isn’t here yet; review and notice are HR’s business.
+  if (!canManage && employee.status !== 'INVITED') return null
   if (employee.status === 'INVITED') {
     const state = employee.invite?.state
     const late = employee.joiningDate ? daysUntil(employee.joiningDate) <= 3 : false
     const label = state === 'expired' ? 'Link expired' : state === 'cancelled' ? 'Invite cancelled' : late ? 'Not joined yet' : 'Invited · link sent'
     const red = state === 'expired' || state === 'cancelled' || late
-    return <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', red ? 'bg-destructive/10 text-destructive' : 'bg-rose/15 text-rose-text')}>{label}</span>
+    return <span className={cn('rounded-md px-2 py-0.5 text-2xs font-semibold whitespace-nowrap', red ? 'bg-destructive/10 text-destructive' : 'bg-rose/15 text-rose-text')}>{label}</span>
   }
-  if (employee.needsReview) return <span className="rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-rose-text">Needs review</span>
-  if (employee.status === 'NOTICE') return <span className="rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold text-rose-text">Notice period</span>
-  return <span className="rounded-md bg-mint/15 px-2 py-0.5 text-[11px] font-semibold text-mint">Active</span>
+  if (employee.needsReview) return <span className="rounded-md bg-rose/15 px-2 py-0.5 text-2xs font-semibold whitespace-nowrap text-rose-text">Needs review</span>
+  if (employee.status === 'NOTICE') return <span className="rounded-md bg-rose/15 px-2 py-0.5 text-2xs font-semibold text-rose-text">Notice period</span>
+  return <span className="rounded-md bg-mint/15 px-2 py-0.5 text-2xs font-semibold text-mint">Active</span>
 }
 
 const joiningText = (e: Employee) => {
@@ -45,7 +50,7 @@ function InviteActions({ employee, onChanged }: { employee: Employee; onChanged:
     try {
       const { data } = await api.post<{ url: string }>(`/employees/${encodeURIComponent(employee.id)}/joining-link`)
       const copied = await copyText(data.url)
-      toast.success(copied ? 'New joining link copied' : 'New joining link made', {
+      toast.success(copied ? 'New invite link copied' : 'New invite link made', {
         description: copied ? `Send it to ${employee.workEmail}. The old link no longer works.` : data.url,
       })
       onChanged()
@@ -82,6 +87,26 @@ function InviteActions({ employee, onChanged }: { employee: Employee; onChanged:
         </DropdownMenu>
       )}
     </div>
+  )
+}
+
+/** Say something to a colleague straight from the directory. */
+function MessagePerson({ employee }: { employee: Employee }) {
+  const { me } = useAuth()
+  const navigate = useNavigate()
+  const userId = employee.userId
+  if (!userId || userId === me?.user.id || employee.status === 'INVITED') return null
+  const open = async () => {
+    try {
+      navigate(`/app/chat/${await openDirectChat(userId)}`)
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Couldn’t open the chat.'))
+    }
+  }
+  return (
+    <Button variant="ghost" size="icon-sm" onClick={() => void open()} aria-label={`Message ${employee.name}`} title={`Message ${employee.name}`}>
+      <MessageSquare />
+    </Button>
   )
 }
 
@@ -126,7 +151,7 @@ export default function EmployeeDirectory({
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, ID, role…" aria-label="Search people" className="pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
         </div>
         {canManage && (waiting > 0 || review > 0) && (
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Filter">
@@ -155,17 +180,21 @@ export default function EmployeeDirectory({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate font-semibold">{e.name}</span>
-                    <StatusBadge employee={e} />
+                    <StatusBadge employee={e} canManage={canManage} />
                   </div>
                   <p className="truncate text-xs text-muted-foreground">{[e.designation, e.department?.name].filter(Boolean).join(' · ') || e.workEmail}</p>
                   <p className="text-xs text-muted-foreground">
-                    {[e.employeeCode, e.manager ? `Reports to ${e.manager.name}` : null, joiningText(e)].filter(Boolean).join(' · ')}
+                    {[e.employeeCode, e.manager ? `Reports to ${e.manager.name}` : null, e.status !== 'INVITED' && /^\d/.test(joiningText(e)) ? `${joiningText(e)} with us` : joiningText(e)].filter(Boolean).join(' · ')}
                   </p>
-                  {canManage && (
-                    <div className="mt-2 flex justify-end">
-                      {e.status === 'INVITED' ? <InviteActions employee={e} onChanged={onChanged} /> : <RowEdit employee={e} onEdit={onEdit} />}
+                  {canManage && e.status === 'INVITED' && (
+                    <div className="mt-2 flex">
+                      <InviteActions employee={e} onChanged={onChanged} />
                     </div>
                   )}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <MessagePerson employee={e} />
+                  {canManage && e.status !== 'INVITED' && <RowEdit employee={e} onEdit={onEdit} />}
                 </div>
               </li>
             ))}
@@ -175,14 +204,14 @@ export default function EmployeeDirectory({
           <div className="panel hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-edge text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                <tr className="border-b border-edge text-left text-2xs font-semibold text-muted-foreground">
                   <th className="px-4 py-3">Person</th>
                   <th className="px-3 py-3">Employee ID</th>
-                  <th className="px-3 py-3">Job</th>
+                  <th className="px-3 py-3">Designation</th>
                   <th className="px-3 py-3">Reports to</th>
-                  <th className="px-3 py-3">Joining</th>
-                  <th className="px-3 py-3">Status</th>
-                  {canManage && <th className="px-4 py-3" aria-label="Actions" />}
+                  <th className="px-3 py-3">With us</th>
+                  {canManage && <th className="px-3 py-3">Status</th>}
+                  <th className="px-4 py-3" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -204,12 +233,17 @@ export default function EmployeeDirectory({
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">{e.manager?.name ?? <span className="text-muted-foreground">—</span>}</td>
                     <td className="px-3 py-3 whitespace-nowrap">{joiningText(e)}</td>
-                    <td className="px-3 py-3">
-                      <StatusBadge employee={e} />
-                    </td>
                     {canManage && (
-                      <td className="px-4 py-3 text-right">{e.status === 'INVITED' ? <InviteActions employee={e} onChanged={onChanged} /> : <RowEdit employee={e} onEdit={onEdit} />}</td>
+                      <td className="px-3 py-3">
+                        <StatusBadge employee={e} canManage />
+                      </td>
                     )}
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <MessagePerson employee={e} />
+                        {canManage && (e.status === 'INVITED' ? <InviteActions employee={e} onChanged={onChanged} /> : <RowEdit employee={e} onEdit={onEdit} />)}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -106,6 +106,7 @@ describe('changing and removing', () => {
 
   it('removes your own entry and tells the people who were invited', async () => {
     prismaMock.calendarEntry.findFirst.mockResolvedValueOnce(entry());
+    prismaMock.meetingDocument.findMany.mockResolvedValue([]);
     const res = await request(app).delete(`/api/app/calendar/entries/${ENTRY_ID}`).set(sessionHeaders());
     expect(res.status).toBe(204);
     expect(prismaMock.calendarEntry.delete).toHaveBeenCalledWith({ where: { id: ENTRY_ID } });

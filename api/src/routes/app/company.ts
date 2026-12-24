@@ -81,7 +81,7 @@ router.get('/setup', async (req, res) => {
       prisma.workLocation.findMany({ where: { organizationId }, orderBy: { name: 'asc' }, select: LOCATION_SELECT }),
       prisma.organizationMembership.count({ where: { organizationId, isActive: true, role: 'HR' } }),
     ]);
-    if (!organization) return res.status(404).json({ message: 'Workspace not found' });
+    if (!organization) return res.status(404).json({ message: 'Company not found' });
     const steps = {
       basics: true,
       locations: locations.length > 0,

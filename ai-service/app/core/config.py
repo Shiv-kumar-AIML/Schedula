@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     LLM_TEMPERATURE: float = Field(default=0.2, ge=0.0, le=2.0)
     LLM_MAX_OUTPUT_TOKENS: int = Field(default=1024, ge=128, le=16384)
 
+    # Meeting documents (D44, docs/08). Unset EMBEDDING_MODEL = keyword search only; set it to an
+    # embedding model on the same OpenAI-compatible endpoint (e.g. nvidia/nemotron-3.5-embed-1b)
+    # to add vector search. EMBEDDING_INPUT_TYPE sends NVIDIA's passage/query `input_type` field.
+    EMBEDDING_MODEL: str | None = None
+    EMBEDDING_INPUT_TYPE: bool = True
+    EMBEDDING_TIMEOUT_SECONDS: float = Field(default=20.0, ge=1.0, le=120.0)
+
     # Agent loop
     MAX_HISTORY_MESSAGES: int = Field(
         default=12, ge=1, le=100, description="Past user/assistant turns sent to the model as raw history"

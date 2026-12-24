@@ -24,6 +24,22 @@ class ConversationRepository:
         )
         return dict(row)
 
+    async def for_chat(self, actor: Actor, chat_conversation_id: UUID) -> UUID:
+        """This person's thread behind "@Pimon" in one team chat, made on first use (one per chat
+        and person). The composite foreign key refuses a chat from another organization."""
+        pool = await get_pool()
+        return await pool.fetchval(
+            """
+            INSERT INTO ai_conversations (organization_id, user_id, chat_conversation_id)
+            VALUES ($1, $2, $3)
+            ON CONFLICT (chat_conversation_id, user_id) DO UPDATE SET updated_at = now()
+            RETURNING id;
+            """,
+            actor.organization_id,
+            actor.user_id,
+            str(chat_conversation_id),
+        )
+
     async def get(self, actor: Actor, conversation_id: UUID) -> dict[str, Any] | None:
         pool = await get_pool()
         row = await pool.fetchrow(
@@ -38,11 +54,13 @@ class ConversationRepository:
         return dict(row) if row else None
 
     async def list_for(self, actor: Actor) -> list[dict[str, Any]]:
+        # Threads behind "@Pimon" in team chats are read in those chats, not in Pimon's history.
         pool = await get_pool()
         rows = await pool.fetch(
             f"""
             SELECT {_COLUMNS} FROM ai_conversations
             WHERE organization_id = $1 AND user_id = $2 AND status = 'active'
+              AND chat_conversation_id IS NULL
             ORDER BY updated_at DESC
             LIMIT 100;
             """,

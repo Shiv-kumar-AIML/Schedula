@@ -50,8 +50,11 @@ Or everything in Docker: `docker compose -f docker-compose.local.yml up -d --bui
 | `ALLOW_PERSONAL_EMAIL_WORKSPACES` | `true` = a Gmail/Outlook.com address may create an (unlocked) workspace. Development only; ignored in production | ✅ |
 | `UPLOAD_DIR` | Where chat files are stored (default `api/uploads`, gitignored). Production uses the `api_uploads` volume | ✅ |
 | `CHAT_MESSAGE_RATE_LIMIT_MAX`, `CHAT_UPLOAD_RATE_LIMIT_MAX` | Per-user chat limits (120/min, 60 per 10 min) | ✅ |
+| `CONFLICT_RATE_LIMIT_MAX`, `CALL_RATE_LIMIT_MAX`, `PIMON_MENTION_RATE_LIMIT_MAX` | Per-user limits: conflict checks (300 per 10 min), calls (20 per 5 min), `@Pimon` in chat (30 per Pimon window) | ✅ |
 | `STORAGE_DRIVER`, `S3_*` | Document storage | 🔜 P4 |
-| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Video room | 🔜 P5 |
+| `LIVEKIT_NODE_IP` (root `.env`, read by docker compose) | The address browsers send video to. Set it to this machine's LAN IP (`ip -4 route get 1.1.1.1` → `src`): **Firefox refuses 127.0.0.1 for WebRTC**, so with the default only Chrome can join. Update it when your IP changes, then `docker compose … up -d --no-deps livekit` | ✅ for Firefox |
+| `EMBEDDING_MODEL`, `EMBEDDING_INPUT_TYPE` (ai-service) | Vector search for meeting documents (D44, `docs/08`). Unset = keyword search only, which always works | optional |
+| `LIVEKIT_URL`, `LIVEKIT_HOST`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Video room (D42). Docker sets them for the local `livekit` container (`skedula_livekit_local`, ports 7880–7882); override the secret with `LIVEKIT_DEV_SECRET`. Unset = meetings without video | ✅ |
 
 ### `ai-service/.env`
 

@@ -1,0 +1,21 @@
+# LiveKit for local development only (docker-compose.local.yml). The API keys come from the
+# LIVEKIT_KEYS environment variable. Production uses LiveKit Cloud or its own config (docs/05).
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  # The address browsers send media to comes from NODE_IP (docker-compose: LIVEKIT_NODE_IP).
+  # Use this machine's LAN address, not 127.0.0.1: Firefox refuses loopback addresses for
+  # WebRTC media, so with 127.0.0.1 a Firefox user's connection fails and the room empties.
+room:
+  # A room nobody joins closes after 5 minutes; the last person leaving closes it after 20 s.
+  empty_timeout: 300
+  auto_create: false
+  departure_timeout: 20
+webhook:
+  api_key: devkey
+  urls:
+    - http://api:5010/api/livekit/webhook
+logging:
+  level: info

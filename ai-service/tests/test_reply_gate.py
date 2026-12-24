@@ -214,3 +214,16 @@ def test_offering_work_the_role_cant_do_is_caught():
         != ROLE_NUDGE
     )
     assert honest_replacement(ROLE_NUDGE, draft, None) == ROLE_REPLY
+
+
+def test_asking_which_time_is_not_an_empty_promise():
+    draft = "These work for everyone: Tue 10 am. Which one? I'll set it up."
+    assert check_reply(draft, OFFERED, set(), offering_times=True) is None
+    assert check_reply("I'll book Tue 10 am now.", OFFERED, set(), offering_times=True) == PROMISE_NUDGE
+
+
+def test_found_times_are_shown_when_the_model_cant_answer():
+    from app.agent.reply_gate import honest_replacement
+
+    text = honest_replacement(PROMISE_NUDGE, "I've booked it.", None, None, ["Tue 5 Jan, 10 am – 10:30 am"])
+    assert "Tue 5 Jan, 10 am" in text and "Which one" in text

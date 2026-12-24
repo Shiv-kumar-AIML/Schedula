@@ -1,7 +1,11 @@
+import type { PimonApproval } from './pimon'
+import type { AskSource, MeetingStatus } from './meeting'
+
 // Team chat as the API returns it (api/src/services/ChatService.ts). Realtime frames are in
 // lib/socket.ts.
 
-export type ConversationKind = 'TEAM' | 'DIRECT' | 'GROUP'
+// MEETING: a meeting's own chat; its members follow the meeting's people (no rename/add/leave).
+export type ConversationKind = 'TEAM' | 'DIRECT' | 'GROUP' | 'MEETING'
 
 export interface ChatPerson {
   userId: string
@@ -17,6 +21,8 @@ export interface ConversationSummary {
   // TEAM: the team's name. GROUP: its name, if it has one. DIRECT: null (use the other person).
   title: string | null
   team: { id: string; name: string; description: string | null; memberCount: number; myRole: 'LEAD' | 'MEMBER' | null } | null
+  // MEETING: the meeting this chat belongs to.
+  meeting?: { id: string; start: string } | null
   // DIRECT: the other person. GROUP: everyone but you. TEAM: empty.
   members: ChatPerson[]
   memberCount: number
@@ -53,10 +59,44 @@ export interface Reaction {
   userIds: string[]
 }
 
+// TEXT: a person wrote it. PIMON: Pimon's answer to "@Pimon …" (D47). CALL: a call or meeting
+// started or planned from this chat (D46).
+export type MessageKind = 'TEXT' | 'PIMON' | 'CALL'
+
+export interface PimonReply {
+  // PENDING: still working on it (the body is empty).
+  status: 'PENDING' | 'ANSWERED' | 'FAILED'
+  sources: AskSource[]
+  // Something to confirm. Everyone in the chat sees it; only approval.requesterId can answer it.
+  approval: PimonApproval | null
+}
+
+export interface ChatCall {
+  id: string
+  title: string
+  // true: a call that started right away. false: a meeting planned from this chat.
+  instant: boolean
+  urgent: boolean
+  status: MeetingStatus
+  start: string
+  end: string
+  allDay: boolean
+  startedAt: string | null
+  endedAt: string | null
+  // Someone besides the caller joined.
+  answered: boolean
+  peopleIds: string[]
+}
+
 export interface ChatMessage {
   id: string
   conversationId: string
+  kind: MessageKind
+  // PIMON: the person who asked. CALL: the person who started it.
   author: ChatPerson
+  pimon: PimonReply | null
+  // null on a CALL message: the meeting was removed.
+  call: ChatCall | null
   body: string
   createdAt: string
   editedAt: string | null

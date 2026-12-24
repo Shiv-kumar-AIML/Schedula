@@ -29,11 +29,12 @@ from app.agent.policies import (
     runs_in_parallel,
 )
 from app.agent.reply_gate import ACTION_TOOLS, GENERIC_REPLY, check_reply, honest_replacement, role_terms
-from app.agent.tool_planner import ROLE_NOTE, requires_lookup, select_tools, withheld_tools
+from app.agent.tool_planner import ROLE_NOTE, chat_tools, requires_lookup, select_tools, withheld_tools
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.core.security import Actor
-from app.prompts.system import build_system_prompt
+from app.prompts.system import build_chat_note, build_system_prompt
+from app.schemas.chat import ChatContext
 from app.services.business_client import BusinessApiError, BusinessClient
 from app.services.llm_client import (
     ContentDelta,
@@ -44,12 +45,15 @@ from app.services.llm_client import (
     tool_result_message,
 )
 from app.tools.base import ToolContext
+from app.tools.calendar_tools import left_time_to_pimon
 from app.tools.registry import get_tool
 
 logger = get_logger(__name__)
 
 # Carries a created approval from execute_tool to the loop (stripped before the model sees it).
 APPROVAL_KEY = "_approval"
+# How the API names Pimon's own messages in a chat's context.
+PIMON_NAME = "Pimon"
 
 
 async def execute_tool(ctx: ToolContext, call: ToolCall, allowed: set[str] | None = None) -> Any:
@@ -111,19 +115,35 @@ class AgentService:
         )
 
     async def run(
-        self, actor: Actor, conversation_id: str, history: list[dict[str, Any]], user_content: str
+        self,
+        actor: Actor,
+        conversation_id: str,
+        history: list[dict[str, Any]],
+        user_content: str,
+        chat: ChatContext | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         settings = get_settings()
         client = self.client_factory(actor, conversation_id)
         last_reply = next(
             (m["content"] for m in reversed(history) if m["role"] == "assistant" and m["content"]), ""
         )
-        ctx = ToolContext(actor=actor, client=client, user_message=user_content, last_reply=last_reply or "")
+        if chat:
+            # In a team chat Pimon's previous reply is in the chat (the one replied to, if any).
+            said = [m.text for m in chat.messages if m.author == PIMON_NAME]
+            quoted = chat.reply_to.text if chat.reply_to and chat.reply_to.author == PIMON_NAME else None
+            last_reply = quoted or (said[-1] if said else "")
+        ctx = ToolContext(
+            actor=actor, client=client, user_message=user_content, last_reply=last_reply or "", chat=chat
+        )
 
         me = await client.get_me()
         role = me.get("role")
         ctx.role = role
+        ctx.time_zone = (me.get("user") or {}).get("timezone")
         tools = select_tools(user_content, role=role)
+        if chat:
+            # Everyone in the chat reads the answer: only tools whose results are fine to share.
+            tools = chat_tools(tools)
         # Work this message is about that the user's role doesn't do: say so, don't improvise.
         withheld = withheld_tools(user_content, role)
         # Facts about people/teams must come from a tool in THIS turn (see requires_lookup).
@@ -137,7 +157,8 @@ class AgentService:
                     "\n\n" + ROLE_NOTE.format(jobs=", ".join(sorted({t.plain or t.name for t in withheld})))
                     if withheld
                     else ""
-                ),
+                )
+                + (f"\n\n{build_chat_note(chat)}" if chat else ""),
             },
             *({"role": m["role"], "content": m["content"]} for m in history),
             {"role": "user", "content": user_content},
@@ -177,6 +198,7 @@ class AgentService:
                     round_offered,
                     proposed,
                     withheld_terms=role_terms({t.plain or "" for t in withheld}),
+                    offering_times=bool(ctx.found_times) and not left_time_to_pimon(user_content),
                 )
                 if verdict and gate_used:
                     # The second draft is still untrue: send a reply written in code instead
@@ -185,7 +207,9 @@ class AgentService:
                     logger.info("Reply gate replaced a second untrue draft: %s", verdict[:60])
                     if streamed_text:
                         yield {"type": "reset"}
-                    honest = honest_replacement(verdict, result.content, proposed_summary, refused)
+                    honest = honest_replacement(
+                        verdict, result.content, proposed_summary, refused, ctx.found_times_text
+                    )
                     yield {"type": "content", "delta": honest}
                     result = LLMResult(content=honest, model=result.model, tokens_used=result.tokens_used)
                     verdict = None

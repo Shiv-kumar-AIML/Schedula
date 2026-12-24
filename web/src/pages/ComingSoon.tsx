@@ -9,7 +9,7 @@ export default function ComingSoon({ title, promise }: { title: string; promise?
       <div className="tile-1 bento flex flex-col items-center px-6 py-16 text-center">
         <Hammer className="mb-3 size-8 text-brand-text" />
         <p className="text-lg font-bold">{title} is being built</p>
-        <p className="mt-1 max-w-md text-sm text-muted-foreground">{promise ?? 'This module is on the Skedula roadmap. Pimon will work with it once it ships.'}</p>
+        <p className="mt-1 max-w-md text-sm text-muted-foreground">{promise ?? 'We’re working on it.'}</p>
       </div>
     </div>
   )

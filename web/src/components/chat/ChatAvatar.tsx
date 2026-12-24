@@ -28,7 +28,7 @@ export function PresenceDot({ online, className }: { online: boolean; className?
 
 export function PersonAvatar({ person, size = 'md', presence, className }: { person: Pick<ChatPerson, 'name' | 'avatarUrl' | 'userId'>; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; presence?: boolean; className?: string }) {
   const online = useChatStore((s) => !!s.online[person.userId])
-  const sizes = { xs: 'size-5 text-[9px]', sm: 'size-7 text-[10px]', md: 'size-9 text-xs', lg: 'size-10 text-xs', xl: 'size-16 text-lg' }
+  const sizes = { xs: 'size-5 text-[9px]', sm: 'size-7 text-[11px]', md: 'size-9 text-xs', lg: 'size-10 text-xs', xl: 'size-16 text-lg' }
   return (
     <span className={cn('relative inline-flex shrink-0', className)}>
       <Avatar className={sizes[size].split(' ')[0]}>
@@ -43,7 +43,7 @@ export function PersonAvatar({ person, size = 'md', presence, className }: { per
 }
 
 export function TeamGlyph({ seed, name, size = 'md', className }: { seed: string; name: string; size?: 'sm' | 'md' | 'lg' | 'xl'; className?: string }) {
-  const sizes = { sm: 'size-7 rounded-md text-[10px]', md: 'size-9 rounded-lg text-xs', lg: 'size-10 rounded-lg text-sm', xl: 'size-16 rounded-2xl text-xl' }
+  const sizes = { sm: 'size-7 rounded-md text-[11px]', md: 'size-9 rounded-lg text-xs', lg: 'size-10 rounded-lg text-sm', xl: 'size-16 rounded-2xl text-xl' }
   return (
     <span
       aria-hidden

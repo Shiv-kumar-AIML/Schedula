@@ -1,5 +1,5 @@
 import { API_URL } from '@/lib/api'
-import type { ChatAttachment, ConversationSummary } from '@/types/chat'
+import type { ChatAttachment, ChatMessage, ConversationSummary } from '@/types/chat'
 
 // Dates, sizes and names for chat, in the viewer's own locale and timezone.
 
@@ -78,6 +78,11 @@ export const conversationTitle = (c: Pick<ConversationSummary, 'kind' | 'title' 
   const names = c.members.map((m) => m.name.split(' ')[0])
   return names.length ? (names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ')) : 'Group'
 }
+
+/** You wrote it (or started that call). A reply from Pimon is never yours, even when you asked. */
+export const isFromMe = (m: ChatMessage, myId: string | null) => m.kind !== 'PIMON' && m.author.userId === myId
+
+export const PIMON_MENTION = /(^|[^\p{L}\p{N}_@.*`])@pimon(?![\p{L}\p{N}_])/giu
 
 export const firstName = (name: string) => name.split(' ')[0] ?? name
 

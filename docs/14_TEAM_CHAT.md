@@ -2,8 +2,8 @@
 
 People in a workspace talk to each other in Skedula, the way they would in Teams or Slack:
 team channels, direct messages and groups, with files and reactions. Everything here is **Built**
-(phase 3.5 in [11_ROADMAP.md](11_ROADMAP.md)). Chat inside a meeting room is a separate thing
-([07](07_MEETING_ROOM_AND_CHAT.md), planned).
+(phase 3.5 in [11_ROADMAP.md](11_ROADMAP.md)). A meeting's chat is one of these conversations too
+([07](07_MEETING_ROOM_AND_CHAT.md)).
 
 ## Who belongs where
 
@@ -20,6 +20,7 @@ Company (workspace, locked to @company.com)
 | **TEAM** channel | Members of the team, live from `TeamMembership` | The lead (or a workspace manager) adds you to the team | Leave the team, or be removed |
 | **DIRECT** | The two people | Either opens it (People page → message icon, or **New message**) | Can't leave |
 | **GROUP** | Current members | Created with you in it, or a member adds you | **Leave group** |
+| **MEETING** | The meeting's organiser and attendees (D42) | Invited to the meeting; made when the meeting is first opened | Removed from the meeting. Can't be renamed, added to or left by hand; stays after the meeting |
 
 - A team member sees the channel's **whole history**, including messages from before they joined.
 - Removing someone from a team removes the channel **and its files** for them on their next
@@ -42,6 +43,9 @@ Company (workspace, locked to @company.com)
 | Read receipts | Direct messages: "Seen". Groups and channels: "Seen by …" under your latest message |
 | Typing | "Amit is typing…" in the header, the list and above the box |
 | Presence | Online dot. Online means at least one open Skedula tab |
+| **@Pimon** (D47) | `@Pimon` in a message, or a reply to one of its answers. It answers under the question for everyone; a change is a card only the asker can confirm. "Pimon is on it…" shows at once |
+| **Call** (D46) | Shows who's free, then rings them. Its card stays in the conversation: Join, how long it lasted, or No answer |
+| **Schedule** (D45) | The meeting dialog with this chat's people chosen; the meeting's card stays here |
 | Notifications | A toast for a new message in a conversation you're not looking at. The sidebar shows the total unread |
 
 Keyboard: **Enter** sends, **Shift+Enter** adds a new line, **↑** in an empty box edits your
@@ -74,18 +78,30 @@ Browser ──REST (cookie + CSRF)──▶ api ──▶ PostgreSQL
   is counted, so a crashed instance can't leave someone stuck online. `e2e/scale.mjs` proves it
   with two instances.
 
+### @Pimon in a chat (D47)
+
+`services/PimonChatService.ts`. `@pimon` is matched as a word, so an email address doesn't wake it. The
+API posts a `PIMON` message (`PENDING`), answers in the background and fills it in. It is written **as the
+person who asked** (`authorId`): their permissions, their approval. At most 3 answers at once per chat;
+over the person's limit Pimon says so in one line. A reply cut off by a restart is marked failed after
+5 minutes. Tools and what it may share: `docs/06`.
+
 ### Realtime events (server → browser)
 
 | Event | Payload | When |
 |---|---|---|
 | `message:new` | `{conversationId, message, clientId, conversation: {lastMessageAt, lastMessagePreview, lastMessageAuthor}}` | A message is sent. `clientId` matches the sender's optimistic copy |
-| `message:updated` | `{conversationId, message}` | Edited or deleted |
+| `message:updated` | `{conversationId, message, conversation?}` | Edited or deleted; Pimon's answer is ready or was confirmed; a call or meeting card changed |
+| `call:ringing` | `{call: {id, title, urgent, conversationId}, from: {userId, name, avatarUrl}}` | Someone calls you and you're free (or it's urgent). The incoming-call card rings for 40 s |
+| `call:stopped` | `{id}` | You answered or declined on another tab. A call that ends sends `meeting:changed` ENDED, which stops it too |
 | `reaction:updated` | `{conversationId, messageId, reactions}` | Someone reacted or removed a reaction |
 | `conversation:read` | `{conversationId, userId, lastReadAt}` | Someone read up to now (your other tabs clear their badge; others see "Seen") |
 | `leave:changed` | `{id}` | A leave you're part of was applied, decided, cancelled or adjusted (`services/LeaveService.ts`). The Leave page reloads |
+| `meeting:changed` | `{id, status?, documents?}` | A meeting you're in: an RSVP, the agenda, it went LIVE or ENDED (`services/MeetingService.ts`); `documents: true` = a document was added, read or removed (D44). Meetings pages reload; an open room leaves on ENDED |
+| `meeting:ask` | `{meetingId, ask}` | A question to Pimon in a meeting was asked or answered (`services/MeetingAskService.ts`). Private → the asker only; shared → organiser + attendees |
 | `task:changed` | `{taskId}` | A task you're part of was created, changed, finished or commented on (`services/TaskService.ts`). Task lists, the open task and Home's tasks card reload |
 | `notification:new` | `{notification}` | A new entry in your bell (someone joined, a detail to fix…), saved by `services/NotificationService.ts`. The bell updates and a toast shows it |
-| `calendar:changed` | `{action: added\|changed\|removed, entryId, title, by}` | A Skedula meeting you're on was added/changed/removed (sent to the people invited, not the organiser). The Calendar page reloads and a toast says who did what |
+| `calendar:changed` | `{action: added\|changed\|removed, entryId, title, by}` | A Skedula meeting you're on was added/changed/removed (sent to the people invited, not the organiser). The Calendar page reloads. What to tell the person arrives as a notification (`meeting.invited`, `meeting.changed`, `meeting.urgent`), so nothing is said twice |
 | `conversation:changed` | `{conversationId}` or `{teamId}` | Created, renamed, members changed, team changed. The list reloads |
 | `typing` | `{conversationId, userId, name}` | Someone is typing (expires after ~4 s) |
 | `presence:snapshot` / `presence:update` | `{userIds}` / `{userId, online}` | On connect / when someone comes or goes |
@@ -115,9 +131,7 @@ Browser → server: `typing` `{conversationId}` only.
 
 ## Not yet
 
-- @mentions, threads (replies are quotes, not threads), search inside messages, pinning.
-- Pimon in team chat (for example "@Pimon find a time for this team"). Today the **Find a time**
-  button opens Pimon with that request pre-filled.
+- @mentions of colleagues, threads (replies are quotes, not threads), search inside messages, pinning.
 - Team files as Pimon's knowledge (RAG over files shared in a channel). That comes with
   documents in phase 4, using the same visibility rules.
 - Push notifications outside the browser, and email digests.

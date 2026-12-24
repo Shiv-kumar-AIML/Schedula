@@ -223,7 +223,7 @@ The onboarding design (`claude.ai` artifact "Skedula onboarding design") is buil
   sub-departments), leave year, weekend, and an HR person. Home shows a reminder to owners,
   admins and HR until the steps are done.
 - **People** `/app/people`: Directory (status, joining countdown, link actions), Org chart (the
-  reporting tree), and a link to Settings → People & roles (roles and plain invites; owner and admin, D39). **Add employee** creates the
+  reporting tree), and a link to Settings → Roles & access (roles and plain invites; owner and admin, D39). **Add employee** creates the
   record and the joining link, with a preview of what the new person will see.
 - **Joining link** `/invite/:token`: greets them by name with role, manager, teams and start
   date. Sign-in with the work account; any other account is refused.
@@ -260,7 +260,7 @@ and everyone opens it, signs in with their work account and fills in their own j
   link.
 - **HR.** People has a **Join link** button: an optional name, how long it works (1–3 days — never
   longer, so a link in a group stops working soon after the batch joins) and an optional cap.
-  Everyone joins as a member; HR raises roles later in Settings → People & roles. HR copies the link plus a ready-made group message, and can see and stop open links
+  Everyone joins as a member; HR raises roles later in Settings → Roles & access. HR copies the link plus a ready-made group message, and can see and stop open links
   (with joined and to-review counts). The directory adds a **Needs review** filter and badge, and a
   **Review** dialog to correct the details and then Save and confirm (`POST /employees/:id/review`).
   After that, only HR changes job details. The same dialog is the general **Edit** for any

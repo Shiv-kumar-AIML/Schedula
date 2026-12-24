@@ -229,7 +229,7 @@ const nameOf = (p: { firstName: string; lastName: string | null }) => [p.firstNa
 
 const companyOf = async (organizationId: string) => {
   const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { timezone: true, leaveYearStartMonth: true, weekendDays: true } });
-  if (!org) throw new LeaveError(404, 'Workspace not found');
+  if (!org) throw new LeaveError(404, 'Company not found');
   return { ...org, today: todayIn(org.timezone) };
 };
 

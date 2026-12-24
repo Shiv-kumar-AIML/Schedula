@@ -146,7 +146,8 @@ that conversation (team channel = team member), else 404.
 | POST | `/chat/conversations/{id}/members` | group member | ✅: add people to a group |
 | POST | `/chat/conversations/{id}/leave` | group member | ✅ |
 | GET | `/chat/conversations/{id}/messages?before&limit` | member | ✅: oldest first, pages of ≤100 |
-| POST | `/chat/conversations/{id}/messages` | member | ✅: `{body?, attachmentIds?, replyToId?, clientId?}` |
+| POST | `/chat/conversations/{id}/messages` | member | ✅: `{body?, attachmentIds?, replyToId?, clientId?}`. "@Pimon" in the body, or replying to Pimon, also posts Pimon's answer as its own message (D47) |
+| POST | `/chat/conversations/{id}/call` | member | ✅: `{title?, urgent?}` → 201 `{call: {meetingId, title, created, ringing[], notRung[]}}`, or 200 when a call was already going (D46). 503 `VIDEO_OFF` |
 | POST | `/chat/conversations/{id}/read` | member | ✅: mark read up to now |
 | GET | `/chat/conversations/{id}/files` | member | ✅: shared files, newest first |
 | POST | `/chat/conversations/{id}/attachments` | member | ✅: multipart `file`, ≤25 MB, type detected from content (415 otherwise) |
@@ -163,9 +164,10 @@ Realtime: Socket.IO on the API's own port (`/socket.io/`), cookie-authenticated,
 |---|---|---|---|
 | GET | `/calendar/me` | any | ✅: your connection `{status: connected\|not_connected\|reconnect, provider, email}`, working hours and timezone |
 | GET | `/calendar/events?from=&to=` | any (**yourself only**) | ✅: your own events for the Calendar view (≤42 days, your timezone) → `{status, provider, timeZone, range, events[{id, title, allDay, start, end, location, joinUrl, webUrl, tentative}]}`. Timed = UTC ISO; all-day = YYYY-MM-DD, end exclusive. Declined/cancelled left out; links https only. Takes no user id |
-| POST | `/calendar/entries` | any | ✅: add to Skedula's calendar `{kind: MEETING\|BUSY, title, notes?, location?, allDay, date, endDate? (all-day, ≤31 days), start?, end? (timed, "HH:MM" in your timezone), attendeeIds? (MEETING only, members)}` → 201 `{event}`. Pushes `calendar:changed` to the people invited |
-| PUT | `/calendar/entries/{id}` | the person who added it | ✅: same body, replaces it (attendees too). A guest → 403; not yours to see → 404 |
+| POST | `/calendar/entries` | any | ✅: add to Skedula's calendar `{kind: MEETING\|BUSY, title, notes?, location?, allDay, date, endDate? (all-day, ≤31 days), start?, end? (timed, "HH:MM" in your timezone), attendeeIds? (MEETING only, members)}` → 201 `{event}`. Pushes `calendar:changed` to the people invited. `urgent?` books over other plans; otherwise 409 `{code: CONFLICT, message, conflicts[], suggestions[], timeZone}` until every clash is in `acceptedConflicts?` (D45). `chatConversationId?` leaves its card in that chat |
+| PUT | `/calendar/entries/{id}` | the person who added it | ✅: same body, replaces it (attendees too), with the same 409. A guest → 403; not yours to see → 404 |
 | DELETE | `/calendar/entries/{id}` | the person who added it | ✅: 204. Tells the people invited |
+| POST | `/calendar/conflicts` | any | ✅: `{date, start, end, attendeeIds ≤50, excludeId?}` → `{timeZone, people[{userId, name, isYou, state: free\|busy\|away\|outside_hours, busy[], awayReason, calendarKnown}], suggestions[]}`. Times only, never titles (D45) |
 | PUT | `/calendar/working-hours` | any (yourself) | ✅: `{days[0-6], start "HH:MM", end "HH:MM", timeZone?}`. Day at least 60 minutes. IANA timezone |
 | POST | `/calendar/availability` | any (only colleagues in the workspace) | ✅: `{userIds ≤20, from, to}` (YYYY-MM-DD, ≤14 days) → per person `status`, working hours, timezone and busy intervals (`null` when unknown). A non-member id → 400 |
 | POST | `/calendar/slots` | any | ✅: `{attendeeIds, optionalIds?, durationMin 15–480, from, to}`. You are always a required attendee → `{timeZone, range, slots[{start, end, reason, backToBack}], unknown[{userId, name, status}], closest}` (top 3, ≥60 min apart) |
@@ -175,22 +177,38 @@ per 10 minutes). Unknown calendars never block a slot; they are listed in `unkno
 
 ## Meetings
 
+A meeting is a Skedula calendar entry of kind MEETING (made with `POST /calendar/entries`, changed
+with `PUT`/`DELETE /calendar/entries/{id}`). Only its organiser and attendees see it; anything else
+is 404 (`docs/07`, D42).
+
 | Method | Path | Who | Status |
 |---|---|---|---|
-| GET | `/meetings?from&to` | any (own meetings) | 🔜 P3 |
-| POST | `/meetings` | any member | 🔜 P3: creates the calendar event + invites. Requires an `Idempotency-Key`. From Pimon, only via an approval |
-| GET | `/meetings/{id}` | attendee | 🔜 P3 |
-| PATCH | `/meetings/{id}` | organiser | 🔜 P3: reschedule or edit |
-| DELETE | `/meetings/{id}` | organiser | 🔜 P3: cancel and notify |
-| POST | `/meetings/{id}/room-token` | attendee | 🔜 P5: LiveKit token |
-| GET | `/meetings/{id}/messages` | attendee | 🔜 P5: shared chat + own private thread |
+| GET | `/meetings?when=upcoming\|past` | any (own meetings) | ✅ Upcoming: not over yet, soonest first (LIVE included). Past: latest first |
+| GET | `/meetings/{id}` | organiser, attendee | ✅ Time, people with their RSVP, agenda, notes, `conversationId` (made on first open), `canJoin`, `joinBlockedReason` |
+| POST | `/meetings/{id}/rsvp` | attendee | ✅ `{response: ACCEPTED\|DECLINED}`; the organiser is told (`meeting.rsvp`). The organiser gets 400 |
+| PUT | `/meetings/{id}/agenda` | organiser | ✅ `{agenda}` (≤ 4000, empty clears) |
+| POST | `/meetings/{id}/join` | organiser, attendee | ✅ LiveKit ticket `{url, token, room, identity, conversationId, title}` (10 min to connect, this room only; the API creates the room). 503 `VIDEO_DOWN` if LiveKit doesn't answer. 409 `NOT_OPEN` before 15 min ahead / after it ended; 503 `VIDEO_OFF` without LiveKit. First one in → LIVE, others told (`meeting.started`). Calendar rate limit |
+| POST | `/meetings/{id}/ring` | organiser, attendee | ✅ Rings people who haven't joined (only free ones unless urgent) → `{ringing[], notRung[]}`. 409 `NOT_OPEN` (D46) |
+| POST | `/meetings/{id}/end` | organiser | ✅ ENDED for everyone, the room is closed |
+| POST | `/meetings/{id}/guests` | organiser | ✅ `{name, email?}` → `{guest, link}` — the link is shown once (D43). 409 when the meeting is over, max 20 |
+| DELETE | `/meetings/{id}/guests/{guestId}` | organiser | ✅ The link stops; the guest is taken out of the room |
+| GET | `/meetings/{id}/documents` | organiser, attendee | ✅ `{documents: [{id, fileName, status: PROCESSING\|READY\|FAILED, failureReason, pageCount, chunkCount, uploadedBy, canRemove}]}` (D44) |
+| POST | `/meetings/{id}/documents` | organiser, attendee | ✅ multipart `file` (PDF/DOCX/PPTX/TXT/MD/CSV by bytes, ≤ 20 MB, 20 per meeting) → 201 `{document}` PROCESSING; read in the background. 415 type, 413 size, 409 ended. Upload rate limit |
+| GET | `/meetings/{id}/documents/{docId}/file` | organiser, attendee | ✅ The file, always as an attachment; access re-checked |
+| DELETE | `/meetings/{id}/documents/{docId}` | uploader, organiser | ✅ 204; Pimon stops using it at once |
+| GET | `/meetings/{id}/asks` | organiser, attendee | ✅ Shared questions + your own private ones (latest 50) with `answer` and cited `sources` |
+| POST | `/meetings/{id}/asks` | organiser, attendee | ✅ `{question ≤ 500, shared?}` → 202 `{ask}` PENDING (answered in the background, pushed `meeting:ask`); 200 `{duplicate: true}` for the same shared question within 30 s; 409 `BUSY`, 429 `FULL`. Pimon rate limit |
+| POST | `/api/livekit/webhook` | LiveKit (signed) | ✅ `room_finished` → ENDED. Outside `/api/app`: no session; the JWT signature and body hash are checked |
 
 ## Guests
 
+Public — no session; the token in the path is the only key, to one meeting's room (D43). Per-IP
+rate limit (`guestLimiter`).
+
 | Method | Path | Who | Status |
 |---|---|---|---|
-| GET | `/guest/{token}` | guest link | 🔜 P5: meeting title and time, then join |
-| POST | `/guest/{token}/join` | guest link | 🔜 P5: display name → guest session + room token |
+| GET | `/guest/{token}` | guest link | ✅ `{guestName, title, start, end, organizer, company, status, canJoin}`. 404 unknown/removed, 410 ended |
+| POST | `/guest/{token}/join` | guest link | ✅ LiveKit ticket as `guest:<id>` / "<name> (guest)", no data channel. 409 `WAITING` until a member has it LIVE |
 
 ## Documents
 

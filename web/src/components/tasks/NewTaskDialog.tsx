@@ -98,7 +98,7 @@ export default function NewTaskDialog({ onOpenChange, onCreated, defaultAssignee
             {errors.assignee ? (
               <p className="text-xs text-destructive">{errors.assignee}</p>
             ) : (
-              onlyYou && <p className="text-xs text-muted-foreground">You can give tasks to your direct reports and the teams you lead. Right now that’s just you.</p>
+              onlyYou && <p className="text-xs text-muted-foreground">This task is for you. Managers and team leads can give tasks to others.</p>
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

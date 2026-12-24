@@ -67,6 +67,10 @@ model Organization {
   userPreferences        UserPreference[]
   calendarEntries        CalendarEntry[]
   calendarEntryAttendees CalendarEntryAttendee[]
+  meetingGuests          MeetingGuest[]
+  meetingDocuments       MeetingDocument[]
+  meetingDocumentChunks  MeetingDocumentChunk[]
+  meetingAsks            MeetingAsk[]
   ApprovalRequest        ApprovalRequest[]
 
   departments            Department[]
@@ -139,6 +143,10 @@ model OrganizationMembership {
   policyAcknowledgements PolicyAcknowledgement[]
   notifications          Notification[]
   notificationPrefs      NotificationPreference[]
+
+  meetingGuestsInvited  MeetingGuest[]    @relation("MeetingGuestInviter")
+  meetingDocumentsAdded MeetingDocument[] @relation("MeetingDocumentUploader")
+  meetingAsks           MeetingAsk[]      @relation("MeetingAsker")
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -327,6 +335,7 @@ enum ConversationKind {
   TEAM // the team's channel — who's in it comes from TeamMembership, live
   DIRECT // two people
   GROUP // a named group of people
+  MEETING // a meeting's chat (D42): its people come from the meeting, kept in sync by MeetingService
 }
 
 model Conversation {
@@ -352,7 +361,12 @@ model Conversation {
   members      ConversationMember[]
   messages     Message[]
   attachments  MessageAttachment[]
+  meeting      CalendarEntry?
+  // Calls started from this chat (D46), and each person's Pimon thread behind "@Pimon" here (D47).
+  calls        CalendarEntry[]      @relation("CallsFromChat")
+  pimonThreads AiConversation[]
 
+  @@unique([organizationId, id])
   @@unique([organizationId, directKey])
   @@index([organizationId, lastMessageAt])
 }
@@ -375,28 +389,54 @@ model ConversationMember {
   @@index([userId])
 }
 
+enum MessageKind {
+  TEXT
+  PIMON // Pimon's reply to someone's "@Pimon …" (D47)
+  CALL // a call or meeting started from this chat (D46): a card to join or open it
+}
+
+enum PimonReplyStatus {
+  PENDING
+  ANSWERED
+  FAILED
+}
+
 model Message {
-  id             String    @id @default(uuid())
+  id             String            @id @default(uuid())
   organizationId String
   conversationId String
+  // PIMON: the person who asked. CALL: the person who started it.
   authorId       String
+  kind           MessageKind       @default(TEXT)
   body           String
   replyToId      String?
+  // PIMON only: is the answer still being written, the sources it cites (same shape as
+  // MeetingAsk.sources) and the change it proposed, if any (only the asker can confirm it).
+  pimonStatus    PimonReplyStatus?
+  sources        Json              @default("[]")
+  approvalId     String?
+  // CALL only: the meeting this card is about (null once that meeting is removed).
+  meetingId      String?
   editedAt       DateTime?
   // Soft delete: the row stays so replies and ordering hold; body and files are removed.
   deletedAt      DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   author       User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
   replyTo      Message?            @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
   replies      Message[]           @relation("MessageReplies")
+  approval     ApprovalRequest?    @relation(fields: [organizationId, approvalId], references: [organizationId, id], onDelete: NoAction)
+  meeting      CalendarEntry?      @relation("MeetingCards", fields: [organizationId, meetingId], references: [organizationId, id], onDelete: NoAction)
   attachments  MessageAttachment[]
   reactions    MessageReaction[]
 
   @@index([conversationId, createdAt])
   @@index([organizationId, createdAt])
+  @@index([organizationId, meetingId])
+  @@index([organizationId, approvalId])
+  @@index([organizationId, kind, pimonStatus])
 }
 
 // A file shared in a conversation. Uploaded first (messageId null), then attached when the
@@ -440,21 +480,26 @@ model MessageReaction {
 // ─── Pimon (read/written by ai-service) ─────────────────────────────────────
 
 model AiConversation {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String   @map("organization_id")
-  userId         String   @map("user_id")
-  title          String?
-  status         String   @default("active")
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String   @map("organization_id")
+  userId             String   @map("user_id")
+  title              String?
+  // Set for the thread behind "@Pimon" in a team chat (D47): one per chat and person, not
+  // listed in that person's own Pimon history.
+  chatConversationId String?  @map("chat_conversation_id")
+  status             String   @default("active")
   // Pimon's working memory for the active workflow. Never business data — that is
   // always re-read from the API through tools.
-  state          Json?
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+  state              Json?
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chat         Conversation? @relation(fields: [organizationId, chatConversationId], references: [organizationId, id], onDelete: Cascade)
   messages     AiMessage[]
 
+  @@unique([chatConversationId, userId])
   @@index([organizationId, userId, updatedAt])
   @@map("ai_conversations")
 }
@@ -489,40 +534,78 @@ enum CalendarEntryKind {
   BUSY
 }
 
+// A meeting's video room: SCHEDULED until the first person joins, LIVE while the room is open,
+// ENDED when the organiser ends it or the last person leaves (LiveKit's room_finished webhook).
+enum MeetingStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
+enum RsvpResponse {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model CalendarEntry {
-  id             String            @id @default(uuid())
-  organizationId String
-  createdById    String
-  kind           CalendarEntryKind
-  title          String
-  notes          String?
-  location       String?
-  allDay         Boolean           @default(false)
+  id                   String            @id @default(uuid())
+  organizationId       String
+  createdById          String
+  kind                 CalendarEntryKind
+  title                String
+  notes                String?
+  location             String?
+  allDay               Boolean           @default(false)
   // The instants it covers (all-day: local midnights in the creator's timezone), used for
   // busy times and range queries.
-  startAt        DateTime
-  endAt          DateTime
+  startAt              DateTime
+  endAt                DateTime
   // All-day only: floating days, "YYYY-MM-DD", end exclusive — the same days in every timezone.
-  startDate      String?
-  endDate        String?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  startDate            String?
+  endDate              String?
+  // Meetings (kind MEETING, D42): the agenda, where the video room is in its life, and the
+  // meeting's chat (made the first time someone opens it).
+  agenda               String?
+  meetingStatus        MeetingStatus     @default(SCHEDULED)
+  startedAt            DateTime?
+  endedAt              DateTime?
+  conversationId       String?           @unique
+  // Urgent (D45): booked over people's other plans, and it reaches everyone in it.
+  urgent               Boolean           @default(false)
+  // A call started now (D46), not planned ahead: it ends when its room empties. If it was
+  // started from a chat, that chat is also the call's chat.
+  instant              Boolean           @default(false)
+  sourceConversationId String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
 
-  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy    User                    @relation("CalendarEntryCreator", fields: [createdById], references: [id], onDelete: Cascade)
-  attendees    CalendarEntryAttendee[]
+  organization       Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy          User                    @relation("CalendarEntryCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  attendees          CalendarEntryAttendee[]
+  guests             MeetingGuest[]
+  documents          MeetingDocument[]
+  asks               MeetingAsk[]
+  conversation       Conversation?           @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  sourceConversation Conversation?           @relation("CallsFromChat", fields: [organizationId, sourceConversationId], references: [organizationId, id], onDelete: NoAction)
+  cards              Message[]               @relation("MeetingCards")
 
+  @@unique([organizationId, id])
   @@index([organizationId, startAt])
   @@index([organizationId, createdById, startAt])
+  @@index([organizationId, sourceConversationId, meetingStatus])
 }
 
 model CalendarEntryAttendee {
-  id             String   @id @default(uuid())
+  id             String       @id @default(uuid())
   organizationId String
   entryId        String
   userId         String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  // Meetings: the invitee's answer (D42).
+  response       RsvpResponse @default(PENDING)
+  respondedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   entry        CalendarEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
@@ -530,6 +613,117 @@ model CalendarEntryAttendee {
 
   @@unique([entryId, userId])
   @@index([organizationId, userId])
+}
+
+// Someone outside the company invited to one meeting's video room (D43). The organiser names
+// them; the link they get is `/join/<token>` and only its sha256 is stored. It works while the
+// meeting isn't over and the guest isn't removed, and only once a member has started the meeting.
+// A guest is never a user or a member: no chat, no workspace, nothing else.
+model MeetingGuest {
+  id             String    @id @default(uuid())
+  organizationId String
+  entryId        String
+  name           String
+  email          String?
+  tokenHash      String    @unique
+  invitedById    String
+  revokedAt      DateTime?
+  lastJoinedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entry        CalendarEntry          @relation(fields: [organizationId, entryId], references: [organizationId, id], onDelete: Cascade)
+  invitedBy    OrganizationMembership @relation("MeetingGuestInviter", fields: [organizationId, invitedById], references: [organizationId, userId], onDelete: NoAction)
+
+  @@index([organizationId, entryId])
+}
+
+// Files attached to a meeting (D44, docs/08). Pimon answers questions in the meeting from them.
+// The file itself is in StorageService; its text is in MeetingDocumentChunk. Only the meeting's
+// organiser and attendees can see one — never guests.
+enum MeetingDocumentStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+model MeetingDocument {
+  id             String                @id @default(uuid())
+  organizationId String
+  entryId        String
+  uploadedById   String
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  storageKey     String                @unique
+  status         MeetingDocumentStatus @default(PROCESSING)
+  failureReason  String?
+  pageCount      Int?
+  chunkCount     Int                   @default(0)
+  // Which embedding model made the chunks' vectors (null = keyword search only).
+  embeddingModel String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entry        CalendarEntry          @relation(fields: [organizationId, entryId], references: [organizationId, id], onDelete: Cascade)
+  uploadedBy   OrganizationMembership @relation("MeetingDocumentUploader", fields: [organizationId, uploadedById], references: [organizationId, userId], onDelete: NoAction)
+  chunks       MeetingDocumentChunk[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, entryId])
+}
+
+// One passage of a document's text, with its page. Searched by PostgreSQL full-text (an
+// expression GIN index, in the migration) and, when an embedding model is set, by vector.
+model MeetingDocumentChunk {
+  id             String   @id @default(uuid())
+  organizationId String
+  documentId     String
+  ordinal        Int
+  page           Int?
+  text           String
+  embedding      Float[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  document     MeetingDocument @relation(fields: [organizationId, documentId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([documentId, ordinal])
+  @@index([organizationId, documentId])
+}
+
+// A question someone asked Pimon in a meeting (D44). Private = only the asker sees it; shared =
+// everyone in the meeting (organiser + attendees). The answer cites its sources.
+enum MeetingAskStatus {
+  PENDING
+  ANSWERED
+  FAILED
+}
+
+model MeetingAsk {
+  id             String           @id @default(uuid())
+  organizationId String
+  entryId        String
+  askerId        String
+  question       String
+  shared         Boolean          @default(false)
+  status         MeetingAskStatus @default(PENDING)
+  answer         String?
+  // [{ n, kind: document|meeting|chat, documentId?, fileName?, page?, quote }]
+  sources        Json             @default("[]")
+  model          String?
+  answeredAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entry        CalendarEntry          @relation(fields: [organizationId, entryId], references: [organizationId, id], onDelete: Cascade)
+  asker        OrganizationMembership @relation("MeetingAsker", fields: [organizationId, askerId], references: [organizationId, userId], onDelete: NoAction)
+
+  @@index([organizationId, entryId, createdAt])
 }
 
 // Something Pimon proposed that changes data (a CHANGE tool, docs/06 "Approval flow"). It holds
@@ -568,7 +762,10 @@ model ApprovalRequest {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   requester    User         @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  // The chat message that shows it, when it was proposed from a team chat (D47).
+  chatMessages Message[]
 
+  @@unique([organizationId, id])
   @@index([organizationId, requesterId, conversationId])
   @@index([organizationId, status, expiresAt])
 }

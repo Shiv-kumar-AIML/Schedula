@@ -41,7 +41,7 @@ const taskCreate: ActionDef<CreateOk> = {
     const parsed = createTaskSchema.safeParse(payload);
     if (!parsed.success) return fail(firstIssue(parsed.error));
     const actor = await actorFor(organizationId, userId);
-    if (!actor) return fail('You are no longer in this workspace.');
+    if (!actor) return fail('You are no longer in this company.');
     let assignee: string;
     try {
       assignee = await checkAssignment(actor, parsed.data.assigneeUserId, parsed.data.teamId);
@@ -83,7 +83,7 @@ const taskStatus: ActionDef<StatusOk> = {
     const parsed = statusPayload.safeParse(payload);
     if (!parsed.success) return fail(firstIssue(parsed.error));
     const actor = await actorFor(organizationId, userId);
-    if (!actor) return fail('You are no longer in this workspace.');
+    if (!actor) return fail('You are no longer in this company.');
     const found = await getTask(actor, parsed.data.taskId);
     if (!found) return fail('That task isn’t one you can see.');
     const { task } = found;

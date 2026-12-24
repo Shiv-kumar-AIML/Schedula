@@ -10,7 +10,10 @@ import { EMOJI_PALETTE, QUICK_REACTIONS, firstName, fullTimestamp, isEmojiOnly, 
 import { useChatStore } from '@/store/useChatStore'
 import type { ChatMessage, Reaction } from '@/types/chat'
 import { PersonAvatar } from './ChatAvatar'
+import LazyOrb from '@/components/pimon/orb/LazyOrb'
+import CallCard from './CallCard'
 import MessageBody from './MessageBody'
+import PimonBubble from './PimonBubble'
 import Attachments from './Attachments'
 
 export function EmojiGrid({ onPick, className }: { onPick: (emoji: string) => void; className?: string }) {
@@ -82,6 +85,10 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
   const editor = useRef<HTMLTextAreaElement>(null)
   const pending = message.status === 'sending'
   const failed = message.status === 'failed'
+  const fromPimon = message.kind === 'PIMON'
+  // Pimon's replies and call cards have their own look; once deleted they read like any message.
+  const special = message.kind !== 'TEXT' && !message.deleted
+  const canDelete = message.author.userId === myId || canModerate
 
   useEffect(() => {
     if (!editing) return
@@ -125,7 +132,8 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
   }
 
   const confirmDelete = async () => {
-    if (!window.confirm(mine ? 'Delete this message for everyone?' : `Delete ${message.author.name}’s message for everyone?`)) return
+    const what = fromPimon ? 'Pimon’s reply' : mine ? 'this message' : `${message.author.name}’s message`
+    if (!window.confirm(`Delete ${what} for everyone?`)) return
     try {
       await remove(message)
     } catch (err) {
@@ -138,12 +146,12 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
     toast.success('Copied')
   }
 
-  const showToolbar = !message.deleted && !pending && !failed && !editing
+  const showToolbar = !message.deleted && !pending && !failed && !editing && message.pimon?.status !== 'PENDING'
 
   const emojiOnly = !message.deleted && !message.replyTo && isEmojiOnly(message.body)
   const hasBubble = editing || message.deleted || !!message.body || !!message.replyTo
   const meta = (
-    <span className={cn('flex items-center justify-end gap-1 text-[10px] tabular-nums', mine ? 'text-primary-foreground/75' : 'text-muted-foreground')}>
+    <span className={cn('flex items-center justify-end gap-1 text-2xs tabular-nums', mine ? 'text-primary-foreground/75' : 'text-muted-foreground')}>
       {message.editedAt && !message.deleted && <span>edited ·</span>}
       <time dateTime={message.createdAt} title={fullTimestamp(message.createdAt)}>
         {timeOfDay(message.createdAt)}
@@ -163,13 +171,25 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
       )}
     >
       {/* Others: their face at the top of each run of messages. Yours: none — they're on the right. */}
-      {!mine && <div className="w-8 shrink-0">{!continued && <PersonAvatar person={message.author} size="sm" className="mt-5" />}</div>}
+      {!mine && (
+        <div className="w-8 shrink-0">
+          {!continued && (fromPimon ? <LazyOrb still className="mt-4 size-8" /> : <PersonAvatar person={message.author} size="sm" className="mt-5" />)}
+        </div>
+      )}
 
       <div className={cn('group/msg relative flex min-w-0 max-w-[min(80%,38rem)] flex-col sm:max-w-[min(72%,38rem)]', mine ? 'items-end' : 'items-start')}>
-        {!continued && !mine && showNames && <span className="mb-1 ml-1 text-xs font-bold text-brand-text">{message.author.name}</span>}
-        {!continued && !mine && !showNames && <span className="mb-1 h-4" />}
+        {!continued && !mine && (showNames || fromPimon) && (
+          <span className={cn('mb-1 ml-1 text-xs font-bold', fromPimon ? 'text-pimon-gradient' : 'text-brand-text')}>{fromPimon ? 'Pimon' : message.author.name}</span>
+        )}
+        {!continued && !mine && !showNames && !fromPimon && <span className="mb-1 h-4" />}
 
-        {editing ? (
+        {special ? (
+          fromPimon ? (
+            <PimonBubble message={message} onJumpTo={onJumpTo} />
+          ) : (
+            <CallCard message={message} mine={mine} />
+          )
+        ) : editing ? (
           <div className="w-[min(38rem,80vw)]">
             <textarea
               ref={editor}
@@ -179,7 +199,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
               rows={1}
               maxLength={4000}
               aria-label="Edit message"
-              className="w-full resize-none rounded-2xl border border-brand bg-card px-3.5 py-2.5 text-[15px] outline-none"
+              className="w-full resize-none rounded-2xl border border-brand bg-card px-3.5 py-2.5 text-sm outline-none"
             />
             <div className="mt-1.5 flex items-center justify-end gap-2 text-xs text-muted-foreground">
               <span className="hidden sm:inline">Enter to save · Esc to cancel</span>
@@ -266,7 +286,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
           </div>
         )}
 
-        {seenLabel && <p className="mt-1 px-1 text-[11px] text-muted-foreground">{seenLabel}</p>}
+        {seenLabel && <p className="mt-1 px-1 text-2xs text-muted-foreground">{seenLabel}</p>}
 
         {showToolbar && (
           <div
@@ -303,7 +323,7 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
             <Button variant="ghost" size="icon-sm" aria-label="Reply" onClick={() => onReply(message)}>
               <CornerUpLeft />
             </Button>
-            {mine && message.body && (
+            {mine && !special && message.body && (
               <Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={() => onEdit(message)}>
                 <Pencil />
               </Button>
@@ -316,17 +336,17 @@ function MessageItem({ message, continued, mine, showNames, canModerate, editing
                 <DropdownMenuItem onClick={() => onReply(message)}>
                   <CornerUpLeft /> Reply
                 </DropdownMenuItem>
-                {message.body && (
+                {message.body && message.kind !== 'CALL' && (
                   <DropdownMenuItem onClick={copy}>
                     <Copy /> Copy text
                   </DropdownMenuItem>
                 )}
-                {mine && message.body && (
+                {mine && !special && message.body && (
                   <DropdownMenuItem onClick={() => onEdit(message)}>
                     <Pencil /> Edit
                   </DropdownMenuItem>
                 )}
-                {(mine || canModerate) && (
+                {canDelete && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={confirmDelete}>

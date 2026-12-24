@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Check, History, Layers, MessageSquarePlus, MoreHorizontal, Pencil, ShieldCheck, Sparkles, Trash2, UserRoundSearch, Users, X, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CalendarSearch, Check, CheckSquare, History, MessageSquarePlus, MoreHorizontal, Pencil, ShieldCheck, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePimonStore } from '@/store/usePimonStore'
@@ -19,13 +19,12 @@ import PimonHistory, { DeleteConversationDialog, conversationTitleOf } from '@/c
 import LazyOrb from '@/components/pimon/orb/LazyOrb'
 import type { PimonMood } from '@/components/pimon/orb/moods'
 
-// Starters only for what Pimon can really do today (teams and people). Scheduling comes with
-// calendar connections (docs/11_ROADMAP.md, phase 2).
+// Starters only for what Pimon can really do today.
 const STARTERS: { title: string; prompt: string; icon: LucideIcon; tile: string }[] = [
-  { title: 'Your team', prompt: 'Who is on my team?', icon: Users, tile: 'tile-1' },
-  { title: 'Your teams', prompt: 'Which teams am I on?', icon: Layers, tile: 'tile-2' },
-  { title: 'Team leads', prompt: 'Who leads my teams?', icon: UserRoundSearch, tile: 'tile-3' },
-  { title: 'What Pimon can do', prompt: 'What can you do for me today?', icon: Sparkles, tile: 'tile-4' },
+  { title: 'Find a time', prompt: 'Find 30 minutes for my team this week', icon: CalendarSearch, tile: 'tile-1' },
+  { title: 'My day', prompt: 'What’s on my calendar today?', icon: CalendarDays, tile: 'tile-2' },
+  { title: 'My tasks', prompt: 'What tasks do I have?', icon: CheckSquare, tile: 'tile-3' },
+  { title: 'My team', prompt: 'Who is on my team?', icon: Users, tile: 'tile-4' },
 ]
 
 // Sized by the window's HEIGHT as well as its width: on a short laptop screen the orb shrinks and
@@ -39,7 +38,7 @@ function Welcome({ name, mood, onPick }: { name: string; mood: PimonMood; onPick
         <p className="-mt-1 text-sm font-semibold text-brand-text">Hi {name} 👋</p>
         <h1 className={cn('mt-1 text-3xl md:text-4xl', '[@media(max-height:760px)]:text-2xl [@media(max-height:760px)]:md:text-3xl')}>What can Pimon do for you?</h1>
         <p className={cn('mt-2 max-w-md text-muted-foreground', '[@media(max-height:760px)]:mt-1 [@media(max-height:760px)]:text-sm')}>
-          Ask about your teams and colleagues in plain words. Booking meetings with real calendars is coming next.
+          Say it in plain words. Pimon checks calendars, books meetings, starts calls and gives tasks.
         </p>
         <div className={cn('mt-7 grid w-full grid-cols-2 gap-3 text-left sm:gap-4', '[@media(max-height:760px)]:mt-4 [@media(max-height:760px)]:gap-3')}>
           {STARTERS.map((s) => (
@@ -97,7 +96,7 @@ function ConversationTitle({ conversation, onDelete }: { conversation: PimonConv
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
-      <p className="truncate font-heading text-[15px] font-bold" title={conversationTitleOf(conversation)}>
+      <p className="truncate font-heading text-sm font-bold" title={conversationTitleOf(conversation)}>
         {conversationTitleOf(conversation)}
       </p>
       <DropdownMenu>
@@ -177,7 +176,7 @@ export default function Pimon() {
           {active ? (
             <ConversationTitle key={active.id} conversation={active} onDelete={() => setConfirming(active)} />
           ) : (
-            <p className="min-w-0 flex-1 truncate font-heading text-[15px] font-bold">New conversation</p>
+            <p className="min-w-0 flex-1 truncate font-heading text-sm font-bold">New conversation</p>
           )}
           <span className="hidden items-center gap-2 text-xs font-semibold text-muted-foreground sm:flex" aria-live="polite">
             <PimonMark className={cn('size-4', sending && 'animate-pulse')} />
@@ -186,7 +185,7 @@ export default function Pimon() {
           {/* History stays out of the way until asked for. */}
           <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)} aria-label="Conversation history" title="Conversation history">
             <History /> <span className="hidden sm:inline">History</span>
-            {conversations.length > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] font-bold text-muted-foreground tabular-nums">{conversations.length}</span>}
+            {conversations.length > 0 && <span className="rounded-full bg-muted px-1.5 text-2xs font-bold text-muted-foreground tabular-nums">{conversations.length}</span>}
           </Button>
           {active && (
             <Button size="sm" onClick={() => openConversation(null)}>
@@ -226,9 +225,9 @@ export default function Pimon() {
         )}
 
         <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3 md:px-6">
-          <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={sending} autoFocus placeholder="Ask Pimon anything about your team…" />
-          <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-mint" /> Pimon only sees what you can see, and asks before it changes anything.
+          <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={sending} autoFocus placeholder="Ask Pimon anything…" />
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-2xs text-muted-foreground">
+            <ShieldCheck className="size-3.5 text-mint" /> Pimon always asks before it changes anything.
           </p>
         </div>
       </section>

@@ -53,7 +53,7 @@ export const authenticateUser = async (req: Request, res: Response, next: NextFu
       if (!payload) return res.status(401).json({ message: 'Unauthorized' });
       if (!payload.org) {
         // Signed in but no workspace yet — the web app sends them to onboarding.
-        return res.status(403).json({ message: 'Create or join a workspace first.', code: 'NO_WORKSPACE' });
+        return res.status(403).json({ message: 'Set up or join a company first.', code: 'NO_WORKSPACE' });
       }
       userId = payload.sub;
       organizationId = payload.org;

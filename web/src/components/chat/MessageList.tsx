@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { dayLabel, firstName, isSameDay } from '@/lib/chatFormat'
+import { dayLabel, firstName, isFromMe, isSameDay } from '@/lib/chatFormat'
 import { useChatStore } from '@/store/useChatStore'
 import type { ChatMessage, ConversationMember, ConversationSummary } from '@/types/chat'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -12,6 +12,9 @@ const NEAR_BOTTOM_PX = 140
 
 const continues = (prev: ChatMessage | undefined, message: ChatMessage) =>
   !!prev &&
+  // Pimon's replies and call cards stand on their own, never folded into a person's run.
+  prev.kind === 'TEXT' &&
+  message.kind === 'TEXT' &&
   prev.author.userId === message.author.userId &&
   !message.replyTo &&
   isSameDay(prev.createdAt, message.createdAt) &&
@@ -31,7 +34,7 @@ function NewMessagesDivider() {
   return (
     <div className="relative my-3 flex items-center" role="separator" aria-label="New messages">
       <span className="h-px flex-1 bg-gradient-to-r from-transparent via-brand/70 to-brand" />
-      <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">New</span>
+      <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-2xs font-semibold text-primary-foreground">New</span>
     </div>
   )
 }
@@ -70,6 +73,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
   const loadOlder = useChatStore((s) => s.loadOlder)
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
+  const lastTop = useRef(0)
   const [showJump, setShowJump] = useState(false)
   const [newBelow, setNewBelow] = useState(0)
   const [highlightId, setHighlightId] = useState<string | null>(null)
@@ -92,6 +96,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
     landed.current = conversation.id
     const divider = firstUnreadId ? document.getElementById(`message-${firstUnreadId}`) : null
     if (divider && scroller.current) {
+      atBottom.current = false // unless it's near the end: the scroll event says so
       scroller.current.scrollTop = Math.max(0, divider.offsetTop - 120)
     } else scrollToBottom(false)
   }, [thread?.loaded, conversation.id, firstUnreadId, scrollToBottom])
@@ -110,7 +115,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
     } else if (lastId !== prevLast.current && prevLast.current) {
       // Something new at the bottom: follow it if you were there or it's yours.
       const last = messages.at(-1)
-      if (atBottom.current || last?.author.userId === myId) scrollToBottom(true)
+      if (atBottom.current || (last && isFromMe(last, myId))) scrollToBottom(true)
       else setNewBelow((n) => n + 1)
     }
     prevHeight.current = el.scrollHeight
@@ -118,7 +123,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
     prevLast.current = lastId
   }, [firstId, lastId, messages, myId, scrollToBottom])
 
-  // Images load after layout: stay pinned to the bottom while they do.
+  // Images load after layout, and Pimon's answer grows in place: stay pinned to the bottom.
   useEffect(() => {
     const el = scroller.current
     if (!el) return
@@ -128,13 +133,16 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
     })
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
-  }, [conversation.id])
+  }, [conversation.id, thread?.loaded])
 
   const onScroll = () => {
     const el = scroller.current
     if (!el) return
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight
-    atBottom.current = distance < NEAR_BOTTOM_PX
+    // Only scrolling up lets go of the bottom: on the way down (a smooth scroll) we're still following.
+    if (distance < NEAR_BOTTOM_PX) atBottom.current = true
+    else if (el.scrollTop < lastTop.current) atBottom.current = false
+    lastTop.current = el.scrollTop
     setShowJump(distance > 600)
     if (atBottom.current) setNewBelow(0)
     if (el.scrollTop < 240 && thread?.hasMore && !thread.loading) void loadOlder(conversation.id)
@@ -148,6 +156,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
       }
       const el = document.getElementById(`message-${messageId}`)
       if (!el) return
+      atBottom.current = false
       el.scrollIntoView({ block: 'center', behavior: 'smooth' })
       setHighlightId(messageId)
       window.setTimeout(() => setHighlightId((id) => (id === messageId ? null : id)), 1600)
@@ -158,7 +167,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
   // "Seen" under your latest message, when it's the last thing in the conversation.
   const seenLabel = useMemo(() => {
     const last = messages.at(-1)
-    if (!last || last.author.userId !== myId || last.status || !members) return null
+    if (!last || !isFromMe(last, myId) || last.status || !members) return null
     const readers = members.filter((m) => m.userId !== myId && m.lastReadAt && m.lastReadAt >= last.createdAt)
     if (!readers.length) return null
     if (conversation.kind === 'DIRECT') return 'Seen'
@@ -187,7 +196,7 @@ export default function MessageList({ conversation, members, firstUnreadId, canM
                 <MessageItem
                   message={message}
                   continued={!newDay && !unreadStart && continues(prev, message)}
-                  mine={message.author.userId === myId}
+                  mine={isFromMe(message, myId)}
                   showNames={conversation.kind !== 'DIRECT'}
                   canModerate={canModerate}
                   editing={editingId === message.id}

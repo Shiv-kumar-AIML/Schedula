@@ -39,7 +39,7 @@ describe('Pimon proposes HR changes', () => {
     const res = await propose('employee.create', newHire);
     expect(res.status).toBe(201);
     const { data } = prismaMock.approvalRequest.create.mock.calls[0][0];
-    expect(data.summary).toBe('Add Riya Sharma and make their joining link');
+    expect(data.summary).toBe('Add Riya Sharma and make their invite link');
     expect(data.details.join(' | ')).toMatch(/Work email: riya@mindroots.com/);
     expect(data.details.join(' | ')).toMatch(/Teams: Dev Team/);
     expect(prismaMock.employeeProfile.create).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe('confirming', () => {
     const res = await request(app).post(`/api/app/approvals/${APPROVAL_ID}/approve`).set(sessionHeaders());
     expect(res.status).toBe(409);
     expect(res.body.approval.status).toBe('FAILED');
-    expect(res.body.message).toMatch(/already have a joining link/);
+    expect(res.body.message).toMatch(/already have an invite link/);
     expect(prismaMock.employeeProfile.create).not.toHaveBeenCalled();
   });
 });

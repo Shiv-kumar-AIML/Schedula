@@ -23,7 +23,7 @@ const people = [
 
 const lunch = { kind: 'BUSY', title: 'Lunch', date: '2026-11-20', start: '13:00', end: '14:00' };
 // What propose() stores: the normalised input.
-const storedLunch = { ...lunch, notes: null, location: null, allDay: false, attendeeIds: [] };
+const storedLunch = { ...lunch, notes: null, location: null, allDay: false, attendeeIds: [], urgent: false, acceptedConflicts: [] };
 
 const stored = (overrides: Record<string, unknown> = {}) => ({
   id: APPROVAL_ID,

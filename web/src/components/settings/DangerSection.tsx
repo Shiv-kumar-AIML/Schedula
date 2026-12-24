@@ -87,7 +87,7 @@ function TransferDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** Close the workspace: the owner types its name. Everyone loses access; nothing is erased. */
+/** Close the company: the owner types its name. Everyone loses access; nothing is erased. */
 function CloseDialog({ onClose }: { onClose: () => void }) {
   const { me } = useAuth()
   const name = me?.organization?.name ?? ''
@@ -104,7 +104,7 @@ function CloseDialog({ onClose }: { onClose: () => void }) {
       // The session moved to another workspace (or none): load the app fresh, like a switch.
       window.location.assign(data.organizationId ? '/app' : '/onboarding')
     } catch (err) {
-      setError(apiErrorMessage(err, 'Could not close the workspace.'))
+      setError(apiErrorMessage(err, 'Could not close the company.'))
       setSaving(false)
     }
   }
@@ -138,7 +138,7 @@ function CloseDialog({ onClose }: { onClose: () => void }) {
             Cancel
           </Button>
           <Button variant="destructive" onClick={close} disabled={saving || !matches}>
-            {saving ? 'Closing…' : 'Close the workspace'}
+            {saving ? 'Closing…' : 'Close the company'}
           </Button>
         </div>
       </DialogContent>
@@ -152,8 +152,8 @@ export default function DangerSection() {
   const name = me?.organization?.name ?? 'the company'
   return (
     <div>
-      <SectionTitle title="Danger zone">Only the owner sees this. Both ask again before anything happens.</SectionTitle>
-      <section className="bento divide-y divide-edge border-destructive/40 px-5" aria-label="Danger zone">
+      <SectionTitle title="Ownership & closing">Only you, the owner, see this. Nothing happens until you confirm.</SectionTitle>
+      <section className="bento divide-y divide-edge border-destructive/40 px-5" aria-label="Ownership & closing">
         <div className="flex flex-wrap items-center gap-3 py-4">
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Transfer ownership</p>
@@ -169,7 +169,7 @@ export default function DangerSection() {
             <p className="text-sm text-muted-foreground">Everyone loses access. The records are kept, not erased.</p>
           </div>
           <Button variant="destructive" onClick={() => setOpen('close')}>
-            Close workspace
+            Close company
           </Button>
         </div>
       </section>

@@ -34,7 +34,7 @@ function Stepper({ step }: { step: Step }) {
         <li key={label} className="flex shrink-0 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
           <span
             className={cn(
-              'flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px]',
+              'flex size-6 shrink-0 items-center justify-center rounded-full border text-2xs',
               i < step ? 'border-transparent bg-mint text-white' : i === step ? 'bg-brand-gradient border-transparent text-white' : 'border-edge bg-card text-muted-foreground',
             )}
           >

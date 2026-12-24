@@ -1,5 +1,6 @@
 import type { OrganizationRole, TeamRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { matchesPerson } from '../utils/nameSearch';
 
 // Teams are small groups inside a workspace (like chat groups): "Dev Team", "AI Team",
 // "Interview Panel". One person can be in any number of them.
@@ -112,17 +113,7 @@ export const listOrganizationMembers = async (organizationId: string, query?: st
     where: {
       organizationId,
       isActive: true,
-      ...(q
-        ? {
-            user: {
-              OR: [
-                { firstName: { contains: q, mode: 'insensitive' } },
-                { lastName: { contains: q, mode: 'insensitive' } },
-                { email: { contains: q, mode: 'insensitive' } },
-              ],
-            },
-          }
-        : {}),
+      ...(q ? { user: matchesPerson(q) } : {}),
     },
     orderBy: { createdAt: 'asc' },
     take: 200,

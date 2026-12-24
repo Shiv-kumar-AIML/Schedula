@@ -34,7 +34,7 @@ export default function Onboarding() {
       await createWorkspace(name.trim(), browserTimeZone())
       navigate('/app', { replace: true })
     } catch (err) {
-      setError(apiErrorMessage(err, 'Could not create the workspace.'))
+      setError(apiErrorMessage(err, 'Could not set up the company.'))
       setBusy(null)
     }
   }
@@ -46,7 +46,7 @@ export default function Onboarding() {
       await acceptInvitation({ invitationId })
       navigate('/app/welcome', { replace: true })
     } catch (err) {
-      setError(apiErrorMessage(err, 'Could not join that workspace.'))
+      setError(apiErrorMessage(err, 'Could not join that company.'))
       setBusy(null)
     }
   }
@@ -73,14 +73,14 @@ export default function Onboarding() {
       )}
 
       <section>
-        <h2 className="text-base font-semibold">{invites.length ? 'Or start a new workspace' : 'Start your company’s workspace'}</h2>
+        <h2 className="text-base font-semibold">{invites.length ? 'Or set up a new company' : 'Set up your company'}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          You’ll be its owner and can invite your team next. Joining a colleague’s workspace? Ask them for an invite link.
+          You’ll be the owner, and can invite your team next. Is your company already here? Ask a colleague for an invite link.
         </p>
         {personal ? (
           <p className="mt-3 rounded-lg border border-rose/50 bg-rose/10 px-3 py-2.5 text-sm font-medium">
-            A workspace belongs to a company email domain, and <span className="font-medium">@{domain}</span> is a personal address. Sign in with your work
-            account (like you@yourcompany.com) to create your company’s workspace.
+            A company needs its own email address, and <span className="font-medium">@{domain}</span> is a personal address. Sign in with your work
+            account (like you@yourcompany.com) to set up your company.
           </p>
         ) : (
           domain && (
@@ -100,7 +100,7 @@ export default function Onboarding() {
         <form onSubmit={create} className="mt-4 space-y-4" noValidate>
           <FormField
             id="workspace-name"
-            label="Company or team name"
+            label="Company name"
             placeholder="Mind Roots"
             value={name}
             maxLength={120}
@@ -111,7 +111,7 @@ export default function Onboarding() {
             }}
           />
           <Button type="submit" size="lg" className="w-full" disabled={busy !== null}>
-            {busy === 'create' ? 'Creating…' : 'Create workspace'}
+            {busy === 'create' ? 'Creating…' : 'Set up company'}
           </Button>
           <p className="text-center text-xs text-muted-foreground">Next: connect your calendar and invite your team.</p>
         </form>

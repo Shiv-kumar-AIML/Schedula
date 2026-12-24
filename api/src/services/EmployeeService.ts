@@ -310,7 +310,7 @@ export const checkNewEmployee = async (
   const { organizationId } = actor;
   if (!isPeopleAdmin(actor.role)) throw new EmployeeError(403, 'Only HR, admins and the owner can add employees.', 'FORBIDDEN');
   if (input.role === 'OWNER') throw new EmployeeError(400, 'A new employee can’t join as owner.');
-  if (input.role === 'ADMIN' && actor.role !== 'OWNER') throw new EmployeeError(403, 'Only the workspace owner can add admins.', 'FORBIDDEN');
+  if (input.role === 'ADMIN' && actor.role !== 'OWNER') throw new EmployeeError(403, 'Only the company’s owner can add admins.', 'FORBIDDEN');
   if (input.probationEndsOn && input.probationEndsOn < input.joiningDate) throw new EmployeeError(400, 'Probation can’t end before the joining date.');
   const workEmail = input.workEmail.toLowerCase();
   const org = await db.organization.findUnique({ where: { id: organizationId }, select: { emailDomain: true } });
@@ -320,7 +320,7 @@ export const checkNewEmployee = async (
   await assertRefsInCompany(db as Prisma.TransactionClient, organizationId, input);
   const sameEmail = await db.employeeProfile.findUnique({ where: { organizationId_workEmail: { organizationId, workEmail } }, select: { status: true } });
   if (sameEmail) {
-    throw new EmployeeError(409, sameEmail.status === 'INVITED' ? 'They already have a joining link. Resend it from People.' : 'Someone with that email already works here.', 'EMAIL_TAKEN');
+    throw new EmployeeError(409, sameEmail.status === 'INVITED' ? 'They already have an invite link. Resend it from People.' : 'Someone with that email already works here.', 'EMAIL_TAKEN');
   }
   if (input.employeeCode) {
     const sameCode = await db.employeeProfile.findFirst({ where: { organizationId, employeeCode: { equals: input.employeeCode, mode: 'insensitive' } }, select: { id: true } });
@@ -393,7 +393,7 @@ export const cancelJoiningLink = async (organizationId: string, employeeId: stri
   const employee = await prisma.employeeProfile.findFirst({ where: { id: employeeId, organizationId }, select: { status: true } });
   if (!employee) throw new EmployeeError(404, 'Employee not found');
   const { count } = await prisma.invitation.updateMany({ where: { organizationId, employeeId, acceptedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
-  if (count === 0) throw new EmployeeError(409, 'There is no open joining link to cancel.', 'NO_OPEN_LINK');
+  if (count === 0) throw new EmployeeError(409, 'There is no open invite link to cancel.', 'NO_OPEN_LINK');
 };
 
 // ─── Editing job facts ──────────────────────────────────────────────────────
@@ -490,7 +490,7 @@ export const linkJoiningEmployee = async (
     select: { id: true, userId: true },
   });
   if (!employee) return;
-  if (employee.userId && employee.userId !== userId) throw new EmployeeError(409, 'This joining link was already used by another account.', 'LINK_USED');
+  if (employee.userId && employee.userId !== userId) throw new EmployeeError(409, 'This invite link was already used by another account.', 'LINK_USED');
   // No second record can exist for this account: the work email is unique per company and the
   // link only accepts that email, which is also the email ensureEmployeeProfile records.
   await tx.employeeProfile.update({ where: { id: employee.id }, data: { userId, status: 'ACTIVE' } });
@@ -644,7 +644,7 @@ export const saveOwnJob = async (organizationId: string, userId: string, input: 
       where: { organizationId_userId: { organizationId, userId } },
       select: { id: true, needsReview: true, joinedViaInvitationId: true },
     });
-    if (!me) throw new EmployeeError(404, 'You have no employee record in this workspace yet.');
+    if (!me) throw new EmployeeError(404, 'You have no employee record here yet.');
     if (!me.needsReview || !me.joinedViaInvitationId) throw new EmployeeError(403, 'Your job details are set by HR. Use “Tell HR” if something is wrong.', 'HR_OWNS_JOB');
     await assertRefsInCompany(tx, organizationId, input);
     if (input.managerId) {
@@ -685,7 +685,7 @@ export const markReviewed = async (organizationId: string, id: string) => {
 export const confirmOwnJoiningDate = async (organizationId: string, userId: string, role: OrganizationRole, joiningDate: string, today: string) => {
   if (joiningDate > today) throw new EmployeeError(400, 'Your joining date can’t be in the future.');
   const me = await prisma.employeeProfile.findUnique({ where: { organizationId_userId: { organizationId, userId } }, select: { id: true, joiningDateConfirmed: true } });
-  if (!me) throw new EmployeeError(404, 'You have no employee record in this workspace yet.');
+  if (!me) throw new EmployeeError(404, 'You have no employee record here yet.');
   if (me.joiningDateConfirmed) throw new EmployeeError(403, 'Your joining date is set by HR. Use “Tell HR” if it’s wrong.', 'HR_OWNS_JOB');
   const { count } = await prisma.employeeProfile.updateMany({
     where: { id: me.id, organizationId, joiningDateConfirmed: false },

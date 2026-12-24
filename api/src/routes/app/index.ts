@@ -19,6 +19,8 @@ import employeeRoutes from './employees';
 import companyRoutes from './company';
 import notificationRoutes from './notifications';
 import taskRoutes from './tasks';
+import guestRoutes from './guest';
+import meetingRoutes from './meetings';
 import leaveRoutes from './leave';
 
 // Everything the web app (and Pimon, via the internal key) calls lives under /api/app.
@@ -36,6 +38,8 @@ router.use('/auth', oauthRoutes);
 // (authenticateIdentity for "no workspace yet", authenticateUser inside one, public preview).
 router.use('/', organizationRoutes);
 router.use('/invitations', invitationRoutes);
+// A meeting guest's link (D43): public, the token is the key to one meeting's room only.
+router.use('/guest', guestRoutes);
 
 // Business modules — always behind authenticateUser, which pins req.user to one workspace.
 router.use('/teams', authenticateUser, teamRoutes);
@@ -51,6 +55,7 @@ router.use('/employees', authenticateUser, employeeRoutes);
 router.use('/company', authenticateUser, companyRoutes);
 router.use('/notifications', authenticateUser, notificationRoutes);
 router.use('/tasks', authenticateUser, taskRoutes);
+router.use('/meetings', authenticateUser, meetingRoutes);
 router.use('/leave', authenticateUser, leaveRoutes);
 
 export default router;

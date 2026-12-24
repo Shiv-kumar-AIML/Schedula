@@ -3,8 +3,11 @@ import type { ApprovalRequest, Prisma } from '@prisma/client';
 import type { Request } from 'express';
 import { prisma } from '../lib/prisma';
 import { recordAuditEvent } from './AuditEventService';
-import { createEntry, notifyEntry, organizerName, validateEntry, type EntryInput } from './CalendarEntryService';
+import { createEntry, organizerName, validateEntry, type EntryInput } from './CalendarEntryService';
 import { ActionError, type ActionDef, type AnyActionDef } from './approvalTypes';
+import { CALL_ACTIONS } from './CallApprovalActions';
+import { checkEntry, conflictMessage, describeConflict, openConflicts } from './ConflictService';
+import { noticeInvited, pushCalendarChanged } from './MeetingNotices';
 import { HR_ACTIONS } from './HrApprovalActions';
 import { TASK_ACTIONS } from './TaskApprovalActions';
 import { LEAVE_ACTIONS } from './LeaveApprovalActions';
@@ -30,15 +33,26 @@ export const describeWhen = (input: EntryInput) => {
   return `${dayFmt(input.date)}, ${clock(input.start!)} – ${clock(input.end!)}`;
 };
 
-type CalendarOk = { ok: true; input: EntryInput; timeZone: string; names: Map<string, string> };
+type CalendarOk = { ok: true; input: EntryInput; timeZone: string; names: Map<string, string>; warnings?: string[] };
 
 const calendarEntryCreate: ActionDef<CalendarOk> = {
   validate: (organizationId, userId, payload) => validateEntry(organizationId, userId, payload),
-  describe: ({ input, timeZone, names }) => {
+  // The card says who can't make it; confirming it is saying yes to exactly those (D45).
+  prepare: async (organizationId, userId, checked) => {
+    const check = await checkEntry(organizationId, userId, { ...checked.input, urgent: false }, checked.timeZone);
+    const conflicts = check ? openConflicts(check, []) : [];
+    return {
+      ...checked,
+      input: { ...checked.input, acceptedConflicts: conflicts.map((c) => c.userId) },
+      warnings: conflicts.map((c) => describeConflict(c, checked.timeZone)),
+    };
+  },
+  describe: ({ input, timeZone, names, warnings }) => {
     const guests = input.attendeeIds.map((id) => names.get(id) ?? 'someone');
-    const summary = input.kind === 'BUSY' ? `Add busy time “${input.title}” to your calendar` : `Add the meeting “${input.title}” to your calendar`;
+    const summary = input.kind === 'BUSY' ? `Add busy time “${input.title}” to your calendar` : `Add the ${input.urgent ? 'urgent ' : ''}meeting “${input.title}” to your calendar`;
     const details = [
       `${describeWhen(input)} · ${timeZone.replace(/_/g, ' ')}`,
+      ...(warnings ?? []).map((w) => `⚠ ${w}`),
       ...(input.kind === 'MEETING' ? [guests.length ? `With ${guests.join(', ')} — it shows on their Skedula calendars too` : 'Just you'] : ['Others only see that you’re busy']),
       ...(input.location ? [`Where: ${input.location}`] : []),
       ...(input.notes ? [`Notes: ${input.notes}`] : []),
@@ -48,9 +62,14 @@ const calendarEntryCreate: ActionDef<CalendarOk> = {
   },
   execute: async (req, { input, timeZone }) => {
     const { id, organizationId } = req.user!;
+    // Someone became busy after the card was shown: say so instead of booking over them.
+    const check = await checkEntry(organizationId, id, input, timeZone);
+    const conflicts = check ? openConflicts(check, input.acceptedConflicts) : [];
+    if (conflicts.length) throw new ActionError(`${conflictMessage(conflicts, timeZone)} Ask me for another time.`);
     const entry = await createEntry(organizationId, id, input, timeZone);
     await recordAuditEvent(req, { action: 'calendar_entry.created', entityType: 'CalendarEntry', entityId: entry.id, metadata: { kind: entry.kind, attendees: input.attendeeIds.length, via: 'pimon_approval' } });
-    notifyEntry(req.user!, organizerName(entry), input.attendeeIds, { action: 'added', entryId: entry.id, title: entry.title });
+    pushCalendarChanged(organizationId, input.attendeeIds, { action: 'added', entryId: entry.id, title: entry.title, by: organizerName(entry) });
+    await noticeInvited(organizationId, organizerName(entry), entry, input.attendeeIds);
     return { entityId: entry.id, text: `${entry.kind === 'BUSY' ? 'Busy time' : 'Meeting'} “${entry.title}” added to your calendar: ${describeWhen(input)}.` };
   },
 };
@@ -60,6 +79,7 @@ const ACTIONS: Record<string, AnyActionDef> = {
   ...HR_ACTIONS,
   ...TASK_ACTIONS,
   ...LEAVE_ACTIONS,
+  ...CALL_ACTIONS,
 };
 
 export const APPROVAL_ACTIONS = Object.keys(ACTIONS);
@@ -79,8 +99,9 @@ export type ProposeResult = { ok: true; approval: ApprovalRequest } | { ok: fals
 export async function propose(organizationId: string, requesterId: string, conversationId: string, action: string, payload: unknown): Promise<ProposeResult> {
   const def = ACTIONS[action];
   if (!def) return { ok: false, message: `Unknown action "${action}"` };
-  const checked = await def.validate(organizationId, requesterId, payload);
-  if (!checked.ok) return { ok: false, message: checked.message };
+  const valid = await def.validate(organizationId, requesterId, payload);
+  if (!valid.ok) return { ok: false, message: valid.message };
+  const checked = def.prepare ? await def.prepare(organizationId, requesterId, valid) : valid;
   // Store the normalised input (what will really run), not the raw proposal.
   const stored = JSON.parse(JSON.stringify(checked.input)) as Prisma.InputJsonValue;
   const { summary, details } = def.describe(checked);
@@ -144,18 +165,4 @@ export async function approve(req: Request, approval: ApprovalRequest): Promise<
   }
 }
 
-/** The shape the app and Pimon see. */
-export const toApprovalDto = (a: ApprovalRequest) => ({
-  id: a.id,
-  conversationId: a.conversationId,
-  action: a.action,
-  summary: a.summary,
-  details: a.details,
-  // An unanswered request past its time reads as expired, even before anyone touches it.
-  status: a.status === 'PENDING' && a.expiresAt.getTime() < Date.now() ? 'EXPIRED' : a.status,
-  expiresAt: a.expiresAt.toISOString(),
-  createdAt: a.createdAt.toISOString(),
-  decidedAt: a.decidedAt?.toISOString() ?? null,
-  resultText: a.resultText,
-  resultEntityId: a.resultEntityId,
-});
+export { toApprovalDto } from './approvalTypes';

@@ -28,20 +28,25 @@ export interface NotificationInput {
  * - `roles`: shown only to these roles (who can receive it at all).
  */
 export const NOTIFICATION_KINDS: Record<string, { label: string; hint?: string; required?: boolean; popupOnly?: boolean; roles?: OrganizationRole[] }> = {
-  'task.assigned': { label: 'A task is given to you', hint: 'You need to know — always in your bell', required: true },
+  'task.assigned': { label: 'A task is given to you', hint: 'Always in your bell', required: true },
   'task.done': { label: 'A task you gave or follow is done' },
   'task.comment': { label: 'Comments on your tasks' },
   'task.cancelled': { label: 'A task of yours is cancelled' },
   'employee.joined': { label: 'Someone joined through a link', hint: 'Their details wait for your review', roles: ['OWNER', 'ADMIN', 'HR'] },
-  'employee.details_reported': { label: 'Someone says their job details need a fix', hint: 'They’re waiting on you — always in your bell', required: true, roles: ['OWNER', 'ADMIN', 'HR'] },
-  'leave.requested': { label: 'Someone asks you for leave', hint: 'Waiting for your decision — always in your bell', required: true },
-  'leave.decided': { label: 'Your leave is approved or turned down', hint: 'Also when someone’s leave needs no approval', required: true },
+  'employee.details_reported': { label: 'Someone says their job details need a fix', hint: 'Always in your bell', required: true, roles: ['OWNER', 'ADMIN', 'HR'] },
+  'leave.requested': { label: 'Someone asks you for leave', hint: 'Always in your bell', required: true },
+  'leave.decided': { label: 'Your leave is approved or turned down', hint: 'Always in your bell', required: true },
   'leave.cancelled': { label: 'A leave is cancelled' },
   'leave.adjusted': { label: 'HR changes your leave balance' },
-  'employee.anniversary': { label: 'Your work anniversary', hint: 'A thank-you from Pimon each year you complete' },
-  'employee.anniversary_report': { label: 'Someone in your team completes another year', hint: 'For people who report to you' },
-  'chat.message': { label: 'New chat messages', hint: 'Unread counts always show in Chat', popupOnly: true },
-  'calendar.changed': { label: 'Meetings added or changed for you', popupOnly: true },
+  'employee.anniversary': { label: 'Your work anniversary' },
+  'employee.anniversary_report': { label: 'A work anniversary in your team' },
+  'chat.message': { label: 'New chat messages', hint: 'Chat always shows what’s unread', popupOnly: true },
+  'call.incoming': { label: 'Someone calls you', hint: 'Rings if you’re free; an urgent call always rings', required: true },
+  'meeting.urgent': { label: 'An urgent meeting needs you', hint: 'Always in your bell', required: true },
+  'meeting.invited': { label: 'You’re invited to a meeting', hint: 'Always in your bell', required: true },
+  'meeting.changed': { label: 'A meeting of yours is moved or cancelled' },
+  'meeting.started': { label: 'A meeting you’re in has started' },
+  'meeting.rsvp': { label: 'Someone answers your meeting invite' },
 };
 
 export type NotificationPreferenceView = { kind: string; label: string; hint: string | null; bell: boolean; popup: boolean; bellLocked: boolean; popupOnly: boolean };

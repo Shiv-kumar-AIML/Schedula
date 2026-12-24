@@ -30,7 +30,7 @@ function LeaveTypes() {
   const archive = async (t: LeaveType) => {
     try {
       await api.patch(`/leave/types/${encodeURIComponent(t.id)}`, { archived: !t.archived })
-      toast.success(t.archived ? `${t.name} is back` : `${t.name} archived — past leave keeps it`)
+      toast.success(t.archived ? `${t.name} is back` : `${t.name} archived. Past leave is kept.`)
       reload()
     } catch (err) {
       toast.error(apiErrorMessage(err, 'Could not change it.'))
@@ -63,7 +63,7 @@ function LeaveTypes() {
       {!types ? (
         <div className="space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-16" />)}</div>
       ) : types.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No leave types yet. Add the ones your company gives — each with its own rules. People see their balances under Leave.</p>
+        <p className="text-sm text-muted-foreground">No leave types yet. Add the ones your company gives, and people can apply.</p>
       ) : (
         <ul className="divide-y divide-edge">
           {types.map((t) => (
@@ -76,7 +76,7 @@ function LeaveTypes() {
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {ruleChips(t).map((c) => (
-                    <span key={c} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    <span key={c} className="rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
                       {c}
                     </span>
                   ))}
@@ -156,16 +156,16 @@ function Holidays() {
           Holidays
         </h3>
         <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
+          <Button size="icon-sm" variant="ghost" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
             ‹
           </Button>
           <span className="w-12 text-center text-sm font-semibold tabular-nums">{year}</span>
-          <Button size="sm" variant="ghost" aria-label="Next year" onClick={() => setYear((y) => y + 1)}>
+          <Button size="icon-sm" variant="ghost" aria-label="Next year" onClick={() => setYear((y) => y + 1)}>
             ›
           </Button>
         </div>
       </div>
-      <p className="mb-3 text-sm text-muted-foreground">Leave doesn’t count these days (optional holidays still count). With the sandwich rule, a holiday between two leave days does.</p>
+      <p className="mb-3 text-sm text-muted-foreground">Days off for everyone, so they don’t use up leave. Optional holidays do.</p>
       <form onSubmit={add} noValidate className="mb-4 grid items-start gap-2 sm:grid-cols-[1fr_10rem_auto_auto]">
         <FormField id="holiday-name" label="Holiday" value={name} error={errors.name} onChange={(e) => (setName(e.target.value), setErrors((x) => ({ ...x, name: undefined })))} />
         <FormField id="holiday-date" label="Date" type="date" value={date} error={errors.date} onChange={(e) => (setDate(e.target.value), setErrors((x) => ({ ...x, date: undefined })))} />
@@ -186,7 +186,7 @@ function Holidays() {
             <li key={h.id} className="flex items-center gap-3 py-2 text-sm">
               <span className="w-36 shrink-0 tabular-nums text-muted-foreground">{dayLabel(h.date)}</span>
               <span className="min-w-0 flex-1 truncate font-medium">{h.name}</span>
-              {h.isOptional && <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Optional</span>}
+              {h.isOptional && <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">Optional</span>}
               {h.location && <span className="text-xs text-muted-foreground">{h.location.name}</span>}
               <Button size="icon-sm" variant="ghost" aria-label={`Remove ${h.name}`} onClick={() => void remove(h)}>
                 <Trash2 />
@@ -203,7 +203,7 @@ function Holidays() {
 export default function LeaveSection() {
   return (
     <>
-      <SectionTitle title="Leave policy">Your company’s own rules: which leave you give, how it’s credited, probation, sandwich, limits and holidays. The leave year and weekend are under General.</SectionTitle>
+      <SectionTitle title="Leave policy">The leave your company gives, and its holidays.</SectionTitle>
       <div className="space-y-5">
         <LeaveTypes />
         <Holidays />

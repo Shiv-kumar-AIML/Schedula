@@ -25,7 +25,8 @@ from app.tools.registry import ALL_TOOLS
 # "I'll add / I will block / Let me set up / I'm going to schedule …" — a promise to act now.
 _PROMISE = re.compile(
     r"\b(i(?:'|’)?ll|i will|let me|i am going to|i(?:'|’)m going to|i shall)\s+(?:now\s+|go ahead and\s+)?"
-    r"(add|block|put|set up|schedule|create|book|invite|send|update|change|make|rename|move)\b",
+    r"(add|block|put|set up|schedule|create|book|invite|send|update|change|make|rename|move|call|ring|"
+    r"start(?! (?:by|with)\b)|assign|give)\b",
     re.IGNORECASE,
 )
 
@@ -39,11 +40,15 @@ _DONE_CLAIM = re.compile(
     r"|\bi (?:just |have just )?(?:added|blocked|scheduled|booked|created)\b"
     r"|\byour calendar now (?:shows|has)\b"
     r"|\bis (?:now )?set for\b"
+    # A call only rings after Confirm.
+    r"|\bi(?:(?:'|’)?ve| have)? (?:just )?(?:started|called|rung) (?:a|an|the|your|them|everyone|him|her)\b"
+    r"|\bi(?:(?:'|’)?m| am) (?:now )?(?:calling|ringing)\b"
+    r"|\b(?:is|are) (?:now )?ringing\b|\bthe call (?:has started|is live|is on)\b"
     # Handing over something that only exists after Confirm: "here's the link".
     r"|\bhere(?:'|’)?s (?:the|your) (?:new )?(?:company )?(?:join(?:ing)? )?link\b"
     r"|\bhere is (?:the|your) (?:new )?(?:company )?(?:join(?:ing)? )?link\b"
     # Hinglish: "add kar diya", "book kr di", "calendar mein daal diya".
-    r"|\b(?:add|book|schedule|block|set|daal|dal|laga)\s+(?:kar|kr)?\s*(?:diya|di|diye|dia)\b",
+    r"|\b(?:add|book|schedule|block|set|daal|dal|laga|call|start|assign)\s+(?:kar|kr)?\s*(?:diya|di|diye|dia)\b",
     re.IGNORECASE,
 )
 
@@ -92,8 +97,22 @@ FALSE_DONE_NUDGE = (
 NOTHING_ADDED_REPLY = (
     "Nothing has been changed yet. Tell me what you'd like, and I'll set it up for you to confirm."
 )
+
+
+def times_reply(times: list[str]) -> str:
+    """Times that were really found, when the model couldn't put the answer together."""
+    lines = "\n".join(f"- {t}" for t in times[:3])
+    return f"These times work for everyone:\n{lines}\n\nWhich one should I get ready for you?"
+
+
 GENERIC_REPLY = "Sorry, I couldn't put that answer together. Could you ask me again?"
 
+
+# "Which one works? I'll set it up." — a promise that waits for the user's choice isn't an empty one.
+_WAITS_FOR_CHOICE = re.compile(
+    r"\b(which|pick|choose|let me know|tell me|once you|if (?:you|that|one|any)|kaun ?sa|bata\w*)\b",
+    re.IGNORECASE,
+)
 
 # Offering to do something: "I can create…", "would you like me to add…", "shall I make…".
 _OFFER = re.compile(
@@ -120,12 +139,18 @@ def role_terms(jobs: set[str]) -> set[str]:
 
 
 def check_reply(
-    content: str | None, offered: set[str], proposed: set[str], withheld_terms: set[str] | None = None
+    content: str | None,
+    offered: set[str],
+    proposed: set[str],
+    withheld_terms: set[str] | None = None,
+    offering_times: bool = False,
 ) -> str | None:
     """A nudge for one more round, or None when the reply can go out as it is.
 
     `proposed` holds the action tools that actually created a proposal this turn — a call that
     failed (bad arguments, no time given, API error) doesn't count as acting.
+    `offering_times`: times were found this turn for the user to choose from, so "pick one and I'll
+    set it up" is the right answer, not an empty promise.
     The done-claim check runs whether or not an action tool was offered: a follow-up like "haan
     kar do" may not match any planner keyword, and "added" is untrue either way.
     """
@@ -146,7 +171,7 @@ def check_reply(
         return DONE_NUDGE if _DONE_CLAIM.search(text) else None
     if _DONE_CLAIM.search(text):
         return PROMISE_NUDGE if can_act else FALSE_DONE_NUDGE
-    if can_act and _PROMISE.search(text):
+    if can_act and _PROMISE.search(text) and not (offering_times and _WAITS_FOR_CHOICE.search(text)):
         # Promised it, but nothing was proposed: make it act.
         return PROMISE_NUDGE
     return None
@@ -160,7 +185,11 @@ def strip_internal(text: str) -> str:
 
 
 def honest_replacement(
-    verdict: str, draft: str | None, proposed_summary: str | None, refused: str | None = None
+    verdict: str,
+    draft: str | None,
+    proposed_summary: str | None,
+    refused: str | None = None,
+    found_times: list[str] | None = None,
 ) -> str:
     """The code-written reply used when the second draft still fails the gate. `refused` is the
     API's own message when it turned an action down (e.g. no permission) — the truthful reason."""
@@ -175,4 +204,6 @@ def honest_replacement(
         return GENERIC_REPLY
     if refused:
         return f"I couldn't do that: {refused.rstrip('.')}. Nothing was changed."
+    if found_times:
+        return times_reply(found_times)
     return NOTHING_ADDED_REPLY

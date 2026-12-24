@@ -15,6 +15,7 @@ import { prisma } from './lib/prisma';
 import { typingRecipients } from './services/ChatService';
 import { startMaintenance, stopMaintenance } from './jobs/scheduler';
 import { closeRedis } from './lib/redis';
+import { MeetingError, handleVideoWebhook } from './services/MeetingService';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -40,6 +41,19 @@ app.use(
 app.use(cookieParser());
 app.use(ensureCsrfCookie);
 app.use(express.json({ limit: '100kb' }));
+
+// LiveKit's webhooks (room closed → meeting ended). No session: LiveKit signs each call with our
+// API secret, and the signature (with a hash of this exact body) is checked before anything runs.
+app.post('/api/livekit/webhook', express.raw({ type: 'application/webhook+json', limit: '64kb' }), async (req, res) => {
+  try {
+    await handleVideoWebhook(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '', req.get('Authorization'));
+    return res.status(200).json({ ok: true });
+  } catch (error) {
+    if (error instanceof MeetingError) return res.status(error.status).json({ message: error.message });
+    console.error('Error in POST /api/livekit/webhook:', error);
+    return res.status(500).json({ message: 'Webhook failed' });
+  }
+});
 
 // API docs expose the whole surface, so they need both the flag AND basic-auth credentials.
 if (process.env.ENABLE_API_DOCS === 'true') {

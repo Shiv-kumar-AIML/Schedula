@@ -183,7 +183,7 @@ export default function ApplyLeaveDialog({ balances, defaultTypeId, onOpenChange
             balance?.nextCredit &&
             !balance.leaveType.unlimited && (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Info className="size-3.5" /> Next credit: {daysText(balance.nextCredit.days)} on {dayLabel(balance.nextCredit.on)}.
+                <Info className="size-3.5" /> You get {daysText(balance.nextCredit.days)} more on {dayLabel(balance.nextCredit.on)}.
               </p>
             )
           )}

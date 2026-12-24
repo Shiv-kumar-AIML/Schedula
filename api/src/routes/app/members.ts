@@ -103,7 +103,7 @@ router.patch('/:userId', requireRole('OWNER', 'ADMIN'), async (req, res) => {
     const losesOwner = target.role === 'OWNER' && target.isActive && ((role && role !== 'OWNER') || isActive === false);
     if (losesOwner) {
       const owners = await prisma.organizationMembership.count({ where: { organizationId, role: 'OWNER', isActive: true } });
-      if (owners <= 1) return res.status(409).json({ message: 'A workspace needs at least one owner. Make someone else owner first.' });
+      if (owners <= 1) return res.status(409).json({ message: 'A company needs at least one owner. Make someone else owner first.' });
     }
 
     await prisma.$transaction(async (tx) => {

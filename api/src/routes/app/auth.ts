@@ -307,12 +307,12 @@ router.post('/switch-organization', authenticateIdentity, async (req, res) => {
       where: { userId, organizationId: parsed.data.organizationId, isActive: true, organization: { isActive: true } },
       select: { organizationId: true },
     });
-    if (!membership) return res.status(404).json({ message: 'Workspace not found' });
+    if (!membership) return res.status(404).json({ message: 'Company not found' });
     await switchSessionOrganization(req, res, userId, membership.organizationId);
     return res.json({ organizationId: membership.organizationId });
   } catch (error) {
     console.error('Error in POST /api/app/auth/switch-organization:', error);
-    return res.status(500).json({ message: 'Failed to switch workspace' });
+    return res.status(500).json({ message: 'Could not switch company' });
   }
 });
 

@@ -32,15 +32,15 @@ export default function FirstWeekCard({ onAskPimon }: { onAskPimon: (text: strin
 
   const manager = data.employee.manager?.name
   const items: Record<ChecklistKey, { title: string; detail: string; action?: { label: string; to?: string; ask?: string } }> = {
-    teams: { title: 'Join your teams', detail: 'Your team channels are where the day-to-day happens', action: { label: 'Teams', to: '/app/teams' } },
+    teams: { title: 'Join your teams', detail: 'Each team has its own chat', action: { label: 'Teams', to: '/app/teams' } },
     profile: { title: 'Add your emergency contact', detail: 'Only you and HR can see it', action: { label: 'Add', to: '/app/welcome' } },
-    workingHours: { title: 'Set your working hours', detail: 'Pimon only suggests meetings inside them', action: { label: 'Set', to: '/app/calendar' } },
+    workingHours: { title: 'Set your working hours', detail: 'So meetings land at good times', action: { label: 'Set', to: '/app/calendar' } },
     meetManager: {
       title: `Meet your manager${manager ? `, ${manager}` : ''}`,
-      detail: 'Pimon can find a time and set up a 30 min intro',
+      detail: 'Pimon can find 30 minutes for you two',
       action: { label: 'Ask Pimon', ask: `Set up a 30 minute intro with ${manager ?? 'my manager'} this week` },
     },
-    sayHi: { title: 'Say hi in your team channel', detail: 'Your team was told you joined', action: { label: 'Open chat', to: '/app/chat' } },
+    sayHi: { title: 'Say hi in your team chat', detail: 'Your team was told you joined', action: { label: 'Open chat', to: '/app/chat' } },
   }
   const total = data.checklist.length
   const done = total - left

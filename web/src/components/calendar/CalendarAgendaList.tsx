@@ -7,7 +7,7 @@ import { KIND_META, kindOf } from './eventKinds'
 export default function CalendarAgendaList({ title, events, meta, onSelect }: { title: string; events: CalendarEvent[]; meta: (e: CalendarEvent) => string; onSelect: (e: CalendarEvent) => void }) {
   return (
     <section className="panel p-4" aria-label={title}>
-      <h3 className="mb-2 font-heading text-[15px] font-bold text-brand-text">{title}</h3>
+      <h3 className="mb-2 font-heading text-sm font-bold text-brand-text">{title}</h3>
       <div className="space-y-0.5">
         {events.map((event) => {
           const k = KIND_META[kindOf(event)]
@@ -17,7 +17,7 @@ export default function CalendarAgendaList({ title, events, meta, onSelect }: { 
                 <k.icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold">{event.title}</span>
+                <span className="block truncate text-xs font-semibold">{event.title}</span>
                 <span className="block truncate text-xs">
                   <span className={cn('font-semibold', k.text)}>{event.tentative ? 'Needs your reply' : k.label}</span>
                   <span className="text-muted-foreground"> · {meta(event)}</span>

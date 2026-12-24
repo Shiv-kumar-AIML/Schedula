@@ -72,6 +72,41 @@ model OrganizationSettings {    // 1:1 with Organization
 
 ### Meetings
 
+**Built (D42):** a meeting is a `CalendarEntry` with `kind = MEETING` — no separate table. It adds
+`agenda`, `meetingStatus` (`SCHEDULED | LIVE | ENDED`), `startedAt`, `endedAt` and
+`conversationId` (unique → `Conversation` of kind `MEETING`, its chat), and each
+`CalendarEntryAttendee` has `response` (`PENDING | ACCEPTED | DECLINED`) and `respondedAt`. A CHECK
+(`CalendarEntry_meeting_status_check`, migration `meetings`) keeps the status and chat to meetings
+and requires `startedAt` when LIVE, `endedAt` when ENDED. The LiveKit room is `skedula-<id>`.
+
+**Guests (D43):** `MeetingGuest` (`organizationId`, `entryId` → `CalendarEntry(organizationId, id)`
+cascade, `invitedById` → membership, `name`, `email?`, `tokenHash` unique, `revokedAt`,
+`lastJoinedAt`; CHECKs on name and email in migration `meeting_guests`).
+
+**Documents and Pimon (D44, `docs/08`):** `MeetingDocument` (`entryId` → `CalendarEntry(organizationId, id)`
+cascade, `uploadedById` → membership, `fileName`, `mimeType`, `sizeBytes`, `storageKey`, `status`
+PROCESSING/READY/FAILED + `failureReason`, `pageCount`, `chunkCount`, `embeddingModel`),
+`MeetingDocumentChunk` (`documentId` → document cascade, `ordinal`, `page`, `text`, `embedding Float[]`;
+an expression GIN index on `to_tsvector('english', text)`), and `MeetingAsk` (`askerId` → membership,
+`question`, `shared`, `status`, `answer`, cited `sources` JSON). CHECKs on size, name, status ↔ reason,
+passage length, question length and PENDING ↔ no answer, in migration `meeting_documents`.
+
+**Urgent meetings and calls (D45, D46):** `CalendarEntry.urgent`, `CalendarEntry.instant` (a call: a
+timed meeting that starts now) and `sourceConversationId` → `Conversation(organizationId, id)`, the chat
+a call was started from. CHECKs keep `instant`/`urgent` to meetings and the source chat to calls; the
+partial unique index `CalendarEntry_one_open_call_per_chat` allows one open call per chat, so two
+people pressing Call at once get the same room.
+
+**Cards and Pimon in chat (D46, D47):** `Message.kind` (`TEXT | PIMON | CALL`). A `CALL` message points at
+its meeting (`meetingId`). A `PIMON` message is Pimon's answer: `authorId` is **the person who asked**,
+`pimonStatus` (`PENDING | ANSWERED | FAILED`), cited `sources`, and `approvalId` → the proposal to confirm.
+CHECKs tie each column to its kind. `ai_conversations.chat_conversation_id` (unique with the user) keeps
+each person's own thread with Pimon per chat, hidden from their Pimon page. All in migration
+`calls_and_pimon_in_chat`.
+
+The sketch below is the original plan, kept for the parts still to come.
+
+
 ```prisma
 model Meeting {
   id                String   @id @default(uuid())

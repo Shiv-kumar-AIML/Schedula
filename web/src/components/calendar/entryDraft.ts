@@ -17,13 +17,13 @@ export function newDraft(timeZone: string, prefill: Partial<EntryDraft> = {}): E
   const nextHalf = Math.min(Math.ceil((now.minutes + 1) / 30) * 30, 22 * 60)
   const start = prefill.start ?? (date === now.key ? hhmm(nextHalf) : '10:00')
   const end = prefill.end ?? hhmm(Math.min(toMinutes(start) + 60, 23 * 60 + 45))
-  return { kind: 'MEETING', title: '', notes: '', location: '', allDay: false, endDate: date, attendeeIds: [], ...prefill, date, start, end }
+  return { kind: 'MEETING', title: '', notes: '', location: '', allDay: false, endDate: date, attendeeIds: [], urgent: false, ...prefill, date, start, end }
 }
 
 /** The draft for changing an entry you added. */
 export function draftFrom(event: CalendarEvent, timeZone: string): EntryDraft {
   const s = event.skedula!
-  const base = { id: s.id, kind: s.kind, title: event.title, notes: s.notes ?? '', location: event.location ?? '', attendeeIds: s.attendees.map((a) => a.userId) }
+  const base = { id: s.id, kind: s.kind, title: event.title, notes: s.notes ?? '', location: event.location ?? '', attendeeIds: s.attendees.map((a) => a.userId), urgent: !!s.urgent }
   if (event.allDay) return { ...base, allDay: true, date: event.start, endDate: addDays(event.end, -1), start: '10:00', end: '11:00' }
   const a = zonedParts(new Date(event.start), timeZone)
   const b = zonedParts(new Date(event.end), timeZone)

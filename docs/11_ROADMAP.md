@@ -13,8 +13,8 @@ pass end to end in the browser, not when the code compiles.
 | 1.5 | Company email-domain lock + team chat (channels, DMs, groups, files, realtime) | ✅ Done ([14](14_TEAM_CHAT.md)) |
 | 2 | Calendar connection, availability, slot finding | ✅ Built. **Real Google/Microsoft calendars still to verify** (needs OAuth test users) |
 | 3 | Approvals + booking meetings with Pimon | 🟡 Approval flow built (Pimon adds busy time/meetings to Skedula's calendar after your Confirm). Booking with email invites and Google/Outlook still to do |
-| 4 | Meetings page + documents | ⏳ |
-| 5 | Video room + meeting chat + Pimon answers from documents | ⏳ |
+| 4 | Meetings page + documents | 🟡 Meetings page, RSVP, agenda, meeting chat built (D42). Documents for Pimon (D44), conflicts and urgent meetings (D45) built. Document visibility per guest to do |
+| 5 | Video room + meeting chat + Pimon answers from documents | 🟡 Own video room (self-hosted LiveKit) + meeting chat (D42) + guest links (D43) + documents and Pimon answering from them, in the room and on the meeting page (D44) built. `@Pimon` in every chat, the meeting's included (D47), and calls (D46) built. Transcription to do |
 | 6 | Interview mode, guests polish, pre-meeting brief | ⏳ |
 | 7 (v2) | Live transcription, voice, summaries from audio | Later |
 
@@ -24,7 +24,7 @@ pass end to end in the browser, not when the code compiles.
 |---|---|---|
 | Phase 1 | **Google OAuth client** ([setup](05_INTEGRATIONS.md#setup-one-time-by-the-project-owner)) | `api/.env` → `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 | Phase 1 | **Microsoft app registration** ([setup](05_INTEGRATIONS.md#setup-one-time)) | `api/.env` → `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
-| Phase 5 | **LiveKit** project | `api/.env` → `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` |
+| Production video | A public `wss://` address and TURN for the self-hosted LiveKit (local runs in Docker already) | server config + `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` |
 
 ---
 
@@ -103,7 +103,7 @@ Pimon from working out times itself (see D27). Covered by `api/tests/services/sc
 ## Phase 4: Meetings page and documents
 
 **Build**
-- Meeting page: details, attendees with RSVP, agenda, documents.
+- ✅ Meeting page: details, attendees with RSVP, agenda (D42). Documents to do.
 - Upload, visibility, delete, retention option. Indexing pipeline in ai-service (extract → chunk →
   embed) + pgvector.
 - Pimon tool `attach_document` (via approval).
@@ -116,9 +116,10 @@ Pimon from working out times itself (see D27). Covered by `api/tests/services/sc
 ## Phase 5: Video room and Pimon in the meeting
 
 **Build**
-- LiveKit room: tokens, room UI (video, mic, camera, screen share), mobile layout.
-- Guest join links.
-- Socket.IO gateway. Shared chat + private panel. Queue rules (3 parallel, 1 per person, dedupe).
+- ✅ LiveKit room: tokens, room UI (video, mic, camera, screen share), mobile layout, meeting chat (D42).
+- ✅ Guest join links (D43).
+- ✅ Calls from a chat (D46), `@Pimon` in the shared chat (D47), the private panel (D44).
+- Queue rules shown to people. Queue rules (3 parallel, 1 per person, dedupe).
 - `ask_meeting_documents` with hybrid search, citations and the visibility rules.
 
 **Accepted when**

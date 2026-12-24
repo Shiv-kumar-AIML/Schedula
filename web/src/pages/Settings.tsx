@@ -29,7 +29,7 @@ const CONTENT: Record<Exclude<SettingsKey, 'billing'>, () => ReactNode> = {
   joining: () => <JoiningSection />,
   roles: () => (
     <>
-      <SectionTitle title="People & roles">Who can do what. Owners and admins manage access; HR runs people; managers run teams and tasks; members do their own work.</SectionTitle>
+      <SectionTitle title="Roles & access">Who can do what in Skedula.</SectionTitle>
       <Members embedded />
     </>
   ),
@@ -45,7 +45,7 @@ function NavItem({ section, active, desktopOnly = false }: { section: SettingsSe
       <Icon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{section.label}</span>
       {section.soon ? (
-        <span className="rounded-md bg-rose/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-text">Soon</span>
+        <span className="rounded-md bg-rose/15 px-1.5 py-0.5 text-2xs font-semibold text-rose-text">Soon</span>
       ) : (
         <ChevronRight className="size-4 shrink-0 text-muted-foreground md:hidden" />
       )}
@@ -91,11 +91,11 @@ export default function Settings() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className={cn(current && 'max-md:hidden')}>
-        <PageHeader title="Settings" subtitle={company.length ? `You, and ${me?.organization?.name ?? 'your company'}.` : 'Your profile, hours and notifications.'} />
+        <PageHeader title="Settings" subtitle={company.length ? `For you, and for ${me?.organization?.name ?? 'your company'}.` : 'Your profile, hours and notifications.'} />
       </div>
       <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
         <nav aria-label="Settings" className={cn('h-fit space-y-1 md:sticky md:top-4', current && 'max-md:hidden')}>
-          <p className="px-3 pb-1 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">You</p>
+          <p className="px-3 pb-1 text-2xs font-semibold text-muted-foreground">You</p>
           <div className="space-y-1 max-md:space-y-2">
             {you.map((s) => (
               <NavItem key={s.key} section={s} active={s.key === shown} desktopOnly={!current} />
@@ -103,7 +103,7 @@ export default function Settings() {
           </div>
           {company.length > 0 && (
             <>
-              <p className="truncate px-3 pt-4 pb-1 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Company · {me?.organization?.name}</p>
+              <p className="truncate px-3 pt-4 pb-1 text-2xs font-semibold text-muted-foreground">Company · {me?.organization?.name}</p>
               <div className="space-y-1 max-md:space-y-2">
                 {company.map((s) => (
                   <NavItem key={s.key} section={s} active={s.key === shown} desktopOnly={!current} />
@@ -114,7 +114,7 @@ export default function Settings() {
         </nav>
         <section aria-label={current?.label ?? 'Profile'} className={cn('min-w-0', !current && 'max-md:hidden')}>
           {current && (
-            <Link to="/app/settings" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground md:hidden">
+            <Link to="/app/settings" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground md:hidden">
               <ChevronLeft className="size-4" /> Settings
             </Link>
           )}

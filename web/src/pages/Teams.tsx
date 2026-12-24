@@ -109,7 +109,7 @@ function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
     event.preventDefault()
     const id = await teamChannelId(team.id).catch(() => null)
     if (id) navigate(`/app/chat/${id}`)
-    else toast.error('Couldn’t open the team’s channel.')
+    else toast.error('Couldn’t open the team’s chat.')
   }
   return (
     <Link to={`/app/teams/${team.id}`} className={`${TILES[index % TILES.length]} bento bento-press flex flex-col p-4`}>
@@ -122,7 +122,7 @@ function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
           </p>
         </div>
         {team.myRole && (
-          <span className="shrink-0 rounded-full border border-edge bg-card px-2 py-0.5 text-[11px] font-bold">{team.myRole === 'LEAD' ? 'Lead' : 'Member'}</span>
+          <span className="shrink-0 rounded-full border border-edge bg-card px-2 py-0.5 text-2xs font-bold">{team.myRole === 'LEAD' ? 'Lead' : 'Member'}</span>
         )}
       </div>
       <p className="mt-3 line-clamp-2 min-h-10 text-sm text-muted-foreground">{team.description || 'No description yet.'}</p>
@@ -139,7 +139,7 @@ function TeamCard({ team, index }: { team: TeamSummary; index: number }) {
         </div>
         {team.myRole && (
           <Button variant="outline" size="sm" onClick={openChannel}>
-            <MessagesSquare /> Open channel
+            <MessagesSquare /> Open chat
           </Button>
         )}
       </div>
@@ -176,7 +176,7 @@ export default function Teams() {
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Teams"
-        subtitle="Small groups inside your workspace. One person can be in many. Pimon uses them when you say “my team”."
+        subtitle="Each team has its own chat, meetings and tasks."
         actions={
           canCreate && (
             <Button size="lg" onClick={() => setCreating(true)}>
@@ -209,7 +209,7 @@ export default function Teams() {
         <div className="space-y-10">
           {mine.length > 0 && (
             <section>
-              <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Your teams</h2>
+              <h2 className="mb-3 text-xs font-semibold text-muted-foreground">Your teams</h2>
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {mine.map((team, i) => (
                   <TeamCard key={team.id} team={team} index={i} />
@@ -219,7 +219,7 @@ export default function Teams() {
           )}
           {others.length > 0 && (
             <section>
-              <h2 className="mb-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">Other teams in the workspace</h2>
+              <h2 className="mb-3 text-xs font-semibold text-muted-foreground">Other teams</h2>
               <ul className="panel divide-y divide-border overflow-hidden">
                 {others.map((team) => (
                   <OtherTeamRow key={team.id} team={team} />

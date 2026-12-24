@@ -19,8 +19,8 @@ type View = 'mine' | 'given' | 'team'
 type Show = 'open' | 'done'
 
 const EMPTY: Record<View, Record<Show, string>> = {
-  mine: { open: 'Nothing on your plate. When someone gives you a task, it shows up here — and you get a notification.', done: 'Tasks you finish show up here.' },
-  given: { open: 'You haven’t given anyone a task. Use New task, or ask Pimon: “give <person> the Q4 report by Friday”.', done: 'Tasks you gave that are finished show up here.' },
+  mine: { open: 'No tasks for you right now. When someone gives you one, it shows up here.', done: 'Tasks you finish show up here.' },
+  given: { open: 'You haven’t given anyone a task. Press New task to give one.', done: 'Tasks you gave that are finished show up here.' },
   team: { open: 'No open tasks in your teams.', done: 'Finished team tasks show up here.' },
 }
 
@@ -36,17 +36,17 @@ function TaskRow({ task, view, onOpen, onDone }: { task: Task; view: View; onOpe
           type="button"
           onClick={onDone}
           aria-label={`Mark “${task.title}” done`}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md border-2 border-edge bg-card text-transparent transition-colors hover:border-mint hover:text-mint"
+          className="relative flex size-7 shrink-0 items-center justify-center rounded-md border-2 border-muted-foreground/35 bg-card text-transparent transition-colors after:absolute after:-inset-2.5 hover:border-mint hover:text-mint"
         >
           <Check className="size-3.5" />
         </button>
       ) : (
-        <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md border-2', finished ? 'border-mint bg-mint text-white' : 'border-edge')} aria-hidden>
+        <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md border-2', finished ? 'border-mint bg-mint text-white' : 'border-edge')} aria-hidden>
           {finished && <Check className="size-3.5" />}
         </span>
       )}
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <p className={cn('truncate font-medium', finished && 'text-muted-foreground line-through decoration-1')}>{task.title}</p>
+        <p className={cn('line-clamp-2 font-medium', finished && 'text-muted-foreground line-through decoration-1')}>{task.title}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
           {due && <span className={cn(due.tone === 'late' && 'font-semibold text-destructive', due.tone === 'soon' && 'font-semibold text-rose-text')}>{due.text}</span>}
           {task.status === 'IN_PROGRESS' && <span className="font-semibold text-brand-text">In progress</span>}
@@ -58,7 +58,7 @@ function TaskRow({ task, view, onOpen, onDone }: { task: Task; view: View; onOpe
           )}
         </p>
       </button>
-      {task.priority !== 'MEDIUM' && <span className={cn('hidden rounded-md px-2 py-0.5 text-[11px] font-semibold sm:inline', PRIORITY_TONE[task.priority])}>{PRIORITY_LABELS[task.priority]}</span>}
+      {task.priority !== 'MEDIUM' && <span className={cn('rounded-md px-2 py-0.5 text-2xs font-semibold', PRIORITY_TONE[task.priority])}>{PRIORITY_LABELS[task.priority]}</span>}
       {who && (
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title={view === 'mine' ? `From ${who.name}` : `For ${who.name}`}>
           <PersonAvatar person={who} className="size-6" />
@@ -175,7 +175,7 @@ export default function Tasks() {
           {groups.map((g) => (
             <section key={g.key} aria-label={g.title}>
               {show === 'open' && (
-                <h2 className={cn('mb-2 text-xs font-bold tracking-wide uppercase', g.key === 'overdue' ? 'text-destructive' : 'text-muted-foreground')}>
+                <h2 className={cn('mb-2 text-xs font-semibold', g.key === 'overdue' ? 'text-destructive' : 'text-muted-foreground')}>
                   {g.title} <span className="font-semibold tabular-nums opacity-70">{g.tasks.length}</span>
                 </h2>
               )}

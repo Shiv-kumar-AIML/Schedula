@@ -1,6 +1,10 @@
 import { prisma } from '../lib/prisma';
 import { deleteFile } from '../services/StorageService';
 import { sendWorkAnniversaries } from '../services/AnniversaryService';
+import { failStuckDocuments } from '../services/MeetingDocumentService';
+import { failStuckAsks } from '../services/MeetingAskService';
+import { closeEmptyMeetings } from '../services/MeetingService';
+import { failStuckPimonReplies } from '../services/PimonChatService';
 
 // Database upkeep (docs/00_BLUEPRINT.md §8.2). Each job is idempotent: running it twice, or on
 // two instances at once, gives the same result as running it once. Each returns how many rows
@@ -89,6 +93,12 @@ export const MAINTENANCE_JOBS: MaintenanceJob[] = [
   { name: 'fail-stuck-approvals', everyMs: 5 * MINUTE, run: failStuckApprovals },
   { name: 'purge-idempotency-keys', everyMs: HOUR, run: purgeIdempotencyKeys },
   { name: 'purge-orphan-attachments', everyMs: HOUR, run: purgeOrphanAttachments },
+  // Meeting documents and questions to Pimon stuck after an API restart (D44).
+  { name: 'fail-stuck-meeting-work', everyMs: 5 * MINUTE, run: async () => (await failStuckDocuments()) + (await failStuckAsks()) },
+  // Calls nobody joined, and meetings left LIVE by a missed webhook (D46).
+  { name: 'close-empty-meetings', everyMs: 5 * MINUTE, run: closeEmptyMeetings },
+  // "@Pimon" replies in chat stuck after an API restart (D47).
+  { name: 'fail-stuck-pimon-replies', everyMs: 5 * MINUTE, run: failStuckPimonReplies },
   { name: 'purge-sessions', everyMs: DAY, run: purgeSessions },
   { name: 'purge-invitations', everyMs: DAY, run: purgeInvitations },
   // Hourly so each company gets it soon after its own midnight; dedupeKey keeps it to one a year.

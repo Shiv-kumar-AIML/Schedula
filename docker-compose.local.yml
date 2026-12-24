@@ -65,6 +65,12 @@ services:
       - DATABASE_URL=postgresql://postgres:password@postgres:5432/skedula
       - AI_SERVICE_URL=http://ai-service:8000
       - REDIS_URL=redis://:${REDIS_PASSWORD:-skedula-local}@redis:6379/0
+      # Video rooms (D42): the browser connects to LIVEKIT_URL, the API to LIVEKIT_HOST. Local
+      # development keys only — never use these anywhere reachable from the internet.
+      - LIVEKIT_URL=${LIVEKIT_URL:-ws://localhost:7880}
+      - LIVEKIT_HOST=http://livekit:7880
+      - LIVEKIT_API_KEY=devkey
+      - LIVEKIT_API_SECRET=${LIVEKIT_DEV_SECRET:-skedula-local-dev-secret-change-me-0001}
     # Bind-mounted source replaces the image's script, which isn't +x — run it via sh.
     entrypoint: ["sh", "./docker-entrypoint.sh"]
     command: ["npm", "run", "dev"]
@@ -77,6 +83,27 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks:
+      - skedula-local-network
+
+  # Meetings' video rooms (docs/07, D42). Self-hosted LiveKit for development: signalling on
+  # 7880, media on 7881/tcp and 7882/udp. Webhooks go to the API inside the network.
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    container_name: skedula_livekit_local
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    environment:
+      - "LIVEKIT_KEYS=devkey: ${LIVEKIT_DEV_SECRET:-skedula-local-dev-secret-change-me-0001}"
+      # Where browsers send media. Set LIVEKIT_NODE_IP to this machine's LAN IP in the root .env
+      # (`ip -4 route get 1.1.1.1` → src): Firefox won't use 127.0.0.1 for WebRTC. Chrome works with either.
+      - "NODE_IP=${LIVEKIT_NODE_IP:-127.0.0.1}"
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./infra/livekit/livekit.local.yaml:/etc/livekit.yaml:ro
     networks:
       - skedula-local-network
 

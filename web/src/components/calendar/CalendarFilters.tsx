@@ -1,15 +1,16 @@
 import { cn } from '@/lib/utils'
 import { FILTERS, type CalendarFilter } from './eventKinds'
 
-// One filter at a time, with counts for the dates on screen so empty kinds are obvious
-// before clicking. A kind with nothing in it (and not selected) still shows, greyed.
+// One filter at a time, with counts for the dates on screen. Only kinds that are there are
+// offered, and with a single kind there is nothing to filter, so the card isn't shown.
 export default function CalendarFilters({ active, onChange, counts }: { active: CalendarFilter; onChange: (f: CalendarFilter) => void; counts: Record<CalendarFilter, number> }) {
+  const offered = FILTERS.filter(({ key }) => key === 'ALL' || key === active || counts[key] > 0)
+  if (offered.length < 3 && active === 'ALL') return null
   return (
     <section className="panel p-4" aria-label="Show">
-      <h3 className="font-heading text-[15px] font-bold text-brand-text">Show</h3>
-      <p className="mt-0.5 mb-3 text-xs text-muted-foreground">Counts are for the dates on screen</p>
+      <h3 className="mb-2 font-heading text-sm font-bold">Show</h3>
       <div className="space-y-0.5" role="radiogroup" aria-label="Calendar filter">
-        {FILTERS.map(({ key, label, icon: Icon, tile }) => {
+        {offered.map(({ key, label, icon: Icon, tile }) => {
           const selected = active === key
           const count = counts[key] ?? 0
           return (
@@ -24,8 +25,8 @@ export default function CalendarFilters({ active, onChange, counts }: { active: 
               <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-lg', tile)}>
                 <Icon className="size-3.5" />
               </span>
-              <span className={cn('min-w-0 flex-1 truncate text-[13px]', selected ? 'font-semibold text-brand-text' : '')}>{label}</span>
-              <span className={cn('min-w-[22px] shrink-0 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums', count > 0 ? tile : 'text-muted-foreground')}>{count}</span>
+              <span className={cn('min-w-0 flex-1 truncate text-sm', selected ? 'font-semibold text-brand-text' : '')}>{label}</span>
+              <span className={cn('min-w-[22px] shrink-0 rounded-full px-1.5 py-0.5 text-center text-2xs font-semibold tabular-nums', count > 0 ? tile : 'text-muted-foreground')}>{count}</span>
             </button>
           )
         })}

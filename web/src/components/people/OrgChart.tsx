@@ -42,7 +42,7 @@ function PersonCard({ employee, highlight }: { employee: Employee; highlight?: b
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">
           {employee.name}
-          {employee.status === 'INVITED' && <span className="ml-2 rounded bg-rose/15 px-1.5 text-[10px] font-semibold text-rose-text">Joining</span>}
+          {employee.status === 'INVITED' && <span className="ml-2 rounded bg-rose/15 px-1.5 text-2xs font-semibold text-rose-text">Joining</span>}
         </p>
         <p className="truncate text-xs text-muted-foreground">{[employee.designation, employee.department?.name].filter(Boolean).join(' · ') || employee.workEmail}</p>
       </div>
@@ -109,7 +109,7 @@ export default function OrgChart({ employees, meId }: { employees: Employee[] | 
       </ul>
       {unplaced.length > 0 && (
         <section>
-          <h3 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase">{trees.length ? 'No manager set' : 'Everyone'}</h3>
+          <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{trees.length ? 'No manager set' : 'Everyone'}</h3>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {unplaced.map((n) => (
               <li key={n.employee.id}>

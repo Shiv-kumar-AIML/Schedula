@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { calendarLimiter } from '../../middleware/rateLimiters';
 import { recordAuditEvent } from '../../services/AuditEventService';
+import { pushCards } from '../../services/ChatService';
 import { APPROVAL_ACTIONS, approve, propose, toApprovalDto } from '../../services/ApprovalService';
 
 // Pimon's approval flow (docs/06 "Approval flow"). Pimon (internal key + acting user) may only
@@ -133,6 +134,8 @@ router.post('/:id/approve', calendarLimiter, async (req, res) => {
     if (!approval) return;
     const result = await approve(req, approval);
     await recordAuditEvent(req, { action: 'approval.decided', entityType: 'ApprovalRequest', entityId: approval.id, metadata: { decision: 'approve', status: result.approval?.status ?? null } });
+    // Proposed in a team chat: everyone there sees how it ended (D47).
+    await pushCards(approval.organizationId, { approvalId: approval.id });
     return res.status(result.status).json({
       approval: result.approval ? toApprovalDto(result.approval) : null,
       ...(result.message ? { message: result.message } : {}),
@@ -152,6 +155,7 @@ router.post('/:id/reject', async (req, res) => {
     const now = await prisma.approvalRequest.findUnique({ where: { id: approval.id } });
     if (updated.count !== 1) return res.status(409).json({ approval: now ? toApprovalDto(now) : null, message: 'This was already decided.' });
     await recordAuditEvent(req, { action: 'approval.decided', entityType: 'ApprovalRequest', entityId: approval.id, metadata: { decision: 'reject' } });
+    await pushCards(approval.organizationId, { approvalId: approval.id });
     return res.json({ approval: toApprovalDto(now!) });
   } catch (error) {
     return fail(res, error, 'POST /api/app/approvals/:id/reject');

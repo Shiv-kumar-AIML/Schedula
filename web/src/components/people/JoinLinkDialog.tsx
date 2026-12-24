@@ -105,7 +105,7 @@ export default function JoinLinkDialog({ onOpenChange, onChanged }: { onOpenChan
         <DialogHeader>
           <DialogTitle>Company join link</DialogTitle>
           <DialogDescription>
-            One link for your whole team. Post it in your group: everyone {domain ? `with an @${domain} email ` : ''}who opens it joins, adds their own employee ID, team and manager, and appears in People for you to check.
+            One link for everyone. Post it in your company group. People {domain ? `with an @${domain} email ` : ''}join and fill in their own details, and you check them in People.
           </DialogDescription>
         </DialogHeader>
 
@@ -153,7 +153,7 @@ export default function JoinLinkDialog({ onOpenChange, onChanged }: { onOpenChan
               </div>
             </div>
             {errors.cap && <p className="text-xs text-destructive">{errors.cap}</p>}
-            <p className="text-xs text-muted-foreground">Everyone joins as a member and adds their own position and team. Give anyone a bigger role later in Settings → People &amp; roles.</p>
+            <p className="text-xs text-muted-foreground">Everyone joins as a member. You can change roles later in Settings.</p>
             {formError && <p className="text-sm font-medium text-destructive">{formError}</p>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -167,7 +167,7 @@ export default function JoinLinkDialog({ onOpenChange, onChanged }: { onOpenChan
         )}
 
         <section className="space-y-2 border-t border-edge pt-4" aria-label="Open join links">
-          <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">Open links</h3>
+          <h3 className="text-xs font-semibold text-muted-foreground">Open links</h3>
           {!links ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : links.length === 0 ? (
@@ -185,7 +185,7 @@ export default function JoinLinkDialog({ onOpenChange, onChanged }: { onOpenChan
                       {l.createdBy ? ` · by ${l.createdBy}` : ''}
                     </p>
                   </div>
-                  {l.waitingForReview > 0 && <span className={cn('rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold text-rose-text')}>{l.waitingForReview} to review</span>}
+                  {l.waitingForReview > 0 && <span className={cn('rounded-md bg-rose/15 px-2 py-0.5 text-2xs font-semibold text-rose-text')}>{l.waitingForReview} to review</span>}
                   <Button size="sm" variant="ghost" onClick={() => stop(l)}>
                     Stop
                   </Button>

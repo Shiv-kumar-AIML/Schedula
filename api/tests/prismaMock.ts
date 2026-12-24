@@ -42,6 +42,11 @@ export const resetPrismaMock = () => {
   prismaMock.employeeProfile.create.mockResolvedValue({ id: 'employee-created' });
   // A link invite claims a seat (InvitationService); the claim succeeds unless a test says otherwise.
   prismaMock.invitation.updateMany.mockResolvedValue({ count: 1 });
+  // Nobody is away and no chat shows this meeting, unless a test says otherwise.
+  prismaMock.employeeProfile.findMany.mockResolvedValue([]);
+  prismaMock.holiday.findMany.mockResolvedValue([]);
+  prismaMock.message.findMany.mockResolvedValue([]);
+  prismaMock.calendarEntryAttendee.updateMany.mockResolvedValue({ count: 0 });
 };
 resetTransaction();
 

@@ -45,7 +45,7 @@ export function CompanyGeneralSection() {
   }
   return (
     <div>
-      <SectionTitle title="General">Everyone in the company sees its name.</SectionTitle>
+      <SectionTitle title="Company details">Your company’s name, timezone, leave year and weekend.</SectionTitle>
       {!setup ? (
         <Skeleton className="h-96" />
       ) : (
@@ -68,7 +68,7 @@ export function StructureSection() {
   const { setup, reload } = useCompanySetup()
   return (
     <div>
-      <SectionTitle title="Departments & offices">The structure on your org chart, and where people work.</SectionTitle>
+      <SectionTitle title="Departments & offices">The parts of your company, and where people work.</SectionTitle>
       {!setup ? (
         <Skeleton className="h-96" />
       ) : (
@@ -126,7 +126,7 @@ export function JoiningSection() {
 
   return (
     <div>
-      <SectionTitle title="Join & invite rules">How new people get into the company. Everyone joins as a member; HR reviews the details they fill in.</SectionTitle>
+      <SectionTitle title="How people join">New people join as members. HR checks the details they fill in.</SectionTitle>
       {!org ? (
         <Skeleton className="h-48" />
       ) : (
@@ -136,8 +136,8 @@ export function JoiningSection() {
               <p className="font-semibold">{org.emailDomain ? `Auto-join for @${org.emailDomain}` : 'Auto-join'}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {org.emailDomain
-                  ? 'Anyone who signs in with a company email joins as a member — no link needed. Their details then wait for review in People.'
-                  : 'Needs a workspace that belongs to a company email domain.'}
+                  ? 'Anyone with a company email can sign in and join. No link needed.'
+                  : 'Your company needs its own email domain for this.'}
               </p>
               {!canToggle && (
                 <p className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -150,13 +150,13 @@ export function JoiningSection() {
           <section className="bento flex flex-wrap items-center gap-4 p-5" aria-label="Join links">
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Join links</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">One link to post in your company group. It works for up to 3 days, and you can stop it any time.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">One link for everyone. Post it in your company group; it works for up to 3 days.</p>
             </div>
             <Button onClick={() => setLinksOpen(true)}>
               <Link2 /> Join links
             </Button>
           </section>
-          {canToggle && <p className="text-xs text-muted-foreground">To invite one person by email with a role, use People & roles.</p>}
+          {canToggle && <p className="text-xs text-muted-foreground">Inviting just one person? Use Add employee in People.</p>}
         </div>
       )}
       {linksOpen && <JoinLinkDialog onOpenChange={setLinksOpen} onChanged={() => {}} />}

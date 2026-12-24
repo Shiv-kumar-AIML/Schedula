@@ -154,7 +154,7 @@ router.get('/me', async (req, res) => {
   const { id: userId, organizationId } = req.user!;
   try {
     const id = await myEmployeeId(organizationId, userId);
-    if (!id) return res.status(404).json({ message: 'You have no employee record in this workspace yet.' });
+    if (!id) return res.status(404).json({ message: 'You have no employee record here yet.' });
     const [employee, personal, teamCount, prefs, self] = await Promise.all([
       getEmployee(organizationId, id),
       prisma.employeePersonal.findFirst({ where: { employeeId: id, organizationId }, select: PERSONAL_SELECT }),
@@ -211,7 +211,7 @@ router.put('/me/personal', async (req, res) => {
   const { id: userId, organizationId } = req.user!;
   try {
     const id = await myEmployeeId(organizationId, userId);
-    if (!id) return res.status(404).json({ message: 'You have no employee record in this workspace yet.' });
+    if (!id) return res.status(404).json({ message: 'You have no employee record here yet.' });
     const personal = await savePersonal(organizationId, id, parsed.data);
     return res.json({ personal });
   } catch (error) {
@@ -238,7 +238,7 @@ router.post('/me/report', async (req, res) => {
       where: { organizationId_userId: { organizationId, userId } },
       select: { id: true, firstName: true, lastName: true, invitations: { where: { acceptedById: userId }, take: 1, select: { invitedById: true } } },
     });
-    if (!me) return res.status(404).json({ message: 'You have no employee record in this workspace yet.' });
+    if (!me) return res.status(404).json({ message: 'You have no employee record here yet.' });
     let recipients = me.invitations.map((i) => i.invitedById);
     if (!recipients.length) {
       recipients = (

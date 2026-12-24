@@ -16,13 +16,31 @@ export const readCsrfToken = (): string | null => {
   return match ? decodeURIComponent(match[1]!) : null
 }
 
+// A brand-new browser has no CSRF cookie yet. If its first requests ran at once, each response
+// would set a DIFFERENT XSRF-TOKEN and a POST (e.g. /auth/refresh) could send one token while the
+// browser already holds the other → 403. So the first request alone fetches the cookie
+// (GET /auth/config, public) and every other request waits for it.
+let csrfReady: Promise<unknown> | null = null
+export const ensureCsrfCookie = (): Promise<unknown> => {
+  if (readCsrfToken()) return Promise.resolve()
+  csrfReady ??= axios.get(`${API_URL}/app/auth/config`, { withCredentials: true }).catch(() => undefined).finally(() => {
+    csrfReady = null
+  })
+  return csrfReady
+}
+
+api.interceptors.request.use(async (config) => {
+  await ensureCsrfCookie()
+  return config
+})
+
 // Single-flight: /auth/refresh rotates the refresh token, so two concurrent refreshes would
 // present an already-rotated token and log the user out. Every caller (this interceptor and
 // the fetch()-based Pimon stream) shares the one in-flight attempt.
 let refreshInFlight: Promise<boolean> | null = null
 export const refreshSession = (): Promise<boolean> => {
-  refreshInFlight ??= axios
-    .post(`${API_URL}/app/auth/refresh`, {}, { withCredentials: true, withXSRFToken: true })
+  refreshInFlight ??= ensureCsrfCookie()
+    .then(() => axios.post(`${API_URL}/app/auth/refresh`, {}, { withCredentials: true, withXSRFToken: true }))
     .then(
       () => true,
       () => false,
@@ -34,7 +52,7 @@ export const refreshSession = (): Promise<boolean> => {
 }
 
 const PUBLIC_ROUTES = ['/', '/sign-in', '/sign-up', '/onboarding']
-const isPublicPath = (path: string) => PUBLIC_ROUTES.includes(path) || path.startsWith('/invite/')
+const isPublicPath = (path: string) => PUBLIC_ROUTES.includes(path) || path.startsWith('/invite/') || path.startsWith('/join/')
 
 api.interceptors.response.use(
   (response) => response,

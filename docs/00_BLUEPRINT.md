@@ -661,8 +661,8 @@ user `{org}:{user}`. Recipients are computed at send time from current membershi
 | `conversation:read`, `conversation:changed` | read state, membership | ids |
 | `typing` | client → server (only non-data event accepted) | conversationId |
 | `presence:snapshot`, `presence:update` | online status | user ids |
+| `call:ringing`, `call:stopped` | a call from a chat (D46) | see [14](14_TEAM_CHAT.md) |
 | `calendar:changed` | a Skedula meeting you're on changed | `{action, entryId, title, by}` |
-| 🔜 `/meetings` namespace: `room:join`, `room:presence`, `chat:send`, `chat:message`, `pimon:queued/status/delta/done/error` | meeting room (P5) | see [07](07_MEETING_ROOM_AND_CHAT.md#realtime-events) |
 
 ---
 

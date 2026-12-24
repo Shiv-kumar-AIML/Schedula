@@ -217,7 +217,7 @@ describe('POST /api/app/chat/conversations/direct', () => {
     prismaMock.organizationMembership.findMany.mockResolvedValue([]);
     const res = await openDirect(OTHER_USER_ID);
     expect(res.status).toBe(400);
-    expect(res.body.message).toBe('That person is not in this workspace.');
+    expect(res.body.message).toBe('That person is not in this company.');
     expect(prismaMock.organizationMembership.findMany.mock.calls[0][0].where).toMatchObject({ organizationId: ORG_ID, userId: { in: [OTHER_USER_ID] } });
     expect(prismaMock.conversation.create).not.toHaveBeenCalled();
   });

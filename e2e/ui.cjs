@@ -19,7 +19,8 @@ const check = (name, ok, detail = '') => {
     page.on('console', (m) => m.type() === 'error' && !/status of 40[14]/.test(m.text()) && errors.push(`${page.url()}: console ${m.text().slice(0, 140)}`))
     return page
   }
-  const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  // Against the screen, not window.innerWidth: a phone zooms out to fit a page that is too wide.
+  const overflow = (page) => page.evaluate((w) => document.documentElement.scrollWidth - w, page.viewportSize().width)
 
   // Public pages, desktop + phone.
   for (const [label, vp, mobile] of [['desktop', { width: 1440, height: 900 }, false], ['phone', { width: 390, height: 844 }, true]]) {
@@ -69,8 +70,8 @@ const check = (name, ok, detail = '') => {
   await d.waitForTimeout(300)
   check('people: the org chart renders', /Olivia/.test(await d.locator('main').innerText()))
   await d.getByRole('button', { name: 'Add employee' }).click()
-  await d.getByRole('button', { name: 'Add and get joining link' }).waitFor({ timeout: 8000 })
-  await d.getByRole('button', { name: 'Add and get joining link' }).click()
+  await d.getByRole('button', { name: 'Add and get invite link' }).waitFor({ timeout: 8000 })
+  await d.getByRole('button', { name: 'Add and get invite link' }).click()
   const addText = await d.locator('[role=dialog]').innerText()
   check('add employee validates name and work email before submitting', /first name/i.test(addText) && /work email/i.test(addText))
   await d.keyboard.press('Escape')
@@ -80,9 +81,9 @@ const check = (name, ok, detail = '') => {
   await d.goto(`${WEB}/app/settings`, { waitUntil: 'networkidle' })
   const nav = d.locator('nav[aria-label="Settings"]')
   const navText = await nav.innerText()
-  check('settings: the owner sees You and Company sections', /Profile/.test(navText) && /Notifications/.test(navText) && /General/.test(navText) && /Danger zone/.test(navText))
+  check('settings: the owner sees You and Company sections', /Profile/.test(navText) && /Notifications/.test(navText) && /Company details/.test(navText) && /Ownership & closing/.test(navText))
   check('settings: Profile opens first with your name', (await d.locator('#me-first').inputValue()) === 'Olivia')
-  await nav.getByRole('link', { name: 'People & roles' }).click()
+  await nav.getByRole('link', { name: 'Roles & access' }).click()
   await d.getByRole('button', { name: 'Invite by link' }).click()
   await d.getByRole('button', { name: 'Create invite' }).click()
   check('invite form validates the email before submitting', /valid email/i.test(await d.locator('[role=dialog]').innerText()))
@@ -102,9 +103,9 @@ const check = (name, ok, detail = '') => {
   await nav.getByRole('link', { name: 'Sign-in & security' }).click()
   await d.getByText('This device').waitFor({ timeout: 8000 })
   check('settings: this device is listed', true)
-  await nav.getByRole('link', { name: 'Danger zone' }).click()
-  await d.getByRole('button', { name: 'Close workspace' }).click()
-  check('settings: closing asks for the company name', await d.getByRole('dialog').getByRole('button', { name: 'Close the workspace' }).isDisabled())
+  await nav.getByRole('link', { name: 'Ownership & closing' }).click()
+  await d.getByRole('button', { name: 'Close company' }).click()
+  check('settings: closing asks for the company name', await d.getByRole('dialog').getByRole('button', { name: 'Close the company' }).isDisabled())
   await d.keyboard.press('Escape')
 
   // Leave policy (Settings) and the Leave page (docs/18_LEAVE.md).
@@ -117,7 +118,7 @@ const check = (name, ok, detail = '') => {
     await d.getByRole('dialog').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {})
   }
   const policy = await d.locator('main').innerText()
-  check('leave policy: HR adds Casual leave from a preset, rules shown in words', /Casual leave/.test(policy) && /Sandwich rule/.test(policy) && /Max 2 per month/.test(policy), policy.replace(/\s+/g, ' ').slice(0, 300))
+  check('leave policy: HR adds Casual leave from a preset, rules shown in words', /Casual leave/.test(policy) && /Weekends in between count/.test(policy) && /Max 2 per month/.test(policy), policy.replace(/\s+/g, ' ').slice(0, 300))
   await d.goto(`${WEB}/app/leave`, { waitUntil: 'networkidle' })
   await d.waitForTimeout(800)
   check('leave: the balance card shows Casual leave', /Casual leave/.test(await d.locator('main').innerText()))
@@ -235,11 +236,36 @@ const check = (name, ok, detail = '') => {
   // Phone: app layout and menu.
   const m = await newPage({ width: 390, height: 844 }, true)
   await m.context().addCookies((await d.context().cookies()).map((c) => ({ ...c })))
-  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/pimon', '/app/settings', '/app/settings/notifications', '/app/settings/roles', '/app/leave', '/app/settings/leave']) {
+  // Comfortable to read and to press (D49): no text under 13px (initials in a face aside), and
+  // buttons and tabs at least 36px high on a touch screen.
+  const uncomfortable = (page) =>
+    page.evaluate(() => {
+      const out = []
+      for (const e of document.querySelectorAll('main *')) {
+        if (!e.offsetParent) continue
+        const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').trim()
+        if (own.length > 2 && parseFloat(getComputedStyle(e).fontSize) < 13) out.push(`small text “${own.slice(0, 30)}”`)
+        if (e.matches('[data-slot=button], [role=tab]') && e.getBoundingClientRect().height < 36) out.push(`small button “${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)}”`)
+      }
+      return [...new Set(out)]
+    })
+  for (const path of ['/app', '/app/teams', '/app/people', '/app/chat', '/app/pimon', '/app/meetings', '/app/calendar', '/app/tasks', '/app/settings', '/app/settings/notifications', '/app/settings/roles', '/app/leave', '/app/settings/leave']) {
     await m.goto(WEB + path, { waitUntil: 'networkidle' })
-    await m.waitForTimeout(900)
-    check(`phone ${path} fits the screen`, (await overflow(m)) <= 0, `overflow ${await overflow(m)}px`)
+    await m.waitForTimeout(600)
+    const bad = await uncomfortable(m)
+    check(`phone ${path} fits the screen, easy to read and press`, (await overflow(m)) <= 0 && bad.length === 0, `overflow ${await overflow(m)}px ${bad.slice(0, 5).join(', ')}`)
   }
+  await m.goto(`${WEB}/app`, { waitUntil: 'networkidle' })
+  const bar = m.getByRole('navigation', { name: 'Quick menu' })
+  await bar.getByRole('link', { name: 'Tasks' }).click()
+  await m.getByRole('heading', { name: 'Tasks', exact: true }).waitFor({ timeout: 8000 })
+  check('phone: everyday pages are one tap away in the bottom bar', m.url().endsWith('/app/tasks') && (await bar.getByRole('link').count()) === 5)
+  // People → Message → the chat with that person, which uses the whole screen (no bottom bar).
+  await m.goto(`${WEB}/app/people`, { waitUntil: 'networkidle' })
+  await m.getByRole('button', { name: /^Message / }).locator('visible=true').first().click()
+  await m.waitForURL('**/app/chat/*', { timeout: 8000 }).catch(() => {})
+  await m.locator('textarea[aria-label="Message"]').waitFor({ timeout: 8000 }).catch(() => {})
+  check('phone: message a colleague straight from People', /\/app\/chat\/[0-9a-f-]+/.test(m.url()) && (await m.locator('textarea[aria-label="Message"]').isVisible()) && (await bar.count()) === 0, m.url())
   await m.goto(`${WEB}/app`, { waitUntil: 'networkidle' })
   await m.getByRole('button', { name: /Open menu/ }).click()
   await m.waitForTimeout(400)

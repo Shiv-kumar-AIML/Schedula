@@ -108,12 +108,19 @@ sends invites to everyone else, whatever their provider.
 
 ## LiveKit (video room)
 
-- **Start with LiveKit Cloud.** It has a free tier for development and needs no media servers to
-  run. Self-host later if cost requires it.
-- `api` mints a short-lived **room token** per participant: room = `meeting.roomName`, identity =
-  user id or guest id, and only the permissions they need.
-- Setup: create a project at livekit.io → copy `LIVEKIT_URL`, `LIVEKIT_API_KEY` and
-  `LIVEKIT_API_SECRET` into `api/.env`.
+- **Self-hosted** (D42): the `livekit` service in `docker-compose.local.yml`
+  (`livekit/livekit-server`, config `infra/livekit/livekit.local.yaml`; ports 7880 signalling,
+  7881/tcp and 7882/udp media). Production runs the same server on our own machine, behind TLS
+  (`wss://`) with TURN for strict networks.
+- `api` creates the room itself (`auto_create: false`) and mints a **10-minute token** per person (LiveKit refreshes it while connected) (`MeetingService.joinMeeting`): room =
+  `skedula-<meetingId>`, identity = user id, only room-join/publish/subscribe grants. It also calls
+  LiveKit's RoomService to close a room (End for everyone, deleting a live meeting).
+- LiveKit calls `POST /api/livekit/webhook` (signed with the same key/secret); `room_finished`
+  ends the meeting.
+- Env (api): `LIVEKIT_URL` (what browsers connect to, `ws://localhost:7880` locally),
+  `LIVEKIT_HOST` (how the api reaches the server, `http://livekit:7880` in Docker),
+  `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (the server gets the same pair as `LIVEKIT_KEYS`; locally
+  `LIVEKIT_DEV_SECRET`). Unset → meetings work without video (`VIDEO_OFF`).
 - Version 2: LiveKit Agents (Python) running in ai-service for live transcription and voice.
 
 ## LLM (NVIDIA NIM, OpenAI-compatible)
@@ -147,3 +154,10 @@ only for a feature that needs deeper reasoning, after measuring it.
   embedding models, so the provider and dimensions are decided in Phase 4 and recorded in
   [12](12_DECISIONS.md).
 - The old OpenAI key returned 401 and has been replaced.
+
+
+## Embeddings for meeting documents (D44, optional)
+
+`EMBEDDING_MODEL` (ai-service) on the same OpenAI-compatible endpoint as the LLM. Unset = keyword
+search only (PostgreSQL full-text with LLM-made keywords), which is the baseline. Any provider
+error falls back to keywords for that document or question. See `docs/08`.

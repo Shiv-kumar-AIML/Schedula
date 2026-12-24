@@ -39,20 +39,20 @@ export default function CompanySetupCard() {
     }
   }
   return (
-    <section className="panel flex flex-wrap items-center gap-3 p-4" aria-label="Company setup">
+    <section className="panel relative flex flex-wrap items-center gap-3 p-4 pr-12" aria-label="Company setup">
       <span className="bg-brand-gradient flex size-9 shrink-0 items-center justify-center rounded-lg text-white">
         <Building2 className="size-4" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-52">
         <p className="text-sm font-semibold">Finish setting up {me?.organization?.name}</p>
         <p className="text-xs text-muted-foreground">
-          {left} step{left === 1 ? '' : 's'} left: offices, departments, leave year and an HR person. They make the org chart and the Add employee form useful.
+          {left} step{left === 1 ? '' : 's'} left. You only do this once, and can change it later.
         </p>
       </div>
       <Button size="sm" render={<Link to="/app/company/setup" />} nativeButton={false}>
         Continue setup
       </Button>
-      <Button size="icon-sm" variant="ghost" aria-label="Hide setup reminder" onClick={hide}>
+      <Button size="icon-sm" variant="ghost" aria-label="Hide setup reminder" className="absolute top-3 right-3" onClick={hide}>
         <X />
       </Button>
     </section>

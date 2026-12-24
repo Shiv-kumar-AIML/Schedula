@@ -65,7 +65,7 @@ export default function AdjustDialog({ onOpenChange, onDone }: { onOpenChange: (
       onDone()
       onOpenChange(false)
     } catch (err) {
-      setFormError(apiErrorMessage(err, 'Could not adjust the balance.'))
+      setFormError(apiErrorMessage(err, 'Could not change the balance.'))
     } finally {
       setSaving(false)
     }
@@ -75,7 +75,7 @@ export default function AdjustDialog({ onOpenChange, onDone }: { onOpenChange: (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Adjust a balance</DialogTitle>
+          <DialogTitle>Change a balance</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="space-y-4">
           <div className="space-y-1.5">
@@ -122,7 +122,7 @@ export default function AdjustDialog({ onOpenChange, onDone }: { onOpenChange: (
               Cancel
             </Button>
             <Button type="submit" disabled={saving || !typeId}>
-              {saving ? 'Saving…' : 'Adjust'}
+              {saving ? 'Saving…' : 'Save'}
             </Button>
           </div>
         </form>

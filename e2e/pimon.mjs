@@ -83,6 +83,10 @@ const check = (name, ok, detail) => {
     times.push(r.secs)
     check('applying for leave never claims it was applied or approved without a card', (r.approval ? r.approval.action === 'leave.apply' : true) && !/(has been|is now|i('ve| have)) (applied|approved|booked)/i.test(r.reply), `${r.tools} | ${r.approval?.summary ?? r.reply.slice(0, 140)}`)
     if (r.approval) await call('POST', `/approvals/${r.approval.id}/reject`, {})
+    // Meetings (D42): read from the API; Pimon never claims to have joined or RSVP'd for the user.
+    r = await ask('What meetings do I have coming up?')
+    times.push(r.secs)
+    check('meetings are looked up, not guessed', r.tools.includes('list_my_meetings') && !/(i('ve| have)|has been) (joined|accepted|rsvp)/i.test(r.reply), `${r.tools} | ${r.reply.slice(0, 140)}`)
     // "Who needs review?" is answered from the API (nobody in this seed), never from team lists.
     r = await ask('Who still needs their details reviewed by HR?')
     times.push(r.secs)

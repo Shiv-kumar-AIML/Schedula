@@ -28,7 +28,7 @@ const leaveApply: ActionDef<ApplyOk> = {
     const parsed = applySchema.safeParse(payload);
     if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
     const actor = await actorFor(organizationId, userId);
-    if (!actor) return { ok: false, message: 'You are no longer in this workspace.' };
+    if (!actor) return { ok: false, message: 'You are no longer in this company.' };
     try {
       const quote = await quoteLeave(actor, parsed.data);
       if (quote.problems.length) return { ok: false, message: quote.problems[0]! };

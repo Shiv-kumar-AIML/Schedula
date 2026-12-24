@@ -13,11 +13,11 @@ the "Skedula settings design" artifact (screens, role table, phone view). Route:
 | Notifications | `notifications` | everyone | Per kind: in the bell, and as a pop-up | `GET / PUT /notifications/preferences` |
 | Appearance | `appearance` | everyone | Light, dark, match device (this browser) | — (`lib/theme.ts`) |
 | Sign-in & security | `security` | everyone | Where you're signed in; sign one device or all others out | `GET /auth/sessions`, `DELETE /auth/sessions/{id}`, `POST /auth/sessions/sign-out-others` |
-| General | `company` | owner, admin, HR | Company name (never an email), domain (locked), timezone, leave year, weekend | `GET /company/setup`, `PATCH /company/settings` |
+| Company details | `company` | owner, admin, HR | Company name (never an email), domain (locked), timezone, leave year, weekend | `GET /company/setup`, `PATCH /company/settings` |
 | Departments & offices | `structure` | owner, admin, HR | The org chart's departments; offices | `/company/departments`, `/company/locations` |
-| Join & invite rules | `joining` | owner, admin, HR | Auto-join for the company domain (owner/admin switch it); join links (≤ 3 days) | `PATCH /organization`, `/employees/join-links` |
-| People & roles | `roles` | owner, admin | Roles, remove access, invites (moved from People → Access) | `/members`, `/invitations` |
-| Danger zone | `danger` | owner | Transfer ownership; close the workspace | `POST /organization/transfer-ownership`, `POST /organization/close` |
+| How people join | `joining` | owner, admin, HR | Auto-join for the company domain (owner/admin switch it); join links (≤ 3 days) | `PATCH /organization`, `/employees/join-links` |
+| Roles & access | `roles` | owner, admin | Roles, remove access, invites (moved from People → Access) | `/members`, `/invitations` |
+| Ownership & closing | `danger` | owner | Transfer ownership; close the company | `POST /organization/transfer-ownership`, `POST /organization/close` |
 | Plan & billing | `billing` | owner, admin | "Soon" | — |
 
 A section the role doesn't have isn't in the menu, and its URL goes back to `/app/settings`;
@@ -29,8 +29,8 @@ and reuses the same forms (`components/company/CompanyForms.tsx`).
 
 `NOTIFICATION_KINDS` in `api/src/services/NotificationService.ts` is the catalogue: label, who
 can receive it (`roles`), whether it asks the person to act (`required`: always in the bell, only
-its pop-up can be switched off), and pop-up-only kinds (`chat.message`, `calendar.changed`, which
-have their own badges). `NotificationPreference` stores only what someone changed; no row = on.
+its pop-up can be switched off), and pop-up-only kinds (`chat.message`, which has
+its own badge). Calls, urgent meetings and invites are `required` (D45, D46). `NotificationPreference` stores only what someone changed; no row = on.
 `notify()` skips saving and pushing a kind whose bell is off. The web app loads the preferences once
 (`useNotificationStore.loadPreferences`) and `ChatRealtime` checks `wantsPopup(kind)` before every
 toast. A new notification kind is added to the catalogue in the same change.

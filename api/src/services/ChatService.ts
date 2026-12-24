@@ -1,6 +1,7 @@
-import type { ConversationKind, Prisma } from '@prisma/client';
+import type { ConversationKind, MessageKind, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { emitToUsers } from '../realtime/socket';
+import { approvalSelect, toApprovalDto } from './approvalTypes';
 import { deleteFile } from './StorageService';
 
 // Team chat (docs/14_TEAM_CHAT.md). Three kinds of conversation, one access rule each:
@@ -100,7 +101,7 @@ const visibleWhere = (user: ChatUser): Prisma.ConversationWhereInput => ({
   organizationId: user.organizationId,
   OR: [
     { kind: 'TEAM', team: { members: { some: { userId: user.id } } } },
-    { kind: { in: ['DIRECT', 'GROUP'] }, members: { some: { userId: user.id, leftAt: null } } },
+    { kind: { in: ['DIRECT', 'GROUP', 'MEETING'] }, members: { some: { userId: user.id, leftAt: null } } },
   ],
 });
 
@@ -111,6 +112,7 @@ const summarySelect = {
   lastMessageAuthorId: true,
   createdAt: true,
   team: { select: { id: true, name: true, description: true, _count: { select: { members: true } } } },
+  meeting: { select: { id: true, startAt: true } },
   members: {
     where: { leftAt: null },
     select: { userId: true, createdAt: true, user: { select: { ...personSelect, isActive: true } } },
@@ -141,7 +143,8 @@ const buildSummaries = async (user: ChatUser, rows: SummaryRow[]) => {
   const unread = await Promise.all(
     rows.map((row) =>
       row.lastMessageAt && row.lastMessageAt > since(row) && row.lastMessageAuthorId !== user.id
-        ? prisma.message.count({ where: { conversationId: row.id, createdAt: { gt: since(row) }, authorId: { not: user.id }, deletedAt: null } })
+        ? // Pimon's reply carries the asker as author, but it's news to them too.
+          prisma.message.count({ where: { conversationId: row.id, createdAt: { gt: since(row) }, OR: [{ authorId: { not: user.id } }, { kind: 'PIMON' }], deletedAt: null } })
         : Promise.resolve(0),
     ),
   );
@@ -151,10 +154,12 @@ const buildSummaries = async (user: ChatUser, rows: SummaryRow[]) => {
     return {
       id: row.id,
       kind: row.kind,
-      title: row.kind === 'TEAM' ? row.team!.name : row.kind === 'GROUP' ? row.title : null,
+      title: row.kind === 'TEAM' ? row.team!.name : row.kind === 'DIRECT' ? null : row.title,
       team: row.team
         ? { id: row.team.id, name: row.team.name, description: row.team.description, memberCount: row.team._count.members, myRole: teamBy.get(row.team.id)?.role ?? null }
         : null,
+      // MEETING: the meeting this chat belongs to (open it from the chat).
+      meeting: row.meeting ? { id: row.meeting.id, start: row.meeting.startAt } : null,
       // DIRECT: the other person. GROUP: everyone else. TEAM: empty (see the team).
       members: row.kind === 'TEAM' ? [] : others,
       memberCount: row.kind === 'TEAM' ? row.team!._count.members : row.members.length,
@@ -173,7 +178,8 @@ export type ConversationSummary = Awaited<ReturnType<typeof buildSummaries>>[num
 export const listConversations = async (user: ChatUser) => {
   await ensureTeamChannels(user);
   const rows = await prisma.conversation.findMany({
-    where: visibleWhere(user),
+    // A meeting's chat is listed once someone writes in it; until then it lives on the meeting.
+    where: { AND: [visibleWhere(user), { NOT: { kind: 'MEETING', lastMessageAt: null } }] },
     select: summarySelect,
     orderBy: [{ lastMessageAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
   });
@@ -271,14 +277,24 @@ const attachmentSelect = { id: true, fileName: true, mimeType: true, sizeBytes: 
 export const messageSelect = {
   id: true,
   conversationId: true,
+  kind: true,
   body: true,
+  pimonStatus: true,
+  sources: true,
   createdAt: true,
   editedAt: true,
   deletedAt: true,
   author: { select: personSelect },
+  approval: { select: approvalSelect },
+  meeting: {
+    select: {
+      id: true, title: true, startAt: true, endAt: true, allDay: true, instant: true, urgent: true, meetingStatus: true, startedAt: true, endedAt: true, createdById: true,
+      attendees: { select: { userId: true, response: true } },
+    },
+  },
   attachments: { select: attachmentSelect, orderBy: { createdAt: 'asc' } },
   reactions: { select: { emoji: true, userId: true }, orderBy: { createdAt: 'asc' } },
-  replyTo: { select: { id: true, body: true, deletedAt: true, author: { select: { id: true, firstName: true, lastName: true } }, attachments: { select: { fileName: true }, take: 1 } } },
+  replyTo: { select: { id: true, kind: true, body: true, deletedAt: true, author: { select: { id: true, firstName: true, lastName: true } }, attachments: { select: { fileName: true }, take: 1 } } },
 } as const;
 
 type MessageRow = Prisma.MessageGetPayload<{ select: typeof messageSelect }>;
@@ -294,12 +310,37 @@ const snippet = (text: string, max = 140) => {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 };
 
+/** A call or meeting posted in the chat: enough to show its state and join or open it. */
+const toCallDto = (e: NonNullable<MessageRow['meeting']>) => ({
+  id: e.id,
+  title: e.title,
+  instant: e.instant,
+  urgent: e.urgent,
+  status: e.meetingStatus,
+  start: e.startAt,
+  end: e.endAt,
+  allDay: e.allDay,
+  startedAt: e.startedAt,
+  endedAt: e.endedAt,
+  /** Someone besides the caller joined. */
+  answered: e.attendees.some((a) => a.response === 'ACCEPTED'),
+  peopleIds: [e.createdById, ...e.attendees.map((a) => a.userId)],
+});
+
 export const toMessageDto = (m: MessageRow) => {
   const deleted = !!m.deletedAt;
   return {
     id: m.id,
     conversationId: m.conversationId,
+    kind: m.kind,
+    // PIMON: `author` is the person who asked. CALL: the person who started it.
     author: toPerson(m.author),
+    pimon:
+      m.kind === 'PIMON'
+        ? { status: m.pimonStatus ?? 'ANSWERED', sources: deleted ? [] : (m.sources as unknown as PimonSource[]), approval: !deleted && m.approval ? toApprovalDto(m.approval) : null }
+        : null,
+    // null on a CALL message = that meeting was removed.
+    call: m.kind === 'CALL' && !deleted && m.meeting ? toCallDto(m.meeting) : null,
     body: deleted ? '' : m.body,
     createdAt: m.createdAt,
     editedAt: m.editedAt,
@@ -309,7 +350,7 @@ export const toMessageDto = (m: MessageRow) => {
     replyTo: m.replyTo
       ? {
           id: m.replyTo.id,
-          authorName: [m.replyTo.author.firstName, m.replyTo.author.lastName].filter(Boolean).join(' '),
+          authorName: m.replyTo.kind === 'PIMON' ? 'Pimon' : [m.replyTo.author.firstName, m.replyTo.author.lastName].filter(Boolean).join(' '),
           authorId: m.replyTo.author.id,
           snippet: m.replyTo.deletedAt ? '' : snippet(m.replyTo.body || (m.replyTo.attachments[0] ? `📎 ${m.replyTo.attachments[0].fileName}` : ''), 120),
           deleted: !!m.replyTo.deletedAt,
@@ -336,7 +377,8 @@ export const listMessages = async (conversationId: string, opts: { before?: stri
   return { messages: rows.slice(0, opts.limit).reverse().map(toMessageDto), hasMore };
 };
 
-const previewFor = (body: string, attachments: { fileName: string }[]) => {
+const previewFor = (body: string, attachments: { fileName: string }[], kind: MessageKind = 'TEXT') => {
+  if (kind === 'PIMON') return snippet(`Pimon: ${body.replace(/\s*\[\d{1,3}\]/g, '') || '…'}`);
   if (body.trim()) return snippet(body);
   if (attachments.length === 1) return `📎 ${attachments[0]!.fileName}`;
   if (attachments.length > 1) return `📎 ${attachments.length} files`;
@@ -348,15 +390,15 @@ export const refreshLastMessage = async (conversationId: string) => {
   const latest = await prisma.message.findFirst({
     where: { conversationId },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { body: true, authorId: true, createdAt: true, deletedAt: true, attachments: { select: { fileName: true } } },
+    select: { kind: true, body: true, authorId: true, createdAt: true, deletedAt: true, attachments: { select: { fileName: true } } },
   });
   await prisma.conversation.update({
     where: { id: conversationId },
     data: latest
       ? {
           lastMessageAt: latest.createdAt,
-          lastMessageAuthorId: latest.authorId,
-          lastMessagePreview: latest.deletedAt ? 'Message deleted' : previewFor(latest.body, latest.attachments),
+          lastMessageAuthorId: latest.kind === 'PIMON' ? null : latest.authorId,
+          lastMessagePreview: latest.deletedAt ? 'Message deleted' : previewFor(latest.body, latest.attachments, latest.kind),
         }
       : { lastMessageAt: null, lastMessageAuthorId: null, lastMessagePreview: null },
   });
@@ -421,11 +463,70 @@ export const sendMessage = async (
 export const accessibleMessage = async (user: ChatUser, messageId: string) => {
   const message = await prisma.message.findFirst({
     where: { id: messageId, organizationId: user.organizationId },
-    select: { id: true, conversationId: true, authorId: true, deletedAt: true },
+    select: { id: true, conversationId: true, authorId: true, kind: true, deletedAt: true },
   });
   if (!message) return null;
   const conversation = await accessibleConversation(user, message.conversationId);
   return conversation ? { message, conversation } : null;
+};
+
+// ─── Messages Skedula writes: Pimon's replies and call cards ─────────────────
+
+/** Where a fact in Pimon's reply came from (same shape as a meeting answer's, D44). */
+export interface PimonSource {
+  n: number;
+  kind: 'meeting' | 'chat' | 'document';
+  documentId?: string;
+  fileName?: string;
+  page?: number | null;
+  quote: string;
+  meetingId?: string;
+}
+
+/** Everyone's screens get the message (and the list its latest line). */
+export const pushMessage = async (conversation: ConversationCore, message: MessageDto, event: 'message:new' | 'message:updated', clientId: string | null = null) => {
+  const summary = await prisma.conversation.findUnique({ where: { id: conversation.id }, select: { lastMessageAt: true, lastMessagePreview: true, lastMessageAuthorId: true } });
+  const { lastMessageAuthorId, ...last } = summary ?? { lastMessageAt: null, lastMessagePreview: null, lastMessageAuthorId: null };
+  emitToUsers(conversation.organizationId, await recipientIds(conversation), event, {
+    conversationId: conversation.id,
+    message,
+    clientId,
+    conversation: {
+      id: conversation.id,
+      kind: conversation.kind,
+      ...last,
+      lastMessageAuthor: lastMessageAuthorId === message.author.userId ? { userId: message.author.userId, name: message.author.name } : null,
+    },
+  });
+};
+
+/** Adds a PIMON or CALL message and shows it to everyone in the chat. */
+export const postSkedulaMessage = async (
+  conversation: ConversationCore,
+  data: { authorId: string; body: string; replyToId?: string | null } & ({ kind: 'PIMON'; pimonStatus: 'PENDING' | 'ANSWERED' | 'FAILED' } | { kind: 'CALL'; meetingId: string }),
+) => {
+  const { id } = await prisma.message.create({ data: { organizationId: conversation.organizationId, conversationId: conversation.id, ...data }, select: { id: true } });
+  await refreshLastMessage(conversation.id);
+  const message = await loadMessageDto(id);
+  await pushMessage(conversation, message, 'message:new');
+  return message;
+};
+
+/** A message changed on the server (Pimon answered, a proposal was decided, a call ended). */
+export const pushMessageUpdate = async (organizationId: string, messageId: string) => {
+  const row = await prisma.message.findFirst({ where: { id: messageId, organizationId, deletedAt: null }, select: { ...messageSelect, conversation: { select: conversationCore } } });
+  if (!row) return;
+  await pushMessage(row.conversation, toMessageDto(row), 'message:updated');
+};
+
+/** The cards showing this meeting, or this proposal, follow its state. Best effort. */
+export const pushCards = async (organizationId: string, about: { meetingId: string } | { approvalId: string }) => {
+  try {
+    const cards = await prisma.message.findMany({ where: { organizationId, ...about, deletedAt: null }, select: { id: true } });
+    for (const card of cards) await pushMessageUpdate(organizationId, card.id);
+  } catch (error) {
+    console.error('Chat card update failed (non-fatal):', error);
+  }
 };
 
 export const loadMessageDto = async (id: string) => toMessageDto(await prisma.message.findUniqueOrThrow({ where: { id }, select: messageSelect }));

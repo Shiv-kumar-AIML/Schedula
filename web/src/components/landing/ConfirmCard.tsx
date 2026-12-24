@@ -37,7 +37,7 @@ export default function ConfirmCard({
       <div className="flex items-start justify-between gap-3">
         <p className="font-semibold">{title}</p>
         {!confirmed && (
-          <span className="shrink-0 rounded-md bg-rose/15 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-rose-text">Needs your OK</span>
+          <span className="shrink-0 rounded-md bg-rose/15 px-2 py-0.5 text-2xs font-semibold whitespace-nowrap text-rose-text">Needs your OK</span>
         )}
       </div>
       <p className="mt-1.5 text-sm text-muted-foreground">{when}</p>
@@ -47,7 +47,7 @@ export default function ConfirmCard({
             {people.map((p, i) => (
               <span
                 key={p}
-                className={cn('flex size-8 items-center justify-center rounded-full text-[11px] font-semibold text-white ring-2 ring-background', i > 0 && '-ml-1.5')}
+                className={cn('flex size-8 items-center justify-center rounded-full text-2xs font-semibold text-white ring-2 ring-background', i > 0 && '-ml-1.5')}
                 style={{ background: avatarColor(p) }}
               >
                 {p}

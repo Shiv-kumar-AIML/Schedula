@@ -116,19 +116,19 @@ export const daysText = (v: number) => `${n(v)} day${v === 1 ? '' : 's'}`
 /** The company's rules for one type, in plain words (same order as Pimon's, ai-service leave_tools.py). */
 export function ruleChips(t: LeaveTypeRules): string[] {
   const out: string[] = []
-  if (t.unlimited) out.push('No fixed allowance')
+  if (t.unlimited) out.push('No fixed number of days')
   else if (t.accrual === 'MANUAL') out.push('Given by HR')
   else out.push(`${n(t.annualAllowance)} a year · ${ACCRUAL_LABELS[t.accrual].toLowerCase()}`)
   if (!t.isPaid) out.push('Unpaid')
   if (!t.allowedDuringProbation) out.push('Not during probation')
-  if (t.minTenureDays) out.push(`After ${t.minTenureDays} days of service`)
-  if (t.sandwich) out.push('Sandwich rule')
+  if (t.minTenureDays) out.push(`After ${t.minTenureDays} days in the job`)
+  if (t.sandwich) out.push('Weekends in between count')
   if (t.limitDays && t.limitPeriod) out.push(`Max ${n(t.limitDays)} per ${PERIOD_LABELS[t.limitPeriod]}`)
   if (t.maxConsecutiveDays) out.push(`Max ${t.maxConsecutiveDays} in a row`)
   if (t.noticeDays) out.push(`Apply ${t.noticeDays} days ahead`)
-  if (t.carryForwardMax) out.push(`Carry forward ${n(t.carryForwardMax)}`)
+  if (t.carryForwardMax) out.push(`Carry forward up to ${n(t.carryForwardMax)}`)
   if (!t.allowHalfDay) out.push('No half days')
-  if (t.allowNegative) out.push('Can go negative')
+  if (t.allowNegative) out.push('Can go below zero')
   if (!t.requiresApproval) out.push('No approval needed')
   return out
 }

@@ -177,10 +177,10 @@ export const checkAssignment = async (actor: TaskActor, assigneeUserId: string, 
     where: { organizationId: actor.organizationId, userId: assigneeUserId, isActive: true },
     select: { user: { select: { firstName: true, lastName: true } } },
   });
-  if (!assignee) throw new TaskError(400, 'That person isn’t in this workspace.', 'NOT_A_MEMBER');
+  if (!assignee) throw new TaskError(400, 'That person isn’t in this company.', 'NOT_A_MEMBER');
   if (teamId) {
     const team = await prisma.team.findFirst({ where: { id: teamId, organizationId: actor.organizationId }, select: { id: true } });
-    if (!team) throw new TaskError(400, 'That team isn’t in this workspace.');
+    if (!team) throw new TaskError(400, 'That team isn’t in this company.');
     const inTeam = await prisma.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId: assigneeUserId } }, select: { id: true } });
     if (!inTeam) throw new TaskError(400, 'They aren’t in that team.', 'NOT_IN_TEAM');
   }

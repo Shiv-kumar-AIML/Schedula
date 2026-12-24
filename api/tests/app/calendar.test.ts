@@ -155,6 +155,16 @@ describe('people/resolve', () => {
     expect(prismaMock.organizationMembership.findMany.mock.calls[0][0].where.organizationId).toBe(ORG_ID);
   });
 
+  // "Raj Kumar" is in no single column: looking for the whole text in each one found nobody, and
+  // Pimon then said a colleague wasn't in the workspace.
+  it('finds a person by their full name: every word must match somewhere', async () => {
+    prismaMock.organizationMembership.findMany.mockResolvedValue([{ user: { id: OTHER_USER_ID, firstName: 'Raj', lastName: 'Kumar', email: 'raj@co.test', timezone: null, connectedAccounts: [] } }]);
+    const res = await request(app).get('/api/app/people/resolve?names=Raj%20Kumar').set(sessionHeaders());
+    expect(res.body.results[0]).toMatchObject({ match: 'exact' });
+    const { AND } = prismaMock.organizationMembership.findMany.mock.calls[0][0].where.user;
+    expect(AND.map((w: { OR: { firstName?: { contains: string } }[] }) => w.OR[0]!.firstName!.contains)).toEqual(['Raj', 'Kumar']);
+  });
+
   it('needs at least one name', async () => {
     const res = await request(app).get('/api/app/people/resolve?names=').set(sessionHeaders());
     expect(res.status).toBe(400);

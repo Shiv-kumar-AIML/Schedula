@@ -32,7 +32,7 @@ export default function ChatMessage({
   if (role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md border border-edge bg-brand px-4 py-2.5 text-[15px] whitespace-pre-wrap text-primary-foreground">{content}</div>
+        <div className="max-w-[85%] rounded-2xl rounded-br-md border border-edge bg-brand px-4 py-2.5 text-sm whitespace-pre-wrap text-primary-foreground">{content}</div>
       </div>
     )
   }
@@ -43,7 +43,7 @@ export default function ChatMessage({
         {tools && tools.length > 0 && <ToolActivity items={tools} compact />}
         <div
           className={cn(
-            'text-[15px] leading-relaxed text-foreground/95',
+            'text-sm leading-relaxed text-foreground/95',
             '[&_p]:my-2 [&_p:first-child]:mt-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5',
             '[&_strong]:font-bold [&_strong]:text-foreground [&_a]:text-brand-text [&_a]:underline [&_code]:rounded [&_code]:bg-muted [&_code]:px-1',
             '[&_li::marker]:text-brand',

@@ -71,3 +71,41 @@ export const calendarLimiter = limiter('calendar', {
   keyGenerator: perUserKey,
   message: { message: 'Too many calendar lookups. Wait a few minutes and try again.' },
 });
+
+// "Who can't make it?" is asked again as the person edits a meeting's time and people.
+export const conflictLimiter = limiter('conflicts', {
+  windowMs: 10 * 60 * 1000,
+  limit: envInt('CONFLICT_RATE_LIMIT_MAX', 300),
+  keyGenerator: perUserKey,
+  message: { message: 'Too many availability checks. Wait a moment and try again.' },
+});
+
+// Calls ring other people's screens: enough to try again, not enough to pester.
+export const callLimiter = limiter('call', {
+  windowMs: 5 * 60 * 1000,
+  limit: envInt('CALL_RATE_LIMIT_MAX', 20),
+  keyGenerator: perUserKey,
+  message: { message: 'Too many calls in a row. Wait a few minutes and try again.' },
+});
+
+// "@Pimon" in a chat costs LLM calls, but the chat message itself always goes through: over the
+// limit the request continues with res.locals.pimonLimited and Pimon answers in one fixed line.
+// `mentions` says whether this request asks Pimon (the caller knows; this file doesn't).
+export const pimonMentionLimiter = (mentions: (req: Request) => boolean) =>
+  limiter('pimon-chat', {
+    windowMs: envInt('PIMON_CHAT_RATE_LIMIT_WINDOW_MS', 10 * 60 * 1000),
+    limit: envInt('PIMON_MENTION_RATE_LIMIT_MAX', 30),
+    keyGenerator: perUserKey,
+    skip: (req) => !mentions(req as Request),
+    handler: (_req, res, next) => {
+      res.locals.pimonLimited = true;
+      next();
+    },
+  });
+
+// Public meeting-guest links (D43): per IP, so a token can't be guessed at speed.
+export const guestLimiter = limiter('guest', {
+  windowMs: 10 * 60 * 1000,
+  limit: envInt('GUEST_RATE_LIMIT_MAX', 60),
+  message: { message: 'Too many tries. Wait a few minutes and try again.' },
+});

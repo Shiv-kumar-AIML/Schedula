@@ -98,7 +98,7 @@ export default function SecuritySection() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     {s.deviceLabel ?? 'Another device'}
-                    {s.current && <span className="rounded-md bg-mint/15 px-2 py-0.5 text-[11px] font-semibold text-mint">This device</span>}
+                    {s.current && <span className="rounded-md bg-mint/15 px-2 py-0.5 text-2xs font-semibold text-mint">This device</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {s.current ? 'Active now' : ago(s.lastSeenAt)} · signed in{' '}

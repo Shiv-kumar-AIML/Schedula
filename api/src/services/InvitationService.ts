@@ -30,14 +30,14 @@ export const workspaceDomainFor = (creatorEmail: string): { domain: string | nul
 };
 
 export const PERSONAL_EMAIL_WORKSPACE_MESSAGE =
-  'Create the workspace with your company email (like you@yourcompany.com). Everyone who joins will use the same company domain.';
+  'Set up your company with your company email (like you@yourcompany.com). Everyone who joins will use the same domain.';
 
 /** Whether an email may be a member of a workspace locked to `workspaceDomain` (null = unlocked). */
 export const emailAllowedIn = (workspaceDomain: string | null, email: string) =>
   !workspaceDomain || emailDomain(email) === workspaceDomain.toLowerCase();
 
 export const domainMismatchMessage = (workspaceDomain: string) =>
-  `This workspace only admits @${workspaceDomain} accounts. Sign in with your company email.`;
+  `Only @${workspaceDomain} accounts can join. Sign in with your company email.`;
 
 export class InvitationError extends Error {
   constructor(
